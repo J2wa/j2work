@@ -1,0 +1,182 @@
+/* ACES public-site header and footer measurements. Shipped locally by each site. */
+:root {
+  --aces-frame-width: 1240px;
+  --aces-gutter: clamp(20px, 4vw, 40px);
+  --aces-header-height: 76px;
+  --aces-header-logo: 50px;
+  --aces-footer-logo: 148px;
+  --aces-brand-type: 14px;
+  --aces-nav-type: 14px;
+  --aces-control-height: 44px;
+  --aces-footer-space: 72px;
+  --aces-ui-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.aces-bar, .site-header__inner, .site-header .header-row, .auth-header,
+.aces-footer-inner, .site-footer > :is(.container, .shell), .aces-eco-bar__inner {
+  box-sizing: border-box;
+  max-width: var(--aces-frame-width);
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: var(--aces-gutter);
+}
+.aces-bar, .site-header__inner, .site-header .header-row, .auth-header {
+  min-height: var(--aces-header-height);
+  padding-block: 10px;
+}
+.aces-header .aces-logo-mark, .site-header .brand-lockup__logo aces-logo,
+.site-header .brand-logo, .auth-header .brand-logo {
+  width: var(--aces-header-logo);
+  height: auto;
+  aspect-ratio: 640 / 500;
+}
+.aces-footer .aces-logo-footer, .site-footer .brand-lockup__logo aces-logo,
+.site-footer .brand-logo {
+  width: var(--aces-footer-logo);
+  height: auto;
+  aspect-ratio: 640 / 500;
+}
+.aces-header .aces-brand, .site-header .brand-lockup, .site-header .brand,
+.auth-header .brand { gap: 10px; }
+.aces-header .aces-brand > span, .site-header .brand-lockup__text > span,
+:is(.site-header, .auth-header) .brand :is(strong, small) {
+  margin: 0;
+  font: 800 var(--aces-brand-type)/1.05 var(--aces-ui-font);
+  letter-spacing: .045em;
+}
+.site-header .brand-lockup__divider, :is(.site-header, .auth-header) .brand-divider {
+  display: block;
+  height: 24px;
+  margin: 0;
+}
+.site-header .brand-lockup__unit, :is(.site-header, .auth-header) .brand-careers,
+.site-footer :is(.brand-lockup__unit, .brand-careers) {
+  display: inline;
+  font: 700 11px/1.2 var(--aces-ui-font);
+  letter-spacing: .12em;
+}
+.aces-eco-bar__brand, .aces-eco-bar .aces-eco-tab { line-height: 1.4; }
+.aces-eco-bar .aces-eco-tab { font-family: var(--aces-ui-font); }
+.aces-navigation, .site-header :is(.site-nav, .site-nav__links, .public-nav) { gap: 4px; }
+.aces-navigation > a, .site-header .site-nav__links a,
+.site-header .public-nav > a, .site-header .header-actions > a, .auth-header .text-link {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  min-height: var(--aces-control-height);
+  font: 500 var(--aces-nav-type)/1.4 var(--aces-ui-font);
+  border-radius: 999px;
+}
+.aces-navigation > a[href$="/inquiry"], .site-header .site-nav > .btn,
+.site-header .button.small, .site-header .public-nav > .button {
+  box-sizing: border-box;
+  min-height: var(--aces-control-height);
+  padding: 8px 18px;
+  border-radius: 999px;
+  font: 700 var(--aces-nav-type)/1.4 var(--aces-ui-font);
+}
+.aces-header .aces-menu, .site-header .nav-toggle {
+  box-sizing: border-box;
+  width: auto;
+  min-height: var(--aces-control-height);
+  padding: 8px 14px;
+  gap: 8px;
+  border-radius: 999px;
+  font: 700 14px/1.4 var(--aces-ui-font);
+}
+.aces-menu span, .nav-toggle svg { width: 16px; height: 16px; line-height: 16px; }
+.aces-footer, .site-footer { padding-block: var(--aces-footer-space) 28px; }
+.aces-footer-top, .site-footer .footer-top { gap: 40px; padding-bottom: 56px; }
+.site-footer .footer-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+.site-footer .footer-cols { gap: 32px; }
+.site-footer .brand-lockup__text, .site-footer .brand > span:has(strong) { display: none; }
+.aces-footer-top p, .site-footer .footer-top p {
+  margin: 18px 0 0;
+  max-width: 30ch;
+  font: 400 15px/1.5 var(--aces-ui-font);
+}
+.aces-footer :is(.aces-footer-pages, .aces-footer-ecosystem, .aces-footer-actions)::before,
+.site-footer .footer-col-title {
+  margin: 0 0 10px;
+  font: 600 11px/1.4 ui-monospace, monospace;
+  letter-spacing: .14em;
+}
+.site-footer .footer-col-title { margin-bottom: 14px; }
+.site-footer .footer-col-list { row-gap: 4px; }
+.aces-footer :is(.aces-footer-pages, .aces-footer-ecosystem, .aces-footer-actions) > a,
+.site-footer .footer-col-list a {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 6px 0;
+  font: 500 15px/1.5 var(--aces-ui-font);
+}
+.aces-footer-bottom, .site-footer .footer-bottom {
+  gap: 16px;
+  padding-top: 24px;
+  font: 400 13px/1.5 var(--aces-ui-font);
+}
+@media (max-width: 960px) {
+  :root { --aces-header-height: 68px; }
+  .site-header .nav-toggle { display: inline-flex; align-items: center; }
+  .site-header .site-nav {
+    display: none;
+    position: absolute;
+    inset: 100% 12px auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 12px;
+    background: white;
+    border: 1px solid #dce2ef;
+    border-radius: 18px;
+    box-shadow: 0 16px 40px -18px rgba(10, 20, 48, .35);
+    max-height: calc(100dvh - 140px);
+    overflow-y: auto;
+  }
+  .site-header .site-nav.is-open { display: flex; }
+  .site-header .site-nav__links { flex-direction: column; align-items: stretch; }
+  .aces-navigation > a, .site-header .site-nav__links a, .site-header .site-nav > a {
+    justify-content: flex-start;
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 16px;
+  }
+  .aces-navigation > a[href$="/inquiry"], .site-header .site-nav > :is(.btn, .button) {
+    justify-content: center;
+    min-height: var(--aces-control-height);
+    padding: 10px 18px;
+    margin: 4px 0 0;
+    font-size: 16px;
+  }
+  .site-footer .footer-top { grid-template-columns: minmax(0, 1fr); }
+  .site-footer .footer-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .site-footer .footer-col-list--two { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  :root {
+    --aces-gutter: 18px;
+    --aces-header-logo: 44px;
+    --aces-footer-logo: 128px;
+    --aces-brand-type: 13px;
+    --aces-footer-space: 56px;
+  }
+  .aces-footer-top, .site-footer .footer-top { gap: 32px; }
+  .site-footer .footer-cols { grid-template-columns: minmax(0, 1fr); }
+  .aces-footer-bottom, .site-footer .footer-bottom { flex-direction: column; gap: 6px; }
+}
+@media (max-width: 400px) {
+  .site-header :is(.brand-lockup, .brand) {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 2px 8px;
+  }
+  .site-header :is(.brand-lockup__logo, .brand-logo) { grid-row: span 2; }
+  .site-header :is(.brand-lockup__divider, .brand-divider) { display: none; }
+  .site-header :is(.brand-lockup__unit, .brand-careers) { grid-column: 2; }
+}

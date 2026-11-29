@@ -1,3 +1,4 @@
+import { PublicNavigation } from "./public-navigation";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -127,20 +128,7 @@ export function PublicHeader() {
     <header className="site-header">
       <div className="shell header-row">
         <Brand />
-        <nav aria-label="Main navigation" className="public-nav">
-          <Link className="company-link" href="/careers">
-            Open roles
-          </Link>
-          <Link className="company-link" href="/#specialist-pool">
-            Specialist pool
-          </Link>
-          <Link className="text-link" href="/login">
-            Log in
-          </Link>
-          <Link className="button small" href="/signup" data-magnetic="">
-            Create profile
-          </Link>
-        </nav>
+        <PublicNavigation />
       </div>
       <div className="scroll-progress" id="scrollProgress" aria-hidden="true" />
     </header>

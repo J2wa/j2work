@@ -1,0 +1,49 @@
+"use client";
+
+import Link from "next/link";
+import { Menu } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+export function PublicNavigation() {
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const nav = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(event: PointerEvent) {
+      if (event.target instanceof Node && !nav.current?.contains(event.target) && !toggle.current?.contains(event.target)) {
+        setOpen(false);
+      }
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        toggle.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button type="button" ref={toggle} className="nav-toggle" aria-controls="public-navigation"
+        aria-expanded={open} onClick={() => setOpen(!open)}>
+        Menu <Menu size={16} aria-hidden="true" />
+      </button>
+      <nav ref={nav} id="public-navigation" aria-label="Main navigation"
+        className={`public-nav site-nav${open ? " is-open" : ""}`}
+        onClick={(event) => { if (event.target instanceof Element && event.target.closest("a")) setOpen(false); }}>
+        <Link className="company-link" href="/careers">Open roles</Link>
+        <Link className="company-link" href="/#specialist-pool">Specialist pool</Link>
+        <Link className="text-link" href="/login">Log in</Link>
+        <Link className="button small" href="/signup" data-magnetic="">Create profile</Link>
+      </nav>
+    </>
+  );
+}
