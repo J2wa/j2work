@@ -36,25 +36,6 @@
   height: auto;
   aspect-ratio: 640 / 500;
 }
-.aces-header .aces-brand, .site-header .brand-lockup, .site-header .brand,
-.auth-header .brand { gap: 10px; }
-.aces-header .aces-brand > span, .site-header .brand-lockup__text > span,
-:is(.site-header, .auth-header) .brand :is(strong, small) {
-  margin: 0;
-  font: 800 var(--aces-brand-type)/1.05 var(--aces-ui-font);
-  letter-spacing: .045em;
-}
-.site-header .brand-lockup__divider, :is(.site-header, .auth-header) .brand-divider {
-  display: block;
-  height: 24px;
-  margin: 0;
-}
-.site-header .brand-lockup__unit, :is(.site-header, .auth-header) .brand-careers,
-.site-footer :is(.brand-lockup__unit, .brand-careers) {
-  display: inline;
-  font: 700 11px/1.2 var(--aces-ui-font);
-  letter-spacing: .12em;
-}
 .aces-eco-bar__brand, .aces-eco-bar .aces-eco-tab { line-height: 1.4; }
 .aces-eco-bar .aces-eco-tab { font-family: var(--aces-ui-font); }
 .aces-navigation, .site-header :is(.site-nav, .site-nav__links, .public-nav) { gap: 4px; }
