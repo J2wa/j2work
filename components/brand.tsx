@@ -164,12 +164,8 @@ export function Footer() {
                   <Link href="/privacy">Applicant privacy</Link>
                 </li>
                 <li>
-                  <a
-                    href="https://acesintelligence.xyz/inquiry"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Get in touch
+                  <a href="mailto:careers@acesintelligence.xyz">
+                    careers@acesintelligence.xyz
                   </a>
                 </li>
               </ul>

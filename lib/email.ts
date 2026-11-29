@@ -6,7 +6,7 @@ import { applicationEmails, applications, jobs, user } from "./db/schema";
 import { recruitmentEmail } from "./email-template";
 export function emailConfiguration() {
   const from = process.env.RESEND_FROM_EMAIL;
-  const to = process.env.CAREERS_ADMIN_EMAIL || "acesintelligenceph@gmail.com";
+  const to = process.env.CAREERS_ADMIN_EMAIL || "careers@acesintelligence.xyz";
   const site = process.env.CAREERS_SITE_URL;
   if (
     !process.env.RESEND_API_KEY ||

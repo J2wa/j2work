@@ -42,12 +42,38 @@ const monoFont = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://careers.acesintelligence.xyz"),
+  alternates: {
+    canonical: "/",
+  },
   title: {
     default: "ACES Careers — Open Roles & Specialist Opportunities",
     template: "ACES Careers — %s",
   },
   description:
     "Find open roles in data annotation, model evaluation, quality assurance, and engineering, or join the ACES Intelligence Domain Specialist Talent Pool.",
+  openGraph: {
+    type: "website",
+    siteName: "ACES Careers",
+    url: "https://careers.acesintelligence.xyz/",
+    title: "ACES Careers — Open Roles & Specialist Opportunities",
+    description:
+      "Join vetted clinicians, lawyers, engineers, linguists, and multimodal evaluators shaping reliable AI. Transparent PHP & USD rates.",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "ACES Careers — Remote work that makes AI better.",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "ACES Careers — Open Roles & Specialist Opportunities",
+    description:
+      "Join vetted clinicians, lawyers, engineers, linguists, and multimodal evaluators shaping reliable AI.",
+    images: ["/og-image.png"],
+  },
 };
 
 export default function RootLayout({

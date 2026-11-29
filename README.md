@@ -12,7 +12,7 @@ Production: https://careers.acesintelligence.xyz · Repository: https://github.c
 - Two-step signup, resumable onboarding, profile editing, talent-pool consent and private PDF/DOCX uploads up to 5 MiB. Applications retain the resume version submitted at that time.
 - `/admin`: overview counts, searchable/paginated applications, status updates, secure submitted-resume downloads and job creation/editing/activation/deactivation.
 - Better Auth's official admin plugin, with exact `role === "admin"` authorization on every admin page and API. Roles are re-read for requests so demotion takes effect for existing sessions. Signup and profile edits cannot grant administrative privileges.
-- New-application notifications to `acesintelligenceph@gmail.com`, with a durable queue, provider idempotency keys and an admin retry action. Email failure never rolls back a stored application.
+- New-application notifications to `careers@acesintelligence.xyz`, with a durable queue, provider idempotency keys and an admin retry action. Email failure never rolls back a stored application.
 
 **Initial email scope:** only recruitment-team notifications are enabled. Applicant confirmations, status-change emails, confirmation resends and talent-pool campaigns are deferred. Applicants see current statuses in their account. Updating a status or refreshing a page sends no email.
 
@@ -43,7 +43,7 @@ Vercel project: `aces-careers` in the `aces-intelligence` team. Preserve the exi
 | `BLOB_READ_WRITE_TOKEN` | Existing **private** resumes Blob store token                                                           |
 | `RESEND_API_KEY`        | Server-only Resend API key                                                                              |
 | `RESEND_FROM_EMAIL`     | Plain verified sender address, e.g. `careers@acesintelligence.xyz`                                      |
-| `CAREERS_ADMIN_EMAIL`   | Recruitment recipient; defaults to `acesintelligenceph@gmail.com`                                       |
+| `CAREERS_ADMIN_EMAIL`   | Recruitment recipient; defaults to `careers@acesintelligence.xyz`                                       |
 | `CAREERS_SITE_URL`      | Absolute HTTPS portal origin used for email links; production is `https://careers.acesintelligence.xyz` |
 
 Use separate preview/test databases and Blob stores. Never point tests at production. Preview notification settings must target a controlled test inbox; omit `RESEND_API_KEY` if a preview must not send email.
