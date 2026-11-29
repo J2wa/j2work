@@ -18,7 +18,6 @@ import { getSession } from "@/lib/auth";
 import { RoleRow } from "@/components/role-row";
 import { RoleRowsSkeleton } from "@/components/role-rows-skeleton";
 import { SpecialistPoolForm } from "@/components/specialist-pool-form";
-import { CareersHeroMotion } from "@/components/careers-hero-motion";
 
 export const dynamic = "force-dynamic";
 
@@ -160,10 +159,10 @@ export default function Home() {
     <>
       <PublicHeader />
       <main id="main">
-        {/* Revamped Editorial Hero */}
+        {/* Simple Editorial Hero */}
         <section className="home-hero" data-hero-glow="">
           <div className="hero-cursor-glow" aria-hidden="true" />
-          <div className="shell home-hero-grid">
+          <div className="shell home-hero-simple">
             <div className="home-intro">
               <span className="eyebrow home-eyebrow" data-reveal="">
                 ACES Ecosystem · ACES Careers
@@ -208,11 +207,6 @@ export default function Home() {
                   One reusable resume
                 </li>
               </ul>
-            </div>
-
-            {/* Interactive Auto-Cycling Careers Motion Switcher */}
-            <div data-reveal="" data-delay="180">
-              <CareersHeroMotion />
             </div>
           </div>
         </section>
