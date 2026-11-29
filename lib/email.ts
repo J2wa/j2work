@@ -4,9 +4,12 @@ import { z } from "zod";
 import { db } from "./db";
 import { applicationEmails, applications, jobs, user } from "./db/schema";
 import { recruitmentEmail } from "./email-template";
+
+const notificationCopyEmail = "acesintelligenceph@gmail.com";
+
 export function emailConfiguration() {
   const from = process.env.RESEND_FROM_EMAIL;
-  const to = process.env.CAREERS_ADMIN_EMAIL || "acesintelligenceph@gmail.com";
+  const to = process.env.CAREERS_ADMIN_EMAIL?.trim() || "careers@acesintelligence.xyz";
   const site = process.env.CAREERS_SITE_URL;
   if (
     !process.env.RESEND_API_KEY ||
@@ -26,6 +29,7 @@ export function emailConfiguration() {
 type EmailPayload = {
   from: string;
   to: string;
+  bcc?: string[];
   subject: string;
   text: string;
   html: string;
@@ -115,6 +119,9 @@ export async function deliverApplicationEmail(
         payload = {
           from: config.from,
           to: config.to,
+          ...(config.to.toLowerCase() === notificationCopyEmail
+            ? {}
+            : { bcc: [notificationCopyEmail] }),
           ...recruitmentEmail({
             name: a.name,
             email: a.email,
