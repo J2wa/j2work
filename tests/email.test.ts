@@ -102,6 +102,10 @@ test("Durable email delivery: config, deduplication, retries, payload stability 
     ]);
     await deliverApplicationEmail("one", sender);
     assert.equal(calls, 1);
+    assert.partialDeepStrictEqual(delivered[0].payload, {
+      to: "recruitment@example.com",
+      bcc: ["acesintelligenceph@gmail.com"],
+    });
     row = (
       await client.execute(
         "SELECT * FROM application_emails WHERE application_id='one'",
