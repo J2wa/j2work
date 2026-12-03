@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
 import { applications, jobs, user, applicationEmails } from "@/lib/db/schema";
+import { applicantEmailConfiguration } from "@/lib/email";
 import { applicationStatuses, statusLabels } from "@/lib/validation";
 import { ApplicationActions } from "@/components/admin-applications";
 export default async function Page({
@@ -16,6 +17,8 @@ export default async function Page({
   }>;
 }) {
   await requireAdmin();
+  const careersEmailConfig = applicantEmailConfiguration();
+  const aiDraftAvailable = Boolean(process.env.GEMINI_API_KEY?.trim());
   const params = await searchParams;
   const q = (params.q || "").slice(0, 120);
   const status = applicationStatuses.find((s) => s === params.status);
@@ -152,9 +155,14 @@ export default async function Page({
                   <td data-label="Status / actions">
                     <ApplicationActions
                       id={a.id}
+                      applicantName={a.name}
+                      applicantEmail={a.email}
+                      jobTitle={a.title}
                       status={a.status}
                       delivery={a.delivery}
                       emailError={a.emailError}
+                      careersFromEmail={careersEmailConfig?.from ?? null}
+                      aiDraftAvailable={aiDraftAvailable}
                     />
                   </td>
                 </tr>

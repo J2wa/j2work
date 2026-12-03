@@ -108,10 +108,13 @@ export const jobs = sqliteTable(
     remote: integer("remote", { mode: "boolean" }).notNull().default(true),
     headerImageUrl: text("header_image_url"),
     hourlyRatePhpCents: integer("hourly_rate_php_cents"),
+    hourlyRatePhpMaxCents: integer("hourly_rate_php_max_cents"),
     hourlyRateUsdCents: integer("hourly_rate_usd_cents"),
+    hourlyRateUsdMaxCents: integer("hourly_rate_usd_max_cents"),
     summary: text("summary").notNull(),
     description: text("description").notNull(),
     requirements: text("requirements").notNull(),
+    isUrgent: integer("is_urgent", { mode: "boolean" }).notNull().default(false),
     isActive: integer("is_active", { mode: "boolean" })
       .notNull()
       .default(false),

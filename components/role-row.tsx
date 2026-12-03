@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MapPin, Briefcase, Clock } from "lucide-react";
+import { MapPin, Briefcase, Clock, Zap } from "lucide-react";
 import type { Job } from "@/lib/db/schema";
 import { formatLocation, formatRoleLabel } from "@/lib/role-display";
 import { ApplyButton } from "./apply-button";
@@ -21,9 +21,18 @@ export function RoleRow({
   const roleType = formatRoleLabel(job.roleType);
   const workSetting = formatRoleLabel(job.workSetting);
   return (
-    <li className="role-row">
+    <li className={`role-row ${job.isUrgent ? "role-row-urgent" : ""}`}>
       <div className="role-row-details">
-        <span className="role-row-dept">{formatRoleLabel(job.department)}</span>
+        <div className="role-row-kicker">
+          <span className="role-row-dept">
+            {formatRoleLabel(job.department)}
+          </span>
+          {job.isUrgent ? (
+            <span className="urgent-badge">
+              <Zap size={12} aria-hidden="true" /> Urgent hiring
+            </span>
+          ) : null}
+        </div>
         <Heading>
           <Link href={`/careers/jobs/${job.id}`}>{job.title}</Link>
         </Heading>

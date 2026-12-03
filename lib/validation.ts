@@ -138,6 +138,14 @@ export const statusSchema = z
   .object({ status: z.enum(applicationStatuses) })
   .strict();
 
+const rateCents = z
+  .number()
+  .int()
+  .min(0)
+  .max(100000000)
+  .nullable()
+  .optional();
+
 export const jobSchema = z
   .object({
     title: z.string().trim().min(2).max(160),
@@ -162,23 +170,72 @@ export const jobSchema = z
       }, "Use an HTTPS image URL without credentials.")
       .nullable()
       .optional(),
-    hourlyRatePhpCents: z
-      .number()
-      .int()
-      .min(0)
-      .max(100000000)
-      .nullable()
-      .optional(),
-    hourlyRateUsdCents: z
-      .number()
-      .int()
-      .min(0)
-      .max(100000000)
-      .nullable()
-      .optional(),
+    hourlyRatePhpCents: rateCents,
+    hourlyRatePhpMaxCents: rateCents,
+    hourlyRateUsdCents: rateCents,
+    hourlyRateUsdMaxCents: rateCents,
     summary: z.string().trim().min(1).max(500),
     description: z.string().trim().min(1).max(15000),
     requirements: z.string().trim().min(1).max(10000),
+    isUrgent: z.boolean().default(false),
     isActive: z.boolean(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.hourlyRatePhpMaxCents != null) {
+      if (data.hourlyRatePhpCents == null) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["hourlyRatePhpCents"],
+          message: "Enter a minimum PHP hourly rate when setting a maximum.",
+        });
+      } else if (data.hourlyRatePhpMaxCents < data.hourlyRatePhpCents) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["hourlyRatePhpMaxCents"],
+          message: "Maximum PHP hourly rate must be at least the minimum.",
+        });
+      }
+    }
+    if (data.hourlyRateUsdMaxCents != null) {
+      if (data.hourlyRateUsdCents == null) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["hourlyRateUsdCents"],
+          message: "Enter a minimum USD hourly rate when setting a maximum.",
+        });
+      } else if (data.hourlyRateUsdMaxCents < data.hourlyRateUsdCents) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["hourlyRateUsdMaxCents"],
+          message: "Maximum USD hourly rate must be at least the minimum.",
+        });
+      }
+    }
+  });
+
+export const applicantEmailSchema = z
+  .object({
+    subject: z
+      .string()
+      .trim()
+      .min(3, "Enter an email subject.")
+      .max(200, "Keep the subject under 200 characters."),
+    body: z
+      .string()
+      .trim()
+      .min(10, "Write a brief message to the applicant.")
+      .max(6000, "Keep the message under 6,000 characters."),
+  })
+  .strict();
+
+export const applicantEmailDraftSchema = z
+  .object({
+    notes: z
+      .string()
+      .trim()
+      .min(3, "Add a short instruction for the draft.")
+      .max(1500),
+    status: z.enum(applicationStatuses).optional(),
   })
   .strict();

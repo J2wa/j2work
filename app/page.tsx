@@ -20,7 +20,7 @@ async function HomeRoles() {
           .select()
           .from(jobs)
           .where(eq(jobs.isActive, true))
-          .orderBy(desc(jobs.createdAt))
+          .orderBy(desc(jobs.isUrgent), desc(jobs.createdAt))
           .limit(6),
         db()
           .select({ total: count() })

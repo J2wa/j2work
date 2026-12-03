@@ -422,17 +422,41 @@ test(
           await mutate(`/api/admin/jobs/${jobId}`, {
             ...jobInput,
             hourlyRatePhpCents: null,
+            hourlyRatePhpMaxCents: null,
+            hourlyRateUsdCents: 700,
+            hourlyRateUsdMaxCents: 900,
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (await mutate(`/api/admin/jobs/${jobId}`, { isUrgent: true })).status,
+        200,
+      );
+      const rangedHtml = await (
+        await fetch(origin + `/careers/jobs/${jobId}`)
+      ).text();
+      assert.match(rangedHtml, /\$7–\$9\/hr/);
+      assert.match(rangedHtml, /Urgent hiring/);
+      assert.equal(
+        (
+          await mutate(`/api/admin/jobs/${jobId}`, {
+            ...jobInput,
+            hourlyRatePhpCents: null,
+            hourlyRatePhpMaxCents: null,
             hourlyRateUsdCents: null,
+            hourlyRateUsdMaxCents: null,
           })
         ).status,
         200,
       );
       const cleared = await client.execute({
-        sql: "SELECT hourly_rate_php_cents, hourly_rate_usd_cents FROM jobs WHERE id=?",
+        sql: "SELECT hourly_rate_php_cents, hourly_rate_usd_cents, hourly_rate_usd_max_cents FROM jobs WHERE id=?",
         args: [jobId],
       });
       assert.equal(cleared.rows[0].hourly_rate_php_cents, null);
       assert.equal(cleared.rows[0].hourly_rate_usd_cents, null);
+      assert.equal(cleared.rows[0].hourly_rate_usd_max_cents, null);
       assert.equal(
         (
           await mutate(`/api/admin/jobs/${jobId}`, {
@@ -559,6 +583,72 @@ test(
         redirect: "manual",
       });
       assert.doesNotMatch(await ownSecondHistory.text(), /First application/);
+      assert.equal(
+        (
+          await post(
+            `/api/admin/applications/${applicationId}/applicant-email`,
+            {
+              subject: "Update",
+              body: "Thank you for applying to ACES Intelligence.",
+            },
+            secondCookie,
+          )
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await post(
+            `/api/admin/applications/${applicationId}/applicant-email/draft`,
+            { notes: "Invite to interview" },
+            secondCookie,
+          )
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await post(
+            `/api/admin/applications/${applicationId}/applicant-email`,
+            {
+              subject: "Update",
+              body: "Thank you for applying to ACES Intelligence.",
+            },
+            cookie,
+          )
+        ).status,
+        503,
+      );
+      assert.equal(
+        (
+          await fetch(origin + `/api/admin/applications/${applicationId}`, {
+            method: "DELETE",
+            headers: { Origin: origin, Cookie: secondCookie },
+          })
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await fetch(origin + `/api/admin/applications/${applicationId}`, {
+            method: "DELETE",
+            headers: { Origin: origin, Cookie: cookie },
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (await client.execute("SELECT COUNT(*) AS n FROM applications")).rows[0]
+          .n,
+        0,
+        "Admin deletion removes application record",
+      );
+      assert.equal(
+        (await client.execute("SELECT COUNT(*) AS n FROM application_emails"))
+          .rows[0].n,
+        0,
+        "Deleting application cascades email queue row",
+      );
       await client.execute({
         sql: "UPDATE applicants SET role='user' WHERE id=?",
         args: [id],

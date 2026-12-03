@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
-import { ArrowLeft, Briefcase, Clock, MapPin } from "lucide-react";
+import { ArrowLeft, Briefcase, Clock, MapPin, Zap } from "lucide-react";
 import { JobHeaderImage } from "@/components/job-header-image";
 import { RoleHourlyRates } from "@/components/hourly-rates";
 import { getSession } from "@/lib/auth";
@@ -43,7 +43,14 @@ export default async function Page({
       <div className="role-layout">
         <article className="role-article">
           <JobHeaderImage url={job.headerImageUrl} />
-          <p className="role-department">{formatRoleLabel(job.department)}</p>
+          <div className="role-row-kicker">
+            <p className="role-department">{formatRoleLabel(job.department)}</p>
+            {job.isUrgent ? (
+              <span className="urgent-badge">
+                <Zap size={12} aria-hidden="true" /> Urgent hiring
+              </span>
+            ) : null}
+          </div>
           <h1 className="role-title">{job.title}</h1>
           <div className="role-rate-strip">
             <RoleHourlyRates job={job} />

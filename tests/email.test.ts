@@ -6,8 +6,12 @@ import { join } from "node:path";
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { recruitmentEmail } from "../lib/email-template";
-import { jobSchema, statusSchema } from "../lib/validation";
+import {
+  applicantEmail,
+  defaultApplicantEmailDraft,
+  recruitmentEmail,
+} from "../lib/email-template";
+import { applicantEmailSchema, jobSchema, statusSchema } from "../lib/validation";
 
 test("Email escapes applicant HTML and keeps plain text, Manila date and review link", () => {
   const email = recruitmentEmail({
@@ -24,8 +28,26 @@ test("Email escapes applicant HTML and keeps plain text, Manila date and review 
   assert.match(email.text, /08:00|8:00/);
   assert.match(email.text, /Asia\/Manila/);
   assert.match(email.text, /QA & AI/);
+
+  const draft = defaultApplicantEmailDraft({
+    name: "Maria Santos",
+    title: "AI Model Evaluator",
+    status: "shortlisted",
+  });
+  assert.match(draft.subject, /AI Model Evaluator/);
+  assert.match(draft.body, /Hi Maria/);
+
+  const rendered = applicantEmail({
+    subject: "Update\r\nInjected",
+    body: "Hello <b>Maria</b>,\n\nWe would love to chat.",
+    portalUrl: "https://careers.example/careers/applications",
+  });
+  assert.equal(rendered.subject, "Update Injected");
+  assert.ok(!rendered.html.includes("<b>"));
+  assert.match(rendered.html, /&lt;b&gt;Maria&lt;\/b&gt;/);
+  assert.match(rendered.text, /View|Applicant Portal/);
 });
-test("Admin input rejects extra fields, malformed jobs and unsupported statuses", () => {
+test("Admin input rejects extra fields, malformed jobs, invalid rate ranges and unsupported statuses", () => {
   assert.equal(statusSchema.safeParse({ status: "accepted" }).success, false);
   assert.equal(
     statusSchema.safeParse({ status: "hired", applicantId: "other" }).success,
@@ -34,6 +56,54 @@ test("Admin input rejects extra fields, malformed jobs and unsupported statuses"
   assert.equal(
     jobSchema.safeParse({ title: "X", isActive: true }).success,
     false,
+  );
+  const baseJob = {
+    title: "AI Evaluator",
+    department: "Evaluation",
+    roleType: "Evaluator",
+    workSetting: "Part-Time" as const,
+    location: "Philippines",
+    remote: true,
+    summary: "Evaluate AI responses.",
+    description: "Detailed evaluation tasks.",
+    requirements: "Strong reading comprehension",
+    isActive: true,
+  };
+  const validRange = jobSchema.parse({
+    ...baseJob,
+    hourlyRateUsdCents: 700,
+    hourlyRateUsdMaxCents: 900,
+    isUrgent: true,
+  });
+  assert.equal(validRange.hourlyRateUsdCents, 700);
+  assert.equal(validRange.hourlyRateUsdMaxCents, 900);
+  assert.equal(validRange.isUrgent, true);
+  assert.equal(
+    jobSchema.safeParse({
+      ...baseJob,
+      hourlyRateUsdCents: 900,
+      hourlyRateUsdMaxCents: 700,
+    }).success,
+    false,
+  );
+  assert.equal(
+    jobSchema.safeParse({
+      ...baseJob,
+      hourlyRateUsdCents: null,
+      hourlyRateUsdMaxCents: 900,
+    }).success,
+    false,
+  );
+  assert.equal(
+    applicantEmailSchema.safeParse({ subject: "Hi", body: "short" }).success,
+    false,
+  );
+  assert.equal(
+    applicantEmailSchema.safeParse({
+      subject: "Interview Invitation",
+      body: "Hello! We would like to invite you to an interview.",
+    }).success,
+    true,
   );
 });
 test("Durable email delivery: config, deduplication, retries, payload stability and expiry", async () => {
