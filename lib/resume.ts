@@ -1,5 +1,11 @@
 import { unzipSync } from "fflate";
 import { MAX_RESUME_SIZE } from "./validation";
+
+export function submittedResumeExtension(url: string) {
+  const path = URL.canParse(url) ? new URL(url).pathname : url;
+  return path.toLowerCase().endsWith(".docx") ? "docx" : "pdf";
+}
+
 export function validResumeBytes(bytes: Uint8Array, filename: string): boolean {
   if (!bytes.length || bytes.length > MAX_RESUME_SIZE) return false;
   if (filename.toLowerCase().endsWith(".pdf"))

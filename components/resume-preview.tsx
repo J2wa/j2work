@@ -37,8 +37,18 @@ function docxText(bytes: Uint8Array) {
     .trim();
 }
 
-function DocxPreviewContent({ file }: { file?: File }) {
-  const [result, setResult] = useState<{ file?: File; text: string }>();
+function DocxPreviewContent({
+  file,
+  downloadUrl,
+}: {
+  file?: File;
+  downloadUrl: string;
+}) {
+  const [result, setResult] = useState<{
+    file?: File;
+    downloadUrl: string;
+    text: string;
+  }>();
   useEffect(() => {
     const controller = new AbortController();
     async function read() {
@@ -48,7 +58,7 @@ function DocxPreviewContent({ file }: { file?: File }) {
         if (file) {
           source = file;
         } else {
-          const response = await fetch(resumeDownload, {
+          const response = await fetch(downloadUrl, {
             signal: controller.signal,
           });
           if (!response.ok) throw new Error("Could not load resume");
@@ -60,13 +70,13 @@ function DocxPreviewContent({ file }: { file?: File }) {
       } catch {
         // The download remains available if the document has no readable text.
       }
-      if (!controller.signal.aborted) setResult({ file, text });
+      if (!controller.signal.aborted) setResult({ file, downloadUrl, text });
     }
     void read();
     return () => controller.abort();
-  }, [file]);
+  }, [file, downloadUrl]);
 
-  if (!result || result.file !== file)
+  if (!result || result.file !== file || result.downloadUrl !== downloadUrl)
     return <p role="status">Loading preview…</p>;
   return result.text ? (
     <div className="resume-preview-text" tabIndex={0} aria-label="Resume text">
@@ -109,9 +119,11 @@ function LocalPdfPreview({ file }: { file: File }) {
 export function ResumePreview({
   file,
   name,
+  downloadUrl = resumeDownload,
 }: {
   file?: File;
   name?: string | null;
+  downloadUrl?: string;
 }) {
   const [open, setOpen] = useState(false);
   if (/\.docx$/i.test(file?.name ?? name ?? "")) {
@@ -121,7 +133,7 @@ export function ResumePreview({
         onToggle={(event) => setOpen(event.currentTarget.open)}
       >
         <summary>Preview resume text</summary>
-        {open && <DocxPreviewContent file={file} />}
+        {open && <DocxPreviewContent file={file} downloadUrl={downloadUrl} />}
       </details>
     );
   }
@@ -129,7 +141,7 @@ export function ResumePreview({
   return (
     <a
       className="text-link"
-      href={`${resumeDownload}?preview=1`}
+      href={`${downloadUrl}?preview=1`}
       target="_blank"
       rel="noopener noreferrer"
     >

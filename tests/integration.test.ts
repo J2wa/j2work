@@ -407,15 +407,14 @@ test(
         ).status,
         403,
       );
-      assert.equal(
-        (
-          await fetch(
-            origin + `/api/admin/applications/${applicationId}/resume`,
-            { headers: { Cookie: secondCookie } },
-          )
-        ).status,
-        403,
-      );
+      const submittedResumeUrl = origin + `/api/admin/applications/${applicationId}/resume`;
+      for (const suffix of ["", "?preview=1"]) {
+        assert.equal((await fetch(submittedResumeUrl + suffix)).status, 401);
+        assert.equal(
+          (await fetch(submittedResumeUrl + suffix, { headers: { Cookie: secondCookie } })).status,
+          403,
+        );
+      }
       assert.equal(
         (
           await post(
@@ -472,6 +471,12 @@ test(
       });
       assert.equal(adminPage.status, 200);
       assert.match(await adminPage.text(), /Dashboard/);
+      const adminApplications = await fetch(origin + "/admin/applications", {
+        headers: { Cookie: cookie },
+      });
+      const adminApplicationsHtml = await adminApplications.text();
+      assert.ok(adminApplicationsHtml.includes(`/api/admin/applications/${applicationId}/resume?preview=1`));
+      assert.doesNotMatch(adminApplicationsHtml, /fixture\.private\.blob\.vercel-storage\.com/);
       const invalidImage = new FormData();
       invalidImage.append(
         "image",

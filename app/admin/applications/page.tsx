@@ -8,6 +8,8 @@ import { applicationStatuses, statusLabels } from "@/lib/validation";
 import { ApplicationActions } from "@/components/admin-applications";
 import { ApplicantEmailHistory } from "@/components/applicant-email-history";
 import { sentApplicantEmailsByApplication } from "@/lib/applicant-email-history";
+import { ResumePreview } from "@/components/resume-preview";
+import { submittedResumeExtension } from "@/lib/resume";
 export default async function Page({
   searchParams,
 }: {
@@ -47,6 +49,7 @@ export default async function Page({
         email: user.email,
         phone: user.phone,
         title: jobs.title,
+        resumeUrl: applications.resumeUrl,
         submittedAt: applications.submittedAt,
         status: applications.status,
         note: applications.coverNote,
@@ -143,6 +146,12 @@ export default async function Page({
                     >
                       Download submitted resume
                     </a>
+                    <div className="mt-2">
+                      <ResumePreview
+                        name={`resume.${submittedResumeExtension(a.resumeUrl)}`}
+                        downloadUrl={`/api/admin/applications/${a.id}/resume`}
+                      />
+                    </div>
                     {a.note && (
                       <details className="mt-3">
                         <summary>Cover note</summary>
