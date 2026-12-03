@@ -30,3 +30,7 @@ export function allowAi(userId: string, kind: "polish" | "image") {
 export function allowSpecialistEntry(key: string) {
   return allowHourly("specialist-pool", key, 10);
 }
+
+export function allowApplicantEmail(userId: string) {
+  return allowHourly("applicant-email", userId, 30);
+}

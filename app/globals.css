@@ -3738,6 +3738,277 @@ input[type="checkbox"] {
   opacity: 1;
 }
 
+/* ==========================================================================
+   Urgent Hiring Badges, Danger Actions & Applicant Email Composer Modal
+   ========================================================================== */
+
+.role-row-kicker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-bottom: 4px;
+}
+
+.role-row-kicker .role-row-dept,
+.role-row-kicker .role-department {
+  margin-bottom: 0;
+}
+
+.urgent-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fff3ed;
+  color: #b43403;
+  border: 1px solid #fdcbb6;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.role-row-urgent {
+  border-color: #f4d6c7;
+  background: linear-gradient(90deg, #fffaf7 0%, var(--paper) 28%);
+}
+
+.button.urgent-active {
+  background: #fff3ed;
+  color: #b43403;
+  border-color: #f7b89c;
+  box-shadow: var(--shadow-xs);
+}
+
+.button.urgent-active:hover:not(:disabled) {
+  background: #ffe6da;
+  border-color: #e47d4c;
+  color: #962800;
+  box-shadow: var(--shadow-sm);
+}
+
+.button.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--paper);
+}
+
+.button.danger:hover:not(:disabled) {
+  background: #911c13;
+  border-color: #911c13;
+  box-shadow: var(--shadow-sm);
+}
+
+.button.danger-outline {
+  background: var(--paper);
+  color: var(--danger);
+  border-color: var(--danger-border);
+  box-shadow: var(--shadow-xs);
+}
+
+.button.danger-outline:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger);
+  color: #911c13;
+  box-shadow: var(--shadow-xs);
+}
+
+.delete-confirm-row {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.delete-confirm-row > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(6, 22, 56, 0.56);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  overflow-y: auto;
+}
+
+.email-modal {
+  width: min(680px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  padding: clamp(22px, 3vw, 32px);
+  box-shadow:
+    0 20px 50px -12px rgba(6, 22, 56, 0.35),
+    0 4px 14px rgba(6, 22, 56, 0.14);
+}
+
+.email-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.email-modal-header h2 {
+  font-size: 23px;
+  line-height: 1.2;
+  margin-top: 4px;
+}
+
+.email-modal-close {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition:
+    background-color var(--t-fast),
+    color var(--t-fast);
+}
+
+.email-modal-close:hover:not(:disabled) {
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+
+.email-meta-bar {
+  display: grid;
+  gap: 6px;
+  padding: 13px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+  margin-bottom: 16px;
+}
+
+.email-meta-bar strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.email-preset-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.email-preset-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-right: 4px;
+}
+
+.email-preset-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition:
+    border-color var(--t-fast),
+    background-color var(--t-fast),
+    color var(--t-fast);
+}
+
+.email-preset-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.email-ai-box {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+  border: 1px solid #d4e2fa;
+  margin-bottom: 18px;
+}
+
+.email-ai-box label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary-deep);
+  margin-bottom: 8px;
+}
+
+.email-ai-box label span {
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--muted);
+  margin-left: auto;
+}
+
+.email-ai-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.email-ai-row input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  padding: 9px 12px;
+  font-size: 14px;
+  min-height: 40px;
+  color: var(--ink);
+}
+
+.email-ai-row input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-ring);
+}
+
+.email-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+@media (max-width: 640px) {
+  .email-ai-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -17,7 +17,7 @@ export default async function Page() {
       .select()
       .from(jobs)
       .where(eq(jobs.isActive, true))
-      .orderBy(desc(jobs.createdAt)),
+      .orderBy(desc(jobs.isUrgent), desc(jobs.createdAt)),
     session
       ? db()
           .select({ jobId: applications.jobId })

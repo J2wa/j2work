@@ -1,22 +1,80 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  LoaderCircle,
+  Mail,
+  Send,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { applicationStatuses, statusLabels } from "@/lib/validation";
+import { defaultApplicantEmailDraft } from "@/lib/email-template";
+
 export function ApplicationActions({
   id,
+  applicantName,
+  applicantEmail,
+  jobTitle,
   status,
   delivery,
   emailError,
+  careersFromEmail,
+  aiDraftAvailable,
 }: {
   id: string;
+  applicantName: string;
+  applicantEmail: string;
+  jobTitle: string;
   status: (typeof applicationStatuses)[number];
   delivery: string | null;
   emailError: string | null;
+  careersFromEmail: string | null;
+  aiDraftAvailable: boolean;
 }) {
   const [value, setValue] = useState(status);
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  // Applicant email composer state
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [aiNotes, setAiNotes] = useState("");
+  const [draftingAi, setDraftingAi] = useState(false);
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [composerError, setComposerError] = useState("");
+
   const router = useRouter();
+
+  function openComposer() {
+    const preset = defaultApplicantEmailDraft({
+      name: applicantName,
+      title: jobTitle,
+      status: value,
+    });
+    setSubject(preset.subject);
+    setBody(preset.body);
+    setAiNotes("");
+    setComposerError("");
+    setComposerOpen(true);
+  }
+
+  function applyStatusTemplate(
+    templateStatus: (typeof applicationStatuses)[number],
+  ) {
+    const preset = defaultApplicantEmailDraft({
+      name: applicantName,
+      title: jobTitle,
+      status: templateStatus,
+    });
+    setSubject(preset.subject);
+    setBody(preset.body);
+    setComposerError("");
+  }
+
   async function update(email = false) {
     setBusy(true);
     try {
@@ -42,6 +100,100 @@ export function ApplicationActions({
       setBusy(false);
     }
   }
+
+  async function removeApplication() {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/admin/applications/${id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not delete application.");
+      toast.success("Application deleted.");
+      setConfirmDelete(false);
+      router.refresh();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not delete application.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function generateAiDraft() {
+    if (aiNotes.trim().length < 3) {
+      setComposerError("Add a brief instruction for Gemini first.");
+      return;
+    }
+    setDraftingAi(true);
+    setComposerError("");
+    try {
+      const res = await fetch(
+        `/api/admin/applications/${id}/applicant-email/draft`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ notes: aiNotes.trim(), status: value }),
+        },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Could not draft email with Gemini.");
+      }
+      setSubject(data.draft.subject);
+      setBody(data.draft.body);
+      toast.success("Email draft updated with Gemini.");
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Could not draft email.";
+      setComposerError(message);
+      toast.error(message);
+    } finally {
+      setDraftingAi(false);
+    }
+  }
+
+  async function sendToApplicant(e: React.FormEvent) {
+    e.preventDefault();
+    setComposerError("");
+    if (subject.trim().length < 3) {
+      setComposerError("Enter an email subject.");
+      return;
+    }
+    if (body.trim().length < 10) {
+      setComposerError("Write a brief message to the applicant.");
+      return;
+    }
+    setSendingEmail(true);
+    try {
+      const res = await fetch(
+        `/api/admin/applications/${id}/applicant-email`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            subject: subject.trim(),
+            body: body.trim(),
+          }),
+        },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Could not send email to applicant.");
+      }
+      toast.success(`Email sent to ${applicantEmail} from ${data.from}.`);
+      setComposerOpen(false);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Could not send email.";
+      setComposerError(message);
+      toast.error(message);
+    } finally {
+      setSendingEmail(false);
+    }
+  }
+
   return (
     <div className="application-actions">
       <span className={`status-badge ${status}`}>{statusLabels[status]}</span>
@@ -67,6 +219,49 @@ export function ApplicationActions({
       >
         {busy ? "Working…" : "Save status"}
       </button>
+
+      <button
+        type="button"
+        className="button small secondary"
+        disabled={busy}
+        onClick={openComposer}
+      >
+        <Mail size={14} aria-hidden="true" /> Draft email
+      </button>
+
+      {confirmDelete ? (
+        <div className="delete-confirm-row" role="alert">
+          <span>Delete permanently?</span>
+          <div>
+            <button
+              type="button"
+              className="button small danger"
+              disabled={busy}
+              onClick={removeApplication}
+            >
+              {busy ? "Deleting…" : "Confirm"}
+            </button>
+            <button
+              type="button"
+              className="button small secondary"
+              disabled={busy}
+              onClick={() => setConfirmDelete(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="button small danger-outline"
+          disabled={busy}
+          onClick={() => setConfirmDelete(true)}
+        >
+          <Trash2 size={14} aria-hidden="true" /> Delete
+        </button>
+      )}
+
       <small>
         Recruitment email: {delivery || "Not queued (existing application)"}
       </small>
@@ -87,6 +282,181 @@ export function ApplicationActions({
         >
           Retry notification
         </button>
+      )}
+
+      {composerOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !sendingEmail) {
+              setComposerOpen(false);
+            }
+          }}
+        >
+          <div
+            className="email-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`email-modal-title-${id}`}
+          >
+            <div className="email-modal-header">
+              <div>
+                <span className="eyebrow">Applicant Email</span>
+                <h2 id={`email-modal-title-${id}`}>
+                  Draft email to {applicantName}
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="email-modal-close"
+                aria-label="Close email composer"
+                disabled={sendingEmail}
+                onClick={() => setComposerOpen(false)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="email-meta-bar">
+              <div>
+                <strong>From:</strong>{" "}
+                <span>
+                  {careersFromEmail ||
+                    "Not configured (set RESEND_API_KEY and RESEND_FROM_EMAIL)"}
+                </span>
+              </div>
+              <div>
+                <strong>To:</strong>{" "}
+                <span>
+                  {applicantName} &lt;{applicantEmail}&gt;
+                </span>
+              </div>
+              <div>
+                <strong>Role:</strong> <span>{jobTitle}</span>
+              </div>
+            </div>
+
+            <div className="email-preset-row">
+              <span className="email-preset-label">Template:</span>
+              {applicationStatuses.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className="email-preset-btn"
+                  disabled={sendingEmail || draftingAi}
+                  onClick={() => applyStatusTemplate(s)}
+                >
+                  {statusLabels[s]}
+                </button>
+              ))}
+            </div>
+
+            <div className="email-ai-box">
+              <label htmlFor={`ai-email-notes-${id}`}>
+                <Sparkles size={14} aria-hidden="true" /> Draft with Gemini{" "}
+                <span>Optional</span>
+              </label>
+              <div className="email-ai-row">
+                <input
+                  id={`ai-email-notes-${id}`}
+                  type="text"
+                  maxLength={1500}
+                  value={aiNotes}
+                  disabled={draftingAi || sendingEmail || !aiDraftAvailable}
+                  placeholder={
+                    aiDraftAvailable
+                      ? "e.g. Shortlisted — invite to a 20-min screening call this Thursday afternoon PHT"
+                      : "Set GEMINI_API_KEY on the server to enable AI email drafting"
+                  }
+                  onChange={(e) => setAiNotes(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="button small secondary"
+                  disabled={
+                    draftingAi ||
+                    sendingEmail ||
+                    !aiDraftAvailable ||
+                    aiNotes.trim().length < 3
+                  }
+                  onClick={generateAiDraft}
+                >
+                  {draftingAi ? (
+                    <>
+                      <LoaderCircle size={14} className="animate-spin" />{" "}
+                      Drafting…
+                    </>
+                  ) : (
+                    "Generate draft"
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <form className="form-stack" onSubmit={sendToApplicant} noValidate>
+              <div className="field">
+                <label htmlFor={`applicant-subject-${id}`}>Subject</label>
+                <input
+                  id={`applicant-subject-${id}`}
+                  type="text"
+                  required
+                  maxLength={200}
+                  value={subject}
+                  disabled={sendingEmail || draftingAi}
+                  onChange={(e) => setSubject(e.target.value)}
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor={`applicant-body-${id}`}>Message</label>
+                <textarea
+                  id={`applicant-body-${id}`}
+                  rows={8}
+                  required
+                  maxLength={6000}
+                  value={body}
+                  disabled={sendingEmail || draftingAi}
+                  onChange={(e) => setBody(e.target.value)}
+                />
+              </div>
+
+              {composerError ? (
+                <div className="error-box" role="alert">
+                  {composerError}
+                </div>
+              ) : null}
+
+              <div className="email-modal-actions">
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={sendingEmail}
+                  onClick={() => setComposerOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="button"
+                  disabled={sendingEmail || draftingAi || !careersFromEmail}
+                >
+                  {sendingEmail ? (
+                    <>
+                      <LoaderCircle size={16} className="animate-spin" />{" "}
+                      Sending…
+                    </>
+                  ) : (
+                    <>
+                      <Send size={15} aria-hidden="true" /> Send from careers
+                      email
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

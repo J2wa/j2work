@@ -3,9 +3,28 @@ import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "./db";
 import { applicationEmails, applications, jobs, user } from "./db/schema";
-import { recruitmentEmail } from "./email-template";
+import { applicantEmail, recruitmentEmail } from "./email-template";
 
 const notificationCopyEmail = "acesintelligenceph@gmail.com";
+
+export function applicantEmailConfiguration() {
+  const from = process.env.RESEND_FROM_EMAIL;
+  if (!process.env.RESEND_API_KEY || !z.email().safeParse(from).success) {
+    return null;
+  }
+  let site: string | undefined;
+  if (process.env.CAREERS_SITE_URL) {
+    try {
+      const url = new URL(process.env.CAREERS_SITE_URL);
+      if (url.protocol === "https:" && !url.username && !url.password) {
+        site = url.origin;
+      }
+    } catch {
+      site = undefined;
+    }
+  }
+  return { from: from!, site };
+}
 
 export function emailConfiguration() {
   const from = process.env.RESEND_FROM_EMAIL;
@@ -25,6 +44,43 @@ export function emailConfiguration() {
   } catch {
     return null;
   }
+}
+
+export async function sendApplicantEmail(
+  input: {
+    to: string;
+    subject: string;
+    body: string;
+  },
+  sender?: (
+    payload: EmailPayload,
+  ) => Promise<{ data: { id: string } | null; error: unknown }>,
+) {
+  const config = applicantEmailConfiguration();
+  if (!config) {
+    throw new Error("EmailNotConfigured");
+  }
+  const rendered = applicantEmail({
+    subject: input.subject,
+    body: input.body,
+    portalUrl: config.site ? `${config.site}/careers/applications` : undefined,
+  });
+  const payload: EmailPayload = {
+    from: config.from,
+    to: input.to,
+    ...rendered,
+  };
+  const send =
+    sender ||
+    (async (message: EmailPayload) => {
+      const resend = new Resend(process.env.RESEND_API_KEY);
+      return resend.emails.send(message);
+    });
+  const result = await send(payload);
+  if (result.error || !result.data) {
+    throw new Error("EmailDeliveryFailed");
+  }
+  return { id: result.data.id, from: config.from, to: input.to };
 }
 type EmailPayload = {
   from: string;

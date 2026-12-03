@@ -4,11 +4,14 @@ import { AiDraftPanel } from "./ai-draft-panel";
 import { HourlyRates } from "./hourly-rates";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Zap } from "lucide-react";
 import { toast } from "sonner";
 import type { Job } from "@/lib/db/schema";
 import { jobSchema, settings } from "@/lib/validation";
 import type { z } from "zod";
+
 type Input = z.infer<typeof jobSchema>;
+
 const empty: Input = {
   title: "",
   department: "",
@@ -19,11 +22,15 @@ const empty: Input = {
   summary: "",
   description: "",
   requirements: "",
+  isUrgent: false,
   isActive: false,
   headerImageUrl: null,
   hourlyRatePhpCents: null,
+  hourlyRatePhpMaxCents: null,
   hourlyRateUsdCents: null,
+  hourlyRateUsdMaxCents: null,
 };
+
 export function JobManagement({ jobs }: { jobs: Job[] }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState<Input>(empty);
@@ -32,7 +39,11 @@ export function JobManagement({ jobs }: { jobs: Job[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
-  async function save(id: string | null, data: Input | { isActive: boolean }) {
+
+  async function save(
+    id: string | null,
+    data: Input | { isActive: boolean } | { isUrgent: boolean },
+  ) {
     setBusy(true);
     setError("");
     try {
@@ -43,8 +54,16 @@ export function JobManagement({ jobs }: { jobs: Job[] }) {
       });
       const result = await res.json();
       if (!res.ok) throw new Error(result.error || "Could not save job.");
-      toast.success("Job saved.");
-      setShow(false);
+      if ("isUrgent" in data && Object.keys(data).length === 1) {
+        toast.success(
+          data.isUrgent
+            ? "Marked as urgent hiring."
+            : "Removed urgent hiring badge.",
+        );
+      } else {
+        toast.success("Job saved.");
+        setShow(false);
+      }
       router.refresh();
     } catch (e) {
       const message = e instanceof Error ? e.message : "Could not save job.";
@@ -54,9 +73,19 @@ export function JobManagement({ jobs }: { jobs: Job[] }) {
       setBusy(false);
     }
   }
+
   function field(name: keyof Input, value: string | boolean | number | null) {
     setForm((f) => ({ ...f, [name]: value }));
   }
+
+  function centsValue(cents: number | null | undefined) {
+    return cents == null ? "" : cents / 100;
+  }
+
+  function parseCents(raw: string) {
+    return raw === "" ? null : Math.round(Number(raw) * 100);
+  }
+
   return (
     <>
       <button
@@ -128,34 +157,76 @@ export function JobManagement({ jobs }: { jobs: Job[] }) {
             </label>
           </div>
           <div className="form-grid">
-            {(
-              [
-                ["hourlyRatePhpCents", "PHP"],
-                ["hourlyRateUsdCents", "USD"],
-              ] as const
-            ).map(([name, currency]) => (
-              <label className="field" key={name}>
-                Hourly rate ({currency}) — optional
-                <input
-                  type="number"
-                  min="0"
-                  max="1000000"
-                  step="0.01"
-                  inputMode="decimal"
-                  value={form[name] == null ? "" : form[name] / 100}
-                  disabled={busy}
-                  onChange={(e) =>
-                    field(
-                      name,
-                      e.target.value === ""
-                        ? null
-                        : Math.round(Number(e.target.value) * 100),
-                    )
-                  }
-                />
-              </label>
-            ))}
+            <label className="field">
+              Hourly rate (PHP min / fixed) — optional
+              <input
+                type="number"
+                min="0"
+                max="1000000"
+                step="0.01"
+                inputMode="decimal"
+                placeholder="e.g. 350"
+                value={centsValue(form.hourlyRatePhpCents)}
+                disabled={busy}
+                onChange={(e) =>
+                  field("hourlyRatePhpCents", parseCents(e.target.value))
+                }
+              />
+            </label>
+            <label className="field">
+              Hourly rate (PHP max — optional range)
+              <input
+                type="number"
+                min="0"
+                max="1000000"
+                step="0.01"
+                inputMode="decimal"
+                placeholder="e.g. 500"
+                value={centsValue(form.hourlyRatePhpMaxCents)}
+                disabled={busy}
+                onChange={(e) =>
+                  field("hourlyRatePhpMaxCents", parseCents(e.target.value))
+                }
+              />
+            </label>
+            <label className="field">
+              Hourly rate (USD min / fixed) — optional
+              <input
+                type="number"
+                min="0"
+                max="1000000"
+                step="0.01"
+                inputMode="decimal"
+                placeholder="e.g. 7"
+                value={centsValue(form.hourlyRateUsdCents)}
+                disabled={busy}
+                onChange={(e) =>
+                  field("hourlyRateUsdCents", parseCents(e.target.value))
+                }
+              />
+            </label>
+            <label className="field">
+              Hourly rate (USD max — optional range)
+              <input
+                type="number"
+                min="0"
+                max="1000000"
+                step="0.01"
+                inputMode="decimal"
+                placeholder="e.g. 9"
+                value={centsValue(form.hourlyRateUsdMaxCents)}
+                disabled={busy}
+                onChange={(e) =>
+                  field("hourlyRateUsdMaxCents", parseCents(e.target.value))
+                }
+              />
+            </label>
           </div>
+          <p className="field-help">
+            Enter a min rate alone for a fixed rate, or both min and max for a
+            range (for example, 7 and 9 displays as $7–$9/hr). Currencies are
+            entered independently without automatic conversion.
+          </p>
           <div className="field">
             <label htmlFor="job-header-upload">Header image — optional</label>
             <input
@@ -215,10 +286,6 @@ export function JobManagement({ jobs }: { jobs: Job[] }) {
               </>
             )}
           </div>
-          <p className="field-help">
-            Enter either or both currencies. Leave blank to hide a rate. Rates
-            are entered independently; no automatic currency conversion.
-          </p>
           {(
             [
               ["summary", "Brief summary", 500],
@@ -245,7 +312,24 @@ export function JobManagement({ jobs }: { jobs: Job[] }) {
               disabled={busy}
               onChange={(e) => field("remote", e.target.checked)}
             />
-            Remote work available
+            <span>
+              <strong>Remote work available</strong>
+            </span>
+          </label>
+          <label className="checkbox-card">
+            <input
+              type="checkbox"
+              checked={form.isUrgent}
+              disabled={busy}
+              onChange={(e) => field("isUrgent", e.target.checked)}
+            />
+            <span>
+              <strong>Urgent hiring</strong>
+              <small>
+                Highlights this role with an Urgent hiring badge and prioritizes
+                it at the top of public listings.
+              </small>
+            </span>
           </label>
           <label className="checkbox-card">
             <input
@@ -254,7 +338,9 @@ export function JobManagement({ jobs }: { jobs: Job[] }) {
               disabled={busy}
               onChange={(e) => field("isActive", e.target.checked)}
             />
-            Active — visible to applicants
+            <span>
+              <strong>Active — visible to applicants</strong>
+            </span>
           </label>
           {error && (
             <p role="alert" className="field-error">
@@ -280,11 +366,18 @@ export function JobManagement({ jobs }: { jobs: Job[] }) {
         {jobs.map((job) => (
           <article className="job-card" key={job.id}>
             <JobHeaderImage url={job.headerImageUrl} />
-            <span
-              className={`status-badge ${job.isActive ? "submitted" : "not_selected"}`}
-            >
-              {job.isActive ? "Active" : "Inactive"}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`status-badge ${job.isActive ? "submitted" : "not_selected"}`}
+              >
+                {job.isActive ? "Active" : "Inactive"}
+              </span>
+              {job.isUrgent ? (
+                <span className="urgent-badge">
+                  <Zap size={12} aria-hidden="true" /> Urgent hiring
+                </span>
+              ) : null}
+            </div>
             <h2 className="mt-1">{job.title}</h2>
             <HourlyRates job={job} />
             <p>
@@ -301,7 +394,9 @@ export function JobManagement({ jobs }: { jobs: Job[] }) {
                       title: job.title,
                       headerImageUrl: job.headerImageUrl,
                       hourlyRatePhpCents: job.hourlyRatePhpCents,
+                      hourlyRatePhpMaxCents: job.hourlyRatePhpMaxCents,
                       hourlyRateUsdCents: job.hourlyRateUsdCents,
+                      hourlyRateUsdMaxCents: job.hourlyRateUsdMaxCents,
                       department: job.department,
                       roleType: job.roleType,
                       workSetting: job.workSetting,
@@ -310,6 +405,7 @@ export function JobManagement({ jobs }: { jobs: Job[] }) {
                       summary: job.summary,
                       description: job.description,
                       requirements: job.requirements,
+                      isUrgent: job.isUrgent,
                       isActive: job.isActive,
                     }),
                   );
@@ -320,6 +416,15 @@ export function JobManagement({ jobs }: { jobs: Job[] }) {
                 }}
               >
                 Edit
+              </button>
+              <button
+                className={`button small ${job.isUrgent ? "urgent-active" : "secondary"}`}
+                disabled={busy}
+                onClick={() => save(job.id, { isUrgent: !job.isUrgent })}
+                aria-pressed={job.isUrgent}
+              >
+                <Zap size={14} aria-hidden="true" />
+                {job.isUrgent ? "Urgent hiring" : "Mark urgent"}
               </button>
               <button
                 className="button small secondary"
