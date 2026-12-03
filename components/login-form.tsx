@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -9,7 +8,6 @@ import { authClient } from "@/lib/auth-client";
 import { loginSchema } from "@/lib/validation";
 import { withReturnPath } from "@/lib/return-path";
 export function LoginForm({ next }: { next?: string }) {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,10 +32,9 @@ export function LoginForm({ next }: { next?: string }) {
           response.error.message || "Check your email and password.",
         );
       toast.success("Welcome back.");
-      router.push(
+      window.location.replace(
         next ?? (response.data?.user.role === "admin" ? "/admin" : "/careers"),
       );
-      router.refresh();
     } catch (error) {
       const message =
         error instanceof Error

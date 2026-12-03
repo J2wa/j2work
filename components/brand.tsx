@@ -123,12 +123,12 @@ export function Brand({ light = false }: { light?: boolean }) {
   );
 }
 
-export function PublicHeader() {
+export function PublicHeader({ accountRole }: { accountRole?: string | null }) {
   return (
     <header className="site-header">
       <div className="shell header-row">
         <Brand />
-        <PublicNavigation />
+        <PublicNavigation accountRole={accountRole} />
       </div>
       <div className="scroll-progress" id="scrollProgress" aria-hidden="true" />
     </header>

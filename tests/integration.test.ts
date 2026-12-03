@@ -283,6 +283,68 @@ test(
         password: input.password,
       });
       assert.equal(login.status, 200);
+      const sessionCookies = login.headers.getSetCookie();
+      assert.ok(
+        sessionCookies.some((value) => /session_token=.*Max-Age=604800/i.test(value)),
+      );
+      const loginCookie = sessionCookies
+        .map((value) => value.split(";")[0])
+        .join("; ");
+      const sessionPath = "/api/auth/get-session";
+      const readSession = () =>
+        fetch(origin + sessionPath, { headers: { Cookie: loginCookie } });
+      const { session: activeSession } = await (
+        await readSession()
+      ).json();
+      const expiresTomorrow = Date.now() + 24 * 60 * 60 * 1000;
+      await client.execute({
+        sql: "UPDATE sessions SET expires_at=? WHERE id=?",
+        args: [expiresTomorrow, activeSession.id],
+      });
+      const signedInPage = (path: string) =>
+        fetch(origin + path, {
+          headers: { Cookie: loginCookie },
+          redirect: "manual",
+        });
+      for (const path of [
+        "/careers/profile",
+        "/careers/applications",
+        "/careers/profile",
+      ]) {
+        const page = await signedInPage(path);
+        assert.equal(page.status, 200);
+        assert.match(await page.text(), /Sign out/);
+      }
+      assert.equal(
+        (await client.execute({
+          sql: "SELECT expires_at FROM sessions WHERE id=?",
+          args: [activeSession.id],
+        })).rows[0].expires_at,
+        expiresTomorrow,
+        "Rendering a page must leave renewal to a response that can update the browser cookie",
+      );
+      assert.match(await (await signedInPage("/")).text(), /My profile/);
+      const loginPage = await signedInPage("/login?next=/careers/profile");
+      assert.ok(
+        loginPage.headers.get("location") === "/careers/profile" ||
+          (await loginPage.text()).includes("url=/careers/profile"),
+      );
+      const due = await readSession();
+      assert.equal((await due.json()).needsRefresh, true);
+      assert.deepEqual(due.headers.getSetCookie(), []);
+      assert.equal(
+        (await post(sessionPath, {}, loginCookie, "https://example.test")).status,
+        403,
+      );
+      const renewed = await post(sessionPath, {}, loginCookie);
+      assert.equal(renewed.status, 200);
+      assert.ok(
+        renewed.headers.getSetCookie().some((value) =>
+          /session_token=.*Max-Age=604800/i.test(value),
+        ),
+      );
+      assert.ok(Date.parse((await renewed.json()).session.expiresAt) > expiresTomorrow);
+      assert.equal((await (await readSession()).json()).needsRefresh, false);
       await client.execute("DELETE FROM rate_limits");
       const second = await post("/api/auth/sign-up/email", {
         ...input,

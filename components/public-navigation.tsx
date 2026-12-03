@@ -4,7 +4,11 @@ import Link from "next/link";
 import { Menu } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-export function PublicNavigation() {
+export function PublicNavigation({
+  accountRole,
+}: {
+  accountRole?: string | null;
+}) {
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const nav = useRef<HTMLElement>(null);
@@ -41,8 +45,19 @@ export function PublicNavigation() {
         onClick={(event) => { if (event.target instanceof Element && event.target.closest("a")) setOpen(false); }}>
         <Link className="company-link" href="/careers">Open roles</Link>
         <Link className="company-link" href="/#specialist-pool">Specialist pool</Link>
-        <Link className="text-link" href="/login">Log in</Link>
-        <Link className="button small" href="/signup" data-magnetic="">Create profile</Link>
+        {accountRole ? (
+          <Link
+            className="button small"
+            href={accountRole === "admin" ? "/admin" : "/careers/profile"}
+          >
+            {accountRole === "admin" ? "Admin dashboard" : "My profile"}
+          </Link>
+        ) : (
+          <>
+            <Link className="text-link" href="/login">Log in</Link>
+            <Link className="button small" href="/signup" data-magnetic="">Create profile</Link>
+          </>
+        )}
       </nav>
     </>
   );

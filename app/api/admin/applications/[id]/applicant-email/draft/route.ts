@@ -8,6 +8,8 @@ import { applicantEmailDraftSchema } from "@/lib/validation";
 import { allowAi } from "@/lib/limits";
 import { fail, sameOrigin, serviceError } from "@/lib/http";
 
+export const maxDuration = 60;
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },

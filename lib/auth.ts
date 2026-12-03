@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { getSessionCookie } from "better-auth/cookies";
 import { admin } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
@@ -21,7 +22,12 @@ function createAuth() {
       minPasswordLength: 12,
       maxPasswordLength: 128,
     },
-    session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
+    session: {
+      expiresIn: 60 * 60 * 24 * 7,
+      updateAge: 60 * 60 * 24,
+      // Renew through the browser's POST so the database and cookie expire together.
+      deferSessionRefresh: true,
+    },
     rateLimit: {
       enabled: true,
       storage: "database",
@@ -65,7 +71,7 @@ export function auth() {
 }
 export const getSession = cache(async () => {
   const h = await headers();
-  if (!h.get("cookie")?.includes("better-auth.session_token")) return null;
+  if (!getSessionCookie(h)) return null;
   return auth().api.getSession({ headers: h });
 });
 export async function requireApplicant(complete = true) {

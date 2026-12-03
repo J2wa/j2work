@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { requireAdmin } from "@/lib/admin";
 import { Brand, Footer } from "@/components/brand";
 import { AdminNav } from "@/components/admin-nav";
+import { SessionRefresh } from "@/components/session-refresh";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ export default async function Layout({
   await requireAdmin();
   return (
     <>
+      <SessionRefresh />
       <header className="site-header">
         <div className="shell header-row">
           <Brand />

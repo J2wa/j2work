@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Brand, Footer, PublicHeader } from "@/components/brand";
 import { PortalNav } from "@/components/portal-nav";
+import { SessionRefresh } from "@/components/session-refresh";
 import { getSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,7 @@ export default async function Layout({
       )}
       {session && (
         <div className="portal-subnav-bar">
+          <SessionRefresh />
           <div className="shell">
             <PortalNav />
           </div>

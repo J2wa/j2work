@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  draftApplicantEmail,
   generateHeaderImage,
   headerImageInputSchema,
   listingInputSchema,
@@ -169,7 +170,45 @@ test("text drafting switches models on quota and model availability errors", asy
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
   ]);
-  assert.equal(signals.size, 1);
+  assert.equal(signals.size, 3);
+});
+
+test("applicant drafting falls back after a timeout and malformed output and formats each paragraph", async (t) => {
+  t.mock.property(process, "env", {
+    ...process.env,
+    GEMINI_TEXT_MODEL: "gemini-3.5-flash-lite",
+  });
+  const calls: string[] = [];
+  const email = await draftApplicantEmail({
+    applicantName: "Maria Santos",
+    jobTitle: "AI Evaluator",
+    status: "shortlisted",
+    notes: "Invite Maria to a screening call and ask when she is free.",
+  }, async (url, request) => {
+    calls.push(String(url).split("/").at(-1)!.split(":")[0]);
+    const payload = JSON.parse(String(request?.body));
+    assert.deepEqual(payload.generationConfig.responseJsonSchema.required, ["subject", "paragraphs"]);
+    assert.doesNotMatch(payload.contents[0].parts[0].text, /Maria Santos/);
+    if (calls.length === 1) throw new DOMException("Timed out", "TimeoutError");
+    if (calls.length === 2) return textReply({ subject: "Screening call", body: "" });
+    return textReply({
+      subject: "Screening call",
+      paragraphs: [
+        "We’d like to invite you to a screening call.",
+        "Please reply with your availability.",
+      ],
+    });
+  });
+  assert.deepEqual(calls, [
+    "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.1-flash-lite",
+  ]);
+  assert.equal(email.subject, "Screening call");
+  assert.equal(email.body, [
+    "Hi Maria,",
+    "We’d like to invite you to a screening call.",
+    "Please reply with your availability.",
+    "Best regards,\nACES Intelligence Recruitment Team",
+  ].join("\n\n"));
 });
 
 test("header generation switches only to image models on quota and server errors", async (t) => {

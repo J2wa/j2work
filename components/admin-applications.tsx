@@ -11,7 +11,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { applicationStatuses, statusLabels } from "@/lib/validation";
-import { defaultApplicantEmailDraft } from "@/lib/email-template";
+import {
+  defaultApplicantEmailDraft,
+  normalizeApplicantEmailBody,
+} from "@/lib/email-template";
 
 export function ApplicationActions({
   id,
@@ -40,6 +43,7 @@ export function ApplicationActions({
 
   // Applicant email composer state
   const [composerOpen, setComposerOpen] = useState(false);
+  const [emailStatus, setEmailStatus] = useState(status);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [aiNotes, setAiNotes] = useState("");
@@ -50,15 +54,8 @@ export function ApplicationActions({
   const router = useRouter();
 
   function openComposer() {
-    const preset = defaultApplicantEmailDraft({
-      name: applicantName,
-      title: jobTitle,
-      status: value,
-    });
-    setSubject(preset.subject);
-    setBody(preset.body);
+    applyStatusTemplate(value);
     setAiNotes("");
-    setComposerError("");
     setComposerOpen(true);
   }
 
@@ -72,6 +69,7 @@ export function ApplicationActions({
     });
     setSubject(preset.subject);
     setBody(preset.body);
+    setEmailStatus(templateStatus);
     setComposerError("");
   }
 
@@ -134,7 +132,7 @@ export function ApplicationActions({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ notes: aiNotes.trim(), status: value }),
+          body: JSON.stringify({ notes: aiNotes.trim(), status: emailStatus }),
         },
       );
       const data = await res.json().catch(() => ({}));
@@ -344,6 +342,7 @@ export function ApplicationActions({
                   key={s}
                   type="button"
                   className="email-preset-btn"
+                  aria-pressed={emailStatus === s}
                   disabled={sendingEmail || draftingAi}
                   onClick={() => applyStatusTemplate(s)}
                 >
@@ -420,6 +419,12 @@ export function ApplicationActions({
                   onChange={(e) => setBody(e.target.value)}
                 />
               </div>
+
+              <details className="email-preview">
+                <summary>Preview message</summary>
+                <p><strong>{subject}</strong></p>
+                <div>{normalizeApplicantEmailBody(body)}</div>
+              </details>
 
               {composerError ? (
                 <div className="error-box" role="alert">

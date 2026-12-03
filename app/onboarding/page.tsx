@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/auth-shell";
 import { ResumeForm } from "@/components/profile-form";
+import { SessionRefresh } from "@/components/session-refresh";
 import { getSession } from "@/lib/auth";
 import { safeReturnPath, withReturnPath } from "@/lib/return-path";
 
@@ -17,6 +18,7 @@ export default async function Page({
   if (session.user.resumeUrl) redirect(next ?? "/careers");
   return (
     <AuthShell>
+      <SessionRefresh />
       <h1>Upload your resume</h1>
       <p className="panel-intro">
         Save your resume to finish your profile and apply for roles.

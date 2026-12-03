@@ -39,13 +39,22 @@ test("Email escapes applicant HTML and keeps plain text, Manila date and review 
 
   const rendered = applicantEmail({
     subject: "Update\r\nInjected",
-    body: "Hello <b>Maria</b>,\n\nWe would love to chat.",
+    body: "Hello <b>Maria</b>,\r\n  \r\nWe would love to chat.\u2028Please reply.\n\nBest regards,\nACES Recruitment",
     portalUrl: "https://careers.example/careers/applications",
   });
   assert.equal(rendered.subject, "Update Injected");
   assert.ok(!rendered.html.includes("<b>"));
   assert.match(rendered.html, /&lt;b&gt;Maria&lt;\/b&gt;/);
+  assert.match(rendered.html, /,&?[^<]*<br><br>We would love to chat\.<br>Please reply\.<br><br>Best regards,<br>ACES Recruitment/);
+  assert.match(rendered.text, /,\n\nWe would love to chat\.\nPlease reply\.\n\nBest regards,\nACES Recruitment/);
   assert.match(rendered.text, /View|Applicant Portal/);
+  for (const status of ["shortlisted", "reviewing", "hired", "not_selected", "submitted"] as const) {
+    assert.ok(applicantEmailSchema.safeParse(defaultApplicantEmailDraft({
+      name: "Maria Santos",
+      title: "x".repeat(160),
+      status,
+    })).success);
+  }
 });
 test("Admin input rejects extra fields, malformed jobs, invalid rate ranges and unsupported statuses", () => {
   assert.equal(statusSchema.safeParse({ status: "accepted" }).success, false);

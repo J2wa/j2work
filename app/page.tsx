@@ -17,6 +17,7 @@ import { jobs, applications } from "@/lib/db/schema";
 import { getSession } from "@/lib/auth";
 import { RoleRow } from "@/components/role-row";
 import { RoleRowsSkeleton } from "@/components/role-rows-skeleton";
+import { SessionRefresh } from "@/components/session-refresh";
 import { SpecialistPoolForm } from "@/components/specialist-pool-form";
 
 export const dynamic = "force-dynamic";
@@ -154,10 +155,12 @@ const steps = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const session = process.env.TURSO_DATABASE_URL ? await getSession() : null;
   return (
     <>
-      <PublicHeader />
+      {session && <SessionRefresh />}
+      <PublicHeader accountRole={session?.user.role} />
       <main id="main">
         {/* Simple Editorial Hero */}
         <section className="home-hero" data-hero-glow="">
