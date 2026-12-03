@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { FileText, Download, LoaderCircle, Check } from "lucide-react";
 import { toast } from "sonner";
 import { Field, ResumePicker } from "./fields";
+import { ResumePreview } from "./resume-preview";
 import { RoleChecklist } from "./role-checklist";
 import { profileSchema, settings } from "@/lib/validation";
 import { uploadResume } from "@/lib/upload-client";
@@ -155,6 +156,7 @@ export function ProfileForm({
               <Download size={18} />
             </a>
           </div>
+          <ResumePreview name={profile.resumeName} />
           <p className="text-sm text-muted my-5">
             A new resume will be used for future applications. Previous
             applications keep the version you submitted.

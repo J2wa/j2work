@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   LoaderCircle,
@@ -50,6 +50,7 @@ export function ApplicationActions({
   const [draftingAi, setDraftingAi] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
   const [composerError, setComposerError] = useState("");
+  const sendRequest = useRef<{ details: string; id: string } | null>(null);
 
   const router = useRouter();
 
@@ -165,14 +166,19 @@ export function ApplicationActions({
     }
     setSendingEmail(true);
     try {
+      const details = { subject: subject.trim(), body: body.trim(), status: emailStatus };
+      const fingerprint = JSON.stringify(details);
+      if (sendRequest.current?.details !== fingerprint) {
+        sendRequest.current = { details: fingerprint, id: crypto.randomUUID() };
+      }
       const res = await fetch(
         `/api/admin/applications/${id}/applicant-email`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            subject: subject.trim(),
-            body: body.trim(),
+            ...details,
+            requestId: sendRequest.current.id,
           }),
         },
       );
@@ -181,7 +187,9 @@ export function ApplicationActions({
         throw new Error(data.error || "Could not send email to applicant.");
       }
       toast.success(`Email sent to ${applicantEmail} from ${data.from}.`);
+      sendRequest.current = null;
       setComposerOpen(false);
+      router.refresh();
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Could not send email.";
@@ -261,7 +269,7 @@ export function ApplicationActions({
       )}
 
       <small>
-        Recruitment email: {delivery || "Not queued (existing application)"}
+        Internal recruitment notification · {delivery || "Not queued"}
       </small>
       {emailError && (
         <small>

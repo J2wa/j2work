@@ -6,6 +6,8 @@ import { applications, jobs, user, applicationEmails } from "@/lib/db/schema";
 import { applicantEmailConfiguration } from "@/lib/email";
 import { applicationStatuses, statusLabels } from "@/lib/validation";
 import { ApplicationActions } from "@/components/admin-applications";
+import { ApplicantEmailHistory } from "@/components/applicant-email-history";
+import { sentApplicantEmailsByApplication } from "@/lib/applicant-email-history";
 export default async function Page({
   searchParams,
 }: {
@@ -69,6 +71,9 @@ export default async function Page({
       .innerJoin(jobs, eq(jobs.id, applications.jobId))
       .where(where),
   ]);
+  const emailsByApplication = await sentApplicantEmailsByApplication(
+    rows.map(({ id }) => id),
+  );
   const pageUrl = (n: number) =>
     `/admin/applications?${new URLSearchParams({ q, status: status || "", page: String(n), ...(params.id ? { id: params.id } : {}) })}`;
   return (
@@ -164,6 +169,10 @@ export default async function Page({
                       careersFromEmail={careersEmailConfig?.from ?? null}
                       aiDraftAvailable={aiDraftAvailable}
                     />
+                    <ApplicantEmailHistory emails={emailsByApplication.get(a.id)} />
+                    {!emailsByApplication.has(a.id) && (
+                      <span className="text-xs text-muted">No applicant emails recorded</span>
+                    )}
                   </td>
                 </tr>
               ))}

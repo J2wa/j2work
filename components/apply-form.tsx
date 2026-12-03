@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, LoaderCircle, FileText } from "lucide-react";
 import { toast } from "sonner";
+import { ResumePreview } from "./resume-preview";
 export function ApplyForm({
   jobId,
   applied,
@@ -70,6 +71,7 @@ export function ApplyForm({
             <span>{resumeName}</span>
             <Link href="/careers/profile">Edit</Link>
           </div>
+          <ResumePreview name={resumeName} />
           <form onSubmit={submit}>
             <div className="field">
               <label htmlFor="cover-note">

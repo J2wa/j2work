@@ -196,6 +196,27 @@ export const applicationEmails = sqliteTable("application_emails", {
   errorCode: text("error_code"),
 });
 
+export const applicantEmailHistory = sqliteTable(
+  "applicant_email_history",
+  {
+    id: text("id").primaryKey(),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    status: text("status", {
+      enum: ["submitted", "reviewing", "shortlisted", "hired", "not_selected"],
+    }).notNull(),
+    subject: text("subject").notNull(),
+    payloadHash: text("payload_hash").notNull(),
+    startedAt: time("started_at").notNull(),
+    sentAt: time("sent_at"),
+    providerId: text("provider_id"),
+  },
+  (t) => [
+    index("applicant_email_history_application_idx").on(t.applicationId, t.sentAt),
+  ],
+);
+
 export const domainSpecialists = sqliteTable(
   "domain_specialists",
   {

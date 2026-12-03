@@ -115,7 +115,7 @@ test("Admin input rejects extra fields, malformed jobs, invalid rate ranges and 
     true,
   );
 });
-test("Durable email delivery: config, deduplication, retries, payload stability and expiry", async () => {
+test("Email delivery and applicant history survive retries without duplicate sends", async () => {
   const directory = await mkdtemp(join(tmpdir(), "aces-email-test-"));
   const url = `file:${join(directory, "email.db")}`;
   process.env.TURSO_DATABASE_URL = url;
@@ -152,8 +152,9 @@ test("Durable email delivery: config, deduplication, retries, payload stability 
         args: [id],
       });
     }
-    const { deliverApplicationEmail, RETRY_WINDOW_MS } =
+    const { deliverApplicationEmail, RETRY_WINDOW_MS, sendApplicantEmail } =
       await import("../lib/email");
+    const { sentApplicantEmailsByApplication } = await import("../lib/applicant-email-history");
     let calls = 0;
     const delivered: { payload: unknown; key: string }[] = [];
     const sender = async (payload: unknown, key: string) => {
@@ -239,6 +240,38 @@ test("Durable email delivery: config, deduplication, retries, payload stability 
       ).rows[0].state,
       "needs_review",
     );
+
+    const message = {
+      requestId: "test-request-id",
+      applicationId: "one",
+      status: "shortlisted" as const,
+      to: "a@example.com",
+      subject: "Interview invitation",
+      body: "Please reply with your availability.",
+    };
+    await assert.rejects(sendApplicantEmail(message, failing), /EmailDeliveryFailed/);
+    assert.equal((await sentApplicantEmailsByApplication(["one"])).size, 0);
+    const beforeSend = calls;
+    const result = await sendApplicantEmail(message, sender);
+    assert.deepEqual(await sendApplicantEmail(message, sender), result);
+    assert.equal(calls, beforeSend + 1);
+    assert.equal(delivered.at(-1)?.key, "applicant-email/test-request-id");
+    const history = await sentApplicantEmailsByApplication(["one"]);
+    assert.partialDeepStrictEqual(history.get("one")?.[0], {
+      subject: "Interview invitation",
+      status: "shortlisted",
+    });
+    assert.ok(history.get("one")?.[0].sentAt instanceof Date);
+    assert.equal((await sentApplicantEmailsByApplication(["two"])).size, 0);
+    await assert.rejects(
+      sendApplicantEmail({ ...message, body: "A different message." }, sender),
+      /EmailRequestConflict/,
+    );
+    await assert.rejects(
+      sendApplicantEmail({ ...message, applicationId: "two" }, sender),
+      /EmailRequestConflict/,
+    );
+    assert.equal(calls, beforeSend + 1);
   } finally {
     client.close();
     await rm(directory, { recursive: true, force: true });

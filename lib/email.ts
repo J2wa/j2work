@@ -1,8 +1,9 @@
+import { createHash } from "node:crypto";
 import { Resend } from "resend";
 import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "./db";
-import { applicationEmails, applications, jobs, user } from "./db/schema";
+import { applicantEmailHistory, applicationEmails, applications, jobs, user } from "./db/schema";
 import { applicantEmail, recruitmentEmail } from "./email-template";
 
 const notificationCopyEmail = "acesintelligenceph@gmail.com";
@@ -48,13 +49,14 @@ export function emailConfiguration() {
 
 export async function sendApplicantEmail(
   input: {
+    requestId: string;
+    applicationId: string;
+    status: (typeof applications.$inferSelect)["status"];
     to: string;
     subject: string;
     body: string;
   },
-  sender?: (
-    payload: EmailPayload,
-  ) => Promise<{ data: { id: string } | null; error: unknown }>,
+  sender?: Sender,
 ) {
   const config = applicantEmailConfiguration();
   if (!config) {
@@ -70,16 +72,47 @@ export async function sendApplicantEmail(
     to: input.to,
     ...rendered,
   };
+  const history = applicantEmailHistory;
+  const payloadHash = createHash("sha256")
+    .update(JSON.stringify([input.applicationId, input.status, payload]))
+    .digest("hex");
+  const [inserted] = await db()
+    .insert(history)
+    .values({
+      id: input.requestId,
+      applicationId: input.applicationId,
+      status: input.status,
+      subject: rendered.subject,
+      payloadHash,
+      startedAt: new Date(),
+    })
+    .onConflictDoNothing({ target: history.id })
+    .returning();
+  const existing = inserted ?? await db().query.applicantEmailHistory.findFirst({
+    where: eq(history.id, input.requestId),
+  });
+  if (existing?.payloadHash !== payloadHash) throw new Error("EmailRequestConflict");
+  if (existing.providerId && existing.sentAt) {
+    return { id: existing.providerId, from: config.from, to: input.to };
+  }
+  if (Date.now() - existing.startedAt.getTime() >= RETRY_WINDOW_MS) {
+    throw new Error("EmailRetryExpired");
+  }
+
   const send =
     sender ||
-    (async (message: EmailPayload) => {
+    (async (message, idempotencyKey) => {
       const resend = new Resend(process.env.RESEND_API_KEY);
-      return resend.emails.send(message);
+      return resend.emails.send(message, { idempotencyKey });
     });
-  const result = await send(payload);
+  const result = await send(payload, `applicant-email/${input.requestId}`);
   if (result.error || !result.data) {
     throw new Error("EmailDeliveryFailed");
   }
+  await db()
+    .update(history)
+    .set({ sentAt: new Date(), providerId: result.data.id })
+    .where(and(eq(history.id, input.requestId), isNull(history.sentAt)));
   return { id: result.data.id, from: config.from, to: input.to };
 }
 type EmailPayload = {

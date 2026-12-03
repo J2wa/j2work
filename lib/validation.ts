@@ -239,3 +239,8 @@ export const applicantEmailDraftSchema = z
     status: z.enum(applicationStatuses).optional(),
   })
   .strict();
+
+export const sendApplicantEmailSchema = applicantEmailSchema.extend({
+  status: z.enum(applicationStatuses).optional(),
+  requestId: z.uuid().optional(),
+});

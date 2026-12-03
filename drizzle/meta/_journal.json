@@ -43,6 +43,13 @@
       "when": 1796257026501,
       "tag": "0005_ambiguous_whistler",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796263456976,
+      "tag": "0006_applicant_email_history",
+      "breakpoints": true
     }
   ]
 }

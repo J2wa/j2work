@@ -5,14 +5,9 @@ import { requireApplicant } from "@/lib/auth";
 import { formatRoleLabel } from "@/lib/role-display";
 import { db } from "@/lib/db";
 import { applications, jobs } from "@/lib/db/schema";
-
-const labels: Record<string, string> = {
-  submitted: "Submitted",
-  reviewing: "Under review",
-  shortlisted: "Shortlisted",
-  hired: "Hired",
-  not_selected: "Not selected",
-};
+import { statusLabels } from "@/lib/validation";
+import { sentApplicantEmailsByApplication } from "@/lib/applicant-email-history";
+import { ApplicantEmailHistory } from "@/components/applicant-email-history";
 
 export const metadata = { title: "My applications" };
 
@@ -33,6 +28,9 @@ export default async function Page() {
     .innerJoin(jobs, eq(jobs.id, applications.jobId))
     .where(eq(applications.applicantId, applicant.id))
     .orderBy(desc(applications.submittedAt));
+  const emailsByApplication = await sentApplicantEmailsByApplication(
+    rows.map(({ id }) => id),
+  );
 
   return (
     <>
@@ -40,7 +38,7 @@ export default async function Page() {
         <div>
           <span className="eyebrow">Applicant Portal</span>
           <h1>My applications</h1>
-          <p>Track the latest status of every role you have applied to.</p>
+          <p>Track your application statuses and emails from the recruitment team.</p>
         </div>
         <Link href="/careers" className="button secondary">
           Open roles <ArrowUpRight size={17} aria-hidden="true" />
@@ -90,10 +88,11 @@ export default async function Page() {
                     <p className="whitespace-pre-wrap">{a.note}</p>
                   </details>
                 ) : null}
+                <ApplicantEmailHistory emails={emailsByApplication.get(a.id)} />
               </div>
               <div className="flex items-center gap-4">
                 <span className={`status-badge ${a.status}`}>
-                  {labels[a.status]}
+                  {statusLabels[a.status]}
                 </span>
                 {a.isActive ? (
                   <Link

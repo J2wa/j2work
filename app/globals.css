@@ -1912,6 +1912,50 @@ input[type="checkbox"] {
   background: var(--primary-soft);
 }
 
+.resume-preview {
+  margin-top: 8px;
+}
+
+.resume-preview summary,
+.applicant-email-history summary {
+  color: var(--primary);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.resume-preview-text {
+  margin-top: 8px;
+  max-height: 320px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  padding: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.applicant-email-history {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.applicant-email-history ul {
+  display: grid;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.applicant-email-history li {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.applicant-email-history li span {
+  color: var(--muted);
+}
+
 .notice {
   background: var(--primary-soft);
   border: 1px solid #d5e3fa;

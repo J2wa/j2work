@@ -2,6 +2,7 @@
 import { useId, useState } from "react";
 import { Eye, EyeOff, UploadCloud, FileText, X } from "lucide-react";
 import { resumeError } from "@/lib/validation";
+import { ResumePreview } from "./resume-preview";
 export function Field({
   label,
   error,
@@ -134,9 +135,13 @@ export function ResumePicker({
           disabled={disabled}
           aria-invalid={Boolean(error || localError)}
           aria-describedby={id + "-help"}
-          onChange={(e) => choose(e.target.files?.[0] || null)}
+          onChange={(e) => {
+            choose(e.currentTarget.files?.[0] || null);
+            e.currentTarget.value = "";
+          }}
         />
       </div>
+      {file && <ResumePreview file={file} />}
       <p
         id={id + "-help"}
         className={error || localError ? "field-error" : "field-help"}
