@@ -58,8 +58,6 @@ export function EcosystemBar() {
         <a
           className="aces-eco-bar__brand"
           href="https://acesintelligence.xyz"
-          target="_blank"
-          rel="noopener noreferrer"
           title="ACES Intelligence"
           aria-label="ACES Intelligence main website"
         >
@@ -69,8 +67,6 @@ export function EcosystemBar() {
           <a
             className="aces-eco-tab"
             href="https://business.acesintelligence.xyz"
-            target="_blank"
-            rel="noopener noreferrer"
             title="ACES Business — Booking systems, retail POS, payroll & wholesale B2B"
           >
             ACES Business
@@ -78,9 +74,7 @@ export function EcosystemBar() {
           <a
             className="aces-eco-tab"
             href="https://agents.acesintelligence.xyz"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="ACES Agents — Interactive Studio & 6 dedicated Business AI Agents"
+            title="ACES Agents — Dedicated AI employees for daily operations"
           >
             ACES Agents
           </a>
@@ -92,6 +86,13 @@ export function EcosystemBar() {
             <span className="aces-eco-tab__dot" aria-hidden="true" />
             ACES Careers
           </Link>
+          <a
+            className="aces-eco-tab"
+            href="https://news.acesintelligence.xyz"
+            title="ACES News — Editorials, founder's notes & AI research"
+          >
+            ACES News
+          </a>
         </div>
       </div>
     </div>
@@ -174,43 +175,26 @@ export function Footer() {
               <h3 className="footer-col-title">ACES Ecosystem</h3>
               <ul className="footer-col-list">
                 <li>
-                  <a
-                    href="https://acesintelligence.xyz"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    ACES Intelligence
-                  </a>
+                  <a href="https://acesintelligence.xyz">ACES Intelligence</a>
                 </li>
                 <li>
-                  <a
-                    href="https://acesintelligence.xyz/ecosystem"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                  <a href="https://acesintelligence.xyz/ecosystem">
                     ACES Ecosystem
                   </a>
                 </li>
                 <li>
-                  <a
-                    href="https://business.acesintelligence.xyz"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                  <a href="https://business.acesintelligence.xyz">
                     ACES Business
                   </a>
                 </li>
                 <li>
-                  <a
-                    href="https://agents.acesintelligence.xyz"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    ACES Agents
-                  </a>
+                  <a href="https://agents.acesintelligence.xyz">ACES Agents</a>
                 </li>
                 <li>
                   <Link href="/">ACES Careers</Link>
+                </li>
+                <li>
+                  <a href="https://news.acesintelligence.xyz">ACES News</a>
                 </li>
               </ul>
             </div>

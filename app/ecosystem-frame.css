@@ -36,7 +36,13 @@
   height: auto;
   aspect-ratio: 640 / 500;
 }
-.aces-eco-bar__brand, .aces-eco-bar .aces-eco-tab { line-height: 1.4; }
+.aces-eco-bar__brand, .aces-eco-bar .aces-eco-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding-block: 7px;
+  line-height: 1.4;
+}
 .aces-eco-bar .aces-eco-tab { font-family: var(--aces-ui-font); }
 .aces-navigation, .site-header :is(.site-nav, .site-nav__links, .public-nav) { gap: 4px; }
 .aces-navigation > a, .site-header .site-nav__links a,
@@ -160,4 +166,20 @@
   .site-header :is(.brand-lockup__logo, .brand-logo) { grid-row: span 2; }
   .site-header :is(.brand-lockup__divider, .brand-divider) { display: none; }
   .site-header :is(.brand-lockup__unit, .brand-careers) { grid-column: 2; }
+}
+
+@media (max-width: 720px) {
+  .aces-eco-bar__inner {
+    flex-wrap: nowrap;
+    gap: 10px;
+    min-height: 40px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .aces-eco-bar__inner::-webkit-scrollbar { display: none; }
+  .aces-eco-bar__tabs {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
 }
