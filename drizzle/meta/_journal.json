@@ -50,6 +50,13 @@
       "when": 1796263456976,
       "tag": "0006_applicant_email_history",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796561676419,
+      "tag": "0007_specialist_calibration_tiering",
+      "breakpoints": true
     }
   ]
 }

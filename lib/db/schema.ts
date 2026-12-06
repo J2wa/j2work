@@ -8,6 +8,12 @@ import {
 } from "drizzle-orm/sqlite-core";
 import { relations, sql } from "drizzle-orm";
 import { settings } from "../validation";
+import {
+  CALIBRATION_ATTEMPT_STATUSES,
+  CALIBRATION_DOMAINS,
+  QUALITY_TIERS,
+  SHIFT_AVAILABILITIES,
+} from "../calibration-catalog";
 const time = (name: string) => integer(name, { mode: "timestamp_ms" });
 export const user = sqliteTable(
   "applicants",
@@ -160,10 +166,15 @@ export const uploads = sqliteTable("resume_uploads", {
   expiresAt: time("expires_at").notNull(),
   completedAt: time("completed_at"),
 });
-export const userRelations = relations(user, ({ many }) => ({
+export const userRelations = relations(user, ({ one, many }) => ({
   applications: many(applications),
   sessions: many(session),
   accounts: many(account),
+  specialistProfile: one(specialistProfiles, {
+    fields: [user.id],
+    references: [specialistProfiles.applicantId],
+  }),
+  calibrationAttempts: many(calibrationAttempts),
 }));
 export const applicationRelations = relations(applications, ({ one }) => ({
   applicant: one(user, {
@@ -242,3 +253,113 @@ export const domainSpecialists = sqliteTable(
   (t) => [index("specialists_domain_idx").on(t.primaryDomain)],
 );
 export type DomainSpecialist = typeof domainSpecialists.$inferSelect;
+
+export const specialistProfiles = sqliteTable(
+  "specialist_profiles",
+  {
+    id: text("id").primaryKey(),
+    applicantId: text("applicant_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    primaryDomain: text("primary_domain", {
+      enum: CALIBRATION_DOMAINS,
+    }).notNull(),
+    qualityTier: text("quality_tier", {
+      enum: QUALITY_TIERS,
+    })
+      .notNull()
+      .default("applicant"),
+    credentialType: text("credential_type"),
+    credentialVerified: integer("credential_verified", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    ndaSigned: integer("nda_signed", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    shiftAvailability: text("shift_availability", {
+      enum: SHIFT_AVAILABILITIES,
+    })
+      .notNull()
+      .default("manila_overnight"),
+    calibrationScore: integer("calibration_score"),
+    iaaScore: integer("iaa_score"),
+    podReady: integer("pod_ready", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    reviewerNotes: text("reviewer_notes"),
+    updatedAt: time("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex("specialist_profiles_applicant_idx").on(t.applicantId),
+    index("specialist_profiles_domain_tier_idx").on(
+      t.primaryDomain,
+      t.qualityTier,
+    ),
+    index("specialist_profiles_pod_ready_idx").on(
+      t.podReady,
+      t.shiftAvailability,
+    ),
+  ],
+);
+
+export const calibrationAttempts = sqliteTable(
+  "calibration_attempts",
+  {
+    id: text("id").primaryKey(),
+    applicantId: text("applicant_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    domain: text("domain", {
+      enum: CALIBRATION_DOMAINS,
+    }).notNull(),
+    objectiveScore: integer("objective_score").notNull(),
+    maxScore: integer("max_score").notNull(),
+    answersJson: text("answers_json").notNull(),
+    rationaleText: text("rationale_text").notNull(),
+    status: text("status", {
+      enum: CALIBRATION_ATTEMPT_STATUSES,
+    })
+      .notNull()
+      .default("submitted"),
+    reviewedBy: text("reviewed_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    reviewedAt: time("reviewed_at"),
+    createdAt: time("created_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    index("calibration_attempts_applicant_idx").on(t.applicantId, t.createdAt),
+    index("calibration_attempts_domain_status_idx").on(t.domain, t.status),
+  ],
+);
+
+export const specialistProfileRelations = relations(
+  specialistProfiles,
+  ({ one }) => ({
+    applicant: one(user, {
+      fields: [specialistProfiles.applicantId],
+      references: [user.id],
+    }),
+  }),
+);
+
+export const calibrationAttemptRelations = relations(
+  calibrationAttempts,
+  ({ one }) => ({
+    applicant: one(user, {
+      fields: [calibrationAttempts.applicantId],
+      references: [user.id],
+    }),
+    reviewer: one(user, {
+      fields: [calibrationAttempts.reviewedBy],
+      references: [user.id],
+    }),
+  }),
+);
+
+export type SpecialistProfile = typeof specialistProfiles.$inferSelect;
+export type CalibrationAttempt = typeof calibrationAttempts.$inferSelect;

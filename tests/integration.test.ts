@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto";
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
+import { getAnswerKeyForTesting } from "../lib/calibration-grading";
 const origin = "http://127.0.0.1:3198";
 test(
   "HTTP flow: signup, incomplete profile, application ownership and duplicate protection",
@@ -793,6 +794,269 @@ test(
         0,
         "Deleting application cascades email queue row",
       );
+      // Specialist Calibration & Quality Tiering HTTP Integration Flow
+      const unauthCalibrationPage = await fetch(origin + "/calibration", {
+        redirect: "manual",
+      });
+      assert.ok(
+        unauthCalibrationPage.headers.get("location")?.endsWith("/login") ||
+          (await unauthCalibrationPage.text()).includes("url=/login"),
+        "Unauthenticated /calibration redirects to /login",
+      );
+      assert.equal(
+        (await fetch(origin + "/api/calibration")).status,
+        401,
+        "Unauthenticated GET /api/calibration returns 401",
+      );
+      assert.equal(
+        (await post("/api/calibration", {})).status,
+        401,
+        "Unauthenticated POST /api/calibration returns 401",
+      );
+
+      const secondId = String(
+        (
+          await client.execute(
+            "SELECT id FROM applicants WHERE email='second@example.com'",
+          )
+        ).rows[0].id,
+      );
+
+      const medAnswers = getAnswerKeyForTesting("medical_clinical");
+      const medRationale =
+        "Severity 1 patient-safety fabrication: potassium 3.1 mEq/L does not appear in source EHR lines, and recommending potassium supplementation risks severe hyperkalemia. Fail provenance and require source-grounded rewrite.";
+
+      // Cross-origin calibration write blocked
+      assert.equal(
+        (
+          await post(
+            "/api/calibration",
+            {
+              domain: "medical_clinical",
+              credentialType: "PRC MD",
+              shiftAvailability: "manila_overnight",
+              answers: medAnswers,
+              rationaleText: medRationale,
+            },
+            secondCookie,
+            "https://attacker.example",
+          )
+        ).status,
+        403,
+      );
+
+      // Forged role / qualityTier escalation rejected
+      for (const forgedExtra of [
+        { role: "admin" },
+        { qualityTier: "senior_adjudicator" },
+        { podReady: true },
+      ]) {
+        const forgedRes = await post(
+          "/api/calibration",
+          {
+            domain: "medical_clinical",
+            credentialType: "PRC MD",
+            shiftAvailability: "manila_overnight",
+            answers: medAnswers,
+            rationaleText: medRationale,
+            ...forgedExtra,
+          },
+          secondCookie,
+        );
+        assert.equal(forgedRes.status, 400);
+      }
+
+      // Valid applicant calibration exam submission auto-promotes applicant -> calibrated
+      const calSubmit = await post(
+        "/api/calibration",
+        {
+          domain: "medical_clinical",
+          credentialType: "PRC MD",
+          shiftAvailability: "manila_overnight",
+          answers: medAnswers,
+          rationaleText: medRationale,
+        },
+        secondCookie,
+      );
+      assert.equal(calSubmit.status, 201);
+      const calBody = await calSubmit.json();
+      assert.equal(calBody.summary.objectiveScore, 100);
+      assert.equal(calBody.summary.maxScore, 100);
+      assert.equal(calBody.summary.status, "passed");
+      assert.equal(calBody.summary.qualityTier, "calibrated");
+      assert.equal(calBody.summary.promoted, true);
+      const attemptId = String(calBody.attempt.id);
+
+      assert.equal(
+        (
+          await client.execute({
+            sql: "SELECT role FROM applicants WHERE id=?",
+            args: [secondId],
+          })
+        ).rows[0].role,
+        "user",
+        "Passing calibration never grants admin privileges",
+      );
+
+      const calPage = await fetch(origin + "/calibration", {
+        headers: { Cookie: secondCookie },
+      });
+      assert.equal(calPage.status, 200);
+      const calPageHtml = await calPage.text();
+      assert.match(calPageHtml, /Domain Calibration/);
+      assert.match(calPageHtml, /Calibrated/);
+
+      // Admin-only 401/403 checks on /admin/specialists and /api/admin/specialists/*
+      const unauthAdminSpecPage = await fetch(origin + "/admin/specialists", {
+        redirect: "manual",
+      });
+      assert.ok(
+        unauthAdminSpecPage.headers.get("location")?.endsWith("/login") ||
+          (await unauthAdminSpecPage.text()).includes("url=/login"),
+      );
+      const forbiddenAdminSpecPage = await fetch(
+        origin + "/admin/specialists",
+        { headers: { Cookie: secondCookie } },
+      );
+      assert.match(
+        await forbiddenAdminSpecPage.text(),
+        /Administrator access required/,
+      );
+      assert.equal((await fetch(origin + "/api/admin/specialists")).status, 401);
+      assert.equal(
+        (
+          await fetch(origin + "/api/admin/specialists", {
+            headers: { Cookie: secondCookie },
+          })
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await mutate(
+            `/api/admin/specialists/${secondId}`,
+            { qualityTier: "senior_adjudicator", podReady: true },
+            secondCookie,
+          )
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await mutate(
+            `/api/admin/specialists/attempts/${attemptId}`,
+            { status: "passed" },
+            secondCookie,
+          )
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await mutate(
+            `/api/admin/specialists/${secondId}`,
+            { podReady: true },
+            cookie,
+            "https://attacker.example",
+          )
+        ).status,
+        403,
+      );
+
+      // Admin inspects bench, updates tier/IAA/verification/pod_ready/notes & filters pod-ready
+      const adminSpecPage = await fetch(origin + "/admin/specialists", {
+        headers: { Cookie: cookie },
+      });
+      assert.equal(adminSpecPage.status, 200);
+      const adminSpecHtml = await adminSpecPage.text();
+      assert.match(adminSpecHtml, /Specialist Bench/);
+      assert.match(adminSpecHtml, /second@example\.com/);
+
+      const tierUpdate = await mutate(
+        `/api/admin/specialists/${secondId}`,
+        {
+          qualityTier: "verified_specialist",
+          iaaScore: 95,
+          credentialVerified: true,
+          ndaSigned: true,
+          podReady: true,
+          reviewerNotes: "Verified PRC MD license and clinical adjudication rigor.",
+          attemptUpdate: { attemptId, status: "passed" },
+        },
+        cookie,
+      );
+      assert.equal(tierUpdate.status, 200);
+      const tierBody = await tierUpdate.json();
+      assert.equal(tierBody.specialist.qualityTier, "verified_specialist");
+      assert.equal(tierBody.specialist.iaaScore, 95);
+      assert.equal(tierBody.specialist.credentialVerified, true);
+      assert.equal(tierBody.specialist.ndaSigned, true);
+      assert.equal(tierBody.specialist.podReady, true);
+
+      // Applicant GET /api/calibration must never leak internal reviewerNotes
+      const applicantCalGet = await fetch(origin + "/api/calibration", {
+        headers: { Cookie: secondCookie },
+      });
+      assert.equal(applicantCalGet.status, 200);
+      const applicantCalData = await applicantCalGet.json();
+      assert.equal(
+        Object.hasOwn(applicantCalData.profile, "reviewerNotes"),
+        false,
+        "Internal reviewerNotes must not be exposed to applicants",
+      );
+
+      // Submitting a failing attempt later must not downgrade verified_specialist
+      const failedAnswers = Object.fromEntries(
+        Object.entries(medAnswers).map(([k, v]) => [k, v === "A" ? "D" : "A"]),
+      );
+      const retryFail = await post(
+        "/api/calibration",
+        {
+          domain: "medical_clinical",
+          credentialType: "PRC MD",
+          shiftAvailability: "manila_overnight",
+          answers: failedAnswers,
+          rationaleText: medRationale,
+        },
+        secondCookie,
+      );
+      assert.equal(retryFail.status, 201);
+      const retryFailBody = await retryFail.json();
+      assert.equal(retryFailBody.summary.status, "failed");
+      assert.equal(retryFailBody.summary.qualityTier, "verified_specialist");
+
+      // Pod-ready filtering via /api/admin/specialists
+      const filteredMatch = await fetch(
+        origin +
+          "/api/admin/specialists?domain=medical_clinical&quality_tier=verified_specialist&shift_availability=manila_overnight&pod_ready=true",
+        { headers: { Cookie: cookie } },
+      );
+      assert.equal(filteredMatch.status, 200);
+      const filteredMatchBody = await filteredMatch.json();
+      assert.equal(filteredMatchBody.specialists.length, 1);
+      assert.equal(filteredMatchBody.specialists[0].applicantId, secondId);
+      assert.equal(filteredMatchBody.summary.podReadyTotal, 1);
+      assert.equal(filteredMatchBody.summary.podReadyManilaOvernight, 1);
+      assert.equal(
+        filteredMatchBody.summary.podReadyByDomain.medical_clinical,
+        1,
+      );
+
+      const filteredEmpty = await fetch(
+        origin +
+          "/api/admin/specialists?domain=legal_compliance&pod_ready=true",
+        { headers: { Cookie: cookie } },
+      );
+      assert.equal(filteredEmpty.status, 200);
+      assert.equal((await filteredEmpty.json()).specialists.length, 0);
+
+      // /admin overview renders specialist bench summary
+      const adminOverviewHtml = await (
+        await fetch(origin + "/admin", { headers: { Cookie: cookie } })
+      ).text();
+      assert.match(adminOverviewHtml, /Pod-Ready bench/);
+      assert.match(adminOverviewHtml, /\/admin\/specialists/);
+
       await client.execute({
         sql: "UPDATE applicants SET role='user' WHERE id=?",
         args: [id],
@@ -805,6 +1069,26 @@ test(
         ).status,
         403,
         "Demotion revokes admin access for current session",
+      );
+      assert.equal(
+        (
+          await fetch(origin + "/api/admin/specialists", {
+            headers: { Cookie: cookie },
+          })
+        ).status,
+        403,
+        "Demotion revokes specialist bench GET access",
+      );
+      assert.equal(
+        (
+          await mutate(
+            `/api/admin/specialists/${secondId}`,
+            { podReady: false },
+            cookie,
+          )
+        ).status,
+        403,
+        "Demotion revokes specialist bench PATCH access",
       );
       const logout = await post("/api/auth/sign-out", {}, cookie);
       assert.equal(logout.status, 200);

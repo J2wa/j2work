@@ -1,0 +1,509 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Award,
+  CheckCircle2,
+  Clock,
+  FileCheck2,
+  LoaderCircle,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+import { toast } from "sonner";
+import {
+  ATTEMPT_STATUS_LABELS,
+  CALIBRATION_DOMAINS,
+  CALIBRATION_EXAMS,
+  CREDENTIAL_SUGGESTIONS,
+  QUALITY_TIER_LABELS,
+  SHIFT_AVAILABILITIES,
+  SHIFT_LABELS,
+  type CalibrationAttemptStatus,
+  type CalibrationDomain,
+  type QualityTier,
+  type ShiftAvailability,
+} from "@/lib/calibration-catalog";
+
+export interface ApplicantSpecialistProfile {
+  id: string;
+  primaryDomain: CalibrationDomain;
+  qualityTier: QualityTier;
+  credentialType: string | null;
+  credentialVerified: boolean;
+  ndaSigned: boolean;
+  shiftAvailability: ShiftAvailability;
+  calibrationScore: number | null;
+  iaaScore: number | null;
+  podReady: boolean;
+  updatedAt: string;
+}
+
+export interface ApplicantCalibrationAttempt {
+  id: string;
+  domain: CalibrationDomain;
+  objectiveScore: number;
+  maxScore: number;
+  rationaleText: string;
+  status: CalibrationAttemptStatus;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+interface SubmissionSummary {
+  correctCount: number;
+  totalQuestions: number;
+  objectiveScore: number;
+  maxScore: number;
+  status: CalibrationAttemptStatus;
+  qualityTier: QualityTier;
+  promoted: boolean;
+}
+
+function formatManilaDate(iso: string) {
+  return new Date(iso).toLocaleString("en-PH", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Manila",
+  });
+}
+
+export function CalibrationWorkspace({
+  initialProfile,
+  initialAttempts,
+}: {
+  initialProfile: ApplicantSpecialistProfile | null;
+  initialAttempts: ApplicantCalibrationAttempt[];
+}) {
+  const router = useRouter();
+  const [profile, setProfile] = useState<ApplicantSpecialistProfile | null>(
+    initialProfile,
+  );
+  const [attempts, setAttempts] =
+    useState<ApplicantCalibrationAttempt[]>(initialAttempts);
+
+  const [domain, setDomain] = useState<CalibrationDomain>(
+    initialProfile?.primaryDomain ?? "medical_clinical",
+  );
+  const [credentialType, setCredentialType] = useState<string>(
+    initialProfile?.credentialType ?? "",
+  );
+  const [shiftAvailability, setShiftAvailability] = useState<ShiftAvailability>(
+    initialProfile?.shiftAvailability ?? "manila_overnight",
+  );
+  const [answers, setAnswers] = useState<Record<string, "A" | "B" | "C" | "D">>(
+    {},
+  );
+  const [rationaleText, setRationaleText] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [lastResult, setLastResult] = useState<SubmissionSummary | null>(null);
+
+  const exam = CALIBRATION_EXAMS[domain];
+  const answeredCount = exam.questions.filter((q) => Boolean(answers[q.id])).length;
+  const rationaleLength = rationaleText.trim().length;
+
+  function selectDomain(next: CalibrationDomain) {
+    setDomain(next);
+    setAnswers({});
+    setRationaleText("");
+    setError("");
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+
+    if (answeredCount < exam.questions.length) {
+      setError(
+        `Please answer all ${exam.questions.length} scenario questions before submitting.`,
+      );
+      return;
+    }
+    if (rationaleLength < 60) {
+      setError(
+        "Please write at least 60 characters for the written adjudication rationale.",
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/calibration", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          domain,
+          credentialType: credentialType.trim() || null,
+          shiftAvailability,
+          answers,
+          rationaleText: rationaleText.trim(),
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || "Could not submit calibration exam.");
+      }
+
+      setProfile(data.profile);
+      setAttempts((prev) => [data.attempt, ...prev]);
+      setLastResult(data.summary);
+      toast.success(
+        data.summary.promoted
+          ? "Calibration passed — your tier is now Calibrated."
+          : `Calibration submitted (${data.summary.objectiveScore}/${data.summary.maxScore}).`,
+      );
+      router.refresh();
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Could not submit calibration exam.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="calibration-stack">
+      {/* Current Specialist Readiness Summary */}
+      <section className="calibration-summary-grid" aria-label="Calibration status">
+        <div className="panel calibration-stat">
+          <span>Quality tier</span>
+          <strong>
+            {profile ? QUALITY_TIER_LABELS[profile.qualityTier] : "Applicant"}
+          </strong>
+          <small>
+            {profile?.podReady
+              ? "Pod-Ready for client deployment"
+              : "Pass ≥ 80/100 to earn Calibrated status"}
+          </small>
+        </div>
+        <div className="panel calibration-stat">
+          <span>Best calibration score</span>
+          <strong>
+            {profile?.calibrationScore != null
+              ? `${profile.calibrationScore}/100`
+              : "—"}
+          </strong>
+          <small>
+            {attempts.length}{" "}
+            {attempts.length === 1 ? "attempt" : "attempts"} submitted
+          </small>
+        </div>
+        <div className="panel calibration-stat">
+          <span>IAA benchmark</span>
+          <strong>
+            {profile?.iaaScore != null ? `${profile.iaaScore}%` : "Pending"}
+          </strong>
+          <small>Assigned during specialist pod adjudication</small>
+        </div>
+        <div className="panel calibration-stat">
+          <span>Verification & NDA</span>
+          <div className="calibration-checks">
+            <span
+              className={`status-badge ${profile?.credentialVerified ? "shortlisted" : "not_selected"}`}
+            >
+              {profile?.credentialVerified ? "Credential verified" : "Unverified"}
+            </span>
+            <span
+              className={`status-badge ${profile?.ndaSigned ? "shortlisted" : "not_selected"}`}
+            >
+              {profile?.ndaSigned ? "NDA signed" : "NDA pending"}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {lastResult && (
+        <div
+          className={`panel calibration-result-banner ${lastResult.status}`}
+          role="status"
+        >
+          <div className="calibration-result-head">
+            <div className="calibration-result-title">
+              {lastResult.status === "passed" ? (
+                <CheckCircle2 size={22} aria-hidden="true" />
+              ) : (
+                <Award size={22} aria-hidden="true" />
+              )}
+              <div>
+                <h2>
+                  Score: {lastResult.objectiveScore}/{lastResult.maxScore} (
+                  {lastResult.correctCount}/{lastResult.totalQuestions} correct)
+                </h2>
+                <p>
+                  Status:{" "}
+                  <strong>{ATTEMPT_STATUS_LABELS[lastResult.status]}</strong> ·
+                  Current tier:{" "}
+                  <strong>{QUALITY_TIER_LABELS[lastResult.qualityTier]}</strong>
+                  {lastResult.promoted
+                    ? " — Auto-promoted from Applicant to Calibrated!"
+                    : ""}
+                </p>
+              </div>
+            </div>
+            <span className={`status-badge attempt-${lastResult.status}`}>
+              {ATTEMPT_STATUS_LABELS[lastResult.status]}
+            </span>
+          </div>
+          <p className="mt-2 text-muted">
+            Your written adjudication rationale has been recorded for our
+            specialist review leads. Verification, NDA clearance, and IAA
+            scoring are completed by the ACES recruitment team.
+          </p>
+        </div>
+      )}
+
+      {/* Domain Selector */}
+      <section className="panel" aria-labelledby="select-domain-heading">
+        <div className="calibration-section-head">
+          <div>
+            <span className="eyebrow">Step 1 · Practice Selection</span>
+            <h2 id="select-domain-heading">Choose your calibration domain</h2>
+          </div>
+          <span className="calibration-meta-pill">
+            <Clock size={14} aria-hidden="true" /> ~{exam.estimatedMinutes} min
+            · Pass ≥ {exam.passingScore}/100
+          </span>
+        </div>
+
+        <div className="calibration-domain-grid" role="tablist">
+          {CALIBRATION_DOMAINS.map((key) => {
+            const item = CALIBRATION_EXAMS[key];
+            const selected = key === domain;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => selectDomain(key)}
+                className={`calibration-domain-card ${selected ? "selected" : ""}`}
+              >
+                <div className="calibration-domain-top">
+                  <span className="eyebrow">{item.practiceCode}</span>
+                  {selected && (
+                    <span className="status-badge">Active exam</span>
+                  )}
+                </div>
+                <h3>{item.title}</h3>
+                <p>{item.summary}</p>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Exam Form */}
+      <form className="panel calibration-form" onSubmit={handleSubmit}>
+        <div className="calibration-section-head">
+          <div>
+            <span className="eyebrow">
+              Step 2 · Credentials & Shift Availability
+            </span>
+            <h2>{exam.title} Assessment</h2>
+          </div>
+          <span className="calibration-meta-pill">
+            <ShieldCheck size={14} aria-hidden="true" /> {answeredCount}/
+            {exam.questions.length} answered
+          </span>
+        </div>
+
+        <div className="calibration-meta-fields">
+          <div className="field">
+            <label htmlFor="credentialType">
+              Professional license or credential (optional)
+            </label>
+            <input
+              id="credentialType"
+              name="credentialType"
+              list="credential-suggestions"
+              value={credentialType}
+              onChange={(e) => setCredentialType(e.target.value)}
+              placeholder="e.g., PRC MD, PRC RN, Bar-Admitted Attorney, CPA, Multimodal QA Lead"
+              maxLength={120}
+            />
+            <datalist id="credential-suggestions">
+              {CREDENTIAL_SUGGESTIONS.map((item) => (
+                <option key={item} value={item} />
+              ))}
+            </datalist>
+            <small className="field-help">
+              Our team verifies credentials separately before marking you
+              Pod-Ready.
+            </small>
+          </div>
+
+          <div className="field">
+            <label htmlFor="shiftAvailability">Preferred shift window</label>
+            <select
+              id="shiftAvailability"
+              name="shiftAvailability"
+              value={shiftAvailability}
+              onChange={(e) =>
+                setShiftAvailability(e.target.value as ShiftAvailability)
+              }
+            >
+              {SHIFT_AVAILABILITIES.map((shift) => (
+                <option key={shift} value={shift}>
+                  {SHIFT_LABELS[shift]}
+                </option>
+              ))}
+            </select>
+            <small className="field-help">
+              Manila Overnight aligns directly with US Pacific / Eastern AI lab
+              ops.
+            </small>
+          </div>
+        </div>
+
+        <div className="calibration-questions">
+          {exam.questions.map((question, idx) => (
+            <fieldset key={question.id} className="calibration-question">
+              <legend className="calibration-question-legend">
+                <span className="calibration-q-num">Q{idx + 1}</span>
+                <span>{question.tag}</span>
+              </legend>
+
+              <div className="calibration-scenario">
+                {question.scenario.split("\n").map((line, lineIndex) => (
+                  <p key={lineIndex}>{line}</p>
+                ))}
+              </div>
+
+              <p className="calibration-q-prompt">{question.prompt}</p>
+
+              <div className="calibration-options">
+                {question.options.map((opt) => {
+                  const checked = answers[question.id] === opt.id;
+                  return (
+                    <label
+                      key={opt.id}
+                      className={`calibration-option ${checked ? "checked" : ""}`}
+                    >
+                      <input
+                        type="radio"
+                        name={question.id}
+                        value={opt.id}
+                        checked={checked}
+                        onChange={() =>
+                          setAnswers((prev) => ({
+                            ...prev,
+                            [question.id]: opt.id,
+                          }))
+                        }
+                      />
+                      <span className="calibration-option-letter">{opt.id}</span>
+                      <span className="calibration-option-text">
+                        {opt.label}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ))}
+        </div>
+
+        <div className="calibration-rationale field">
+          <label htmlFor="rationaleText">
+            <Sparkles size={15} aria-hidden="true" /> Written Adjudication
+            Rationale (Required)
+          </label>
+          <p className="calibration-rationale-prompt">{exam.rationalePrompt}</p>
+          <textarea
+            id="rationaleText"
+            name="rationaleText"
+            rows={5}
+            value={rationaleText}
+            onChange={(e) => setRationaleText(e.target.value)}
+            placeholder={exam.rationalePlaceholder}
+            maxLength={4000}
+            required
+          />
+          <small className="field-help">
+            {rationaleLength}/4,000 characters (minimum 60 characters). Reviewed
+            by ACES domain leads for Verified Specialist & Senior Adjudicator
+            tiering.
+          </small>
+        </div>
+
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <div className="calibration-submit-row">
+          <button className="button" type="submit" disabled={submitting}>
+            {submitting ? (
+              <>
+                <LoaderCircle size={16} className="animate-spin" />
+                Grading calibration…
+              </>
+            ) : (
+              <>
+                <FileCheck2 size={16} aria-hidden="true" />
+                Submit calibration exam
+              </>
+            )}
+          </button>
+          <small className="text-muted">
+            Objective items are graded immediately on the server. Passing (≥ 80)
+            promotes Applicants to Calibrated.
+          </small>
+        </div>
+      </form>
+
+      {/* Past Attempts */}
+      <section className="panel" aria-labelledby="past-attempts-heading">
+        <div className="calibration-section-head">
+          <div>
+            <span className="eyebrow">History</span>
+            <h2 id="past-attempts-heading">Past calibration attempts</h2>
+          </div>
+          <span className="text-muted">Dates shown in Manila time</span>
+        </div>
+
+        {attempts.length === 0 ? (
+          <div className="empty-state mt-4">
+            <h3>No calibration attempts yet</h3>
+            <p>
+              Select your primary domain above and submit your first calibration
+              exam to join the ACES Specialist Bench.
+            </p>
+          </div>
+        ) : (
+          <div className="calibration-attempt-list">
+            {attempts.map((attempt) => (
+              <article key={attempt.id} className="calibration-attempt-card">
+                <div className="calibration-attempt-top">
+                  <div>
+                    <strong>{CALIBRATION_EXAMS[attempt.domain].title}</strong>
+                    <span className="calibration-attempt-date">
+                      {formatManilaDate(attempt.createdAt)}
+                    </span>
+                  </div>
+                  <div className="calibration-attempt-badges">
+                    <span className="calibration-score-pill">
+                      {attempt.objectiveScore}/{attempt.maxScore}
+                    </span>
+                    <span className={`status-badge attempt-${attempt.status}`}>
+                      {ATTEMPT_STATUS_LABELS[attempt.status]}
+                    </span>
+                  </div>
+                </div>
+                <details className="calibration-attempt-details">
+                  <summary>View submitted written rationale</summary>
+                  <p>{attempt.rationaleText}</p>
+                </details>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

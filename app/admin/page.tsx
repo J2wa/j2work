@@ -2,27 +2,33 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { count, eq } from "drizzle-orm";
 import { requireAdmin } from "@/lib/admin";
+import { getSpecialistBenchSummary } from "@/lib/admin-specialists";
+import {
+  CALIBRATION_DOMAINS,
+  CALIBRATION_EXAMS,
+} from "@/lib/calibration-catalog";
 import { db } from "@/lib/db";
 import { applications, domainSpecialists, jobs } from "@/lib/db/schema";
 import { emailConfiguration } from "@/lib/email";
 
 export default async function Page() {
   await requireAdmin();
-  const [groups, active, specialists] = await Promise.all([
+  const [groups, active, poolSpecialists, benchSummary] = await Promise.all([
     db()
       .select({ status: applications.status, total: count() })
       .from(applications)
       .groupBy(applications.status),
     db().select({ total: count() }).from(jobs).where(eq(jobs.isActive, true)),
     db().select({ total: count() }).from(domainSpecialists),
+    getSpecialistBenchSummary(),
   ]);
   const totals = Object.fromEntries(groups.map((g) => [g.status, g.total]));
   const stats = [
     ["Total applications", groups.reduce((n, g) => n + g.total, 0)],
     ["Awaiting review", totals.submitted || 0],
-    ["Shortlisted", totals.shortlisted || 0],
     ["Active openings", active[0].total],
-    ["Specialist pool", specialists[0].total],
+    ["Calibrated specialists", benchSummary.totalCalibrated],
+    ["Pod-Ready bench", benchSummary.podReadyTotal],
   ];
   const configured = emailConfiguration();
 
@@ -32,11 +38,14 @@ export default async function Page() {
         <div>
           <div className="eyebrow">Recruitment</div>
           <h1>Dashboard</h1>
-          <p>Manage applications, open roles, and the specialist talent pool.</p>
+          <p>
+            Manage applications, open roles, and the calibrated specialist
+            bench.
+          </p>
         </div>
         <div className="flex flex-wrap gap-3">
           <Link href="/admin/specialists" className="button secondary">
-            Specialist pool
+            Specialist bench
           </Link>
           <Link href="/admin/jobs" className="button">
             Manage jobs
@@ -51,6 +60,40 @@ export default async function Page() {
           </div>
         ))}
       </div>
+
+      <div className="panel mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2>Specialist bench &amp; tiering</h2>
+            <p className="mt-1 text-muted">
+              {benchSummary.verifiedSpecialists} verified specialists ·{" "}
+              {benchSummary.seniorAdjudicators} senior adjudicators ·{" "}
+              {benchSummary.podReadyManilaOvernight} pod-ready on Manila
+              Overnight · {poolSpecialists[0].total} public talent-pool entries
+            </p>
+          </div>
+          <span className="status-badge shortlisted">
+            {benchSummary.podReadyTotal} Pod-Ready
+          </span>
+        </div>
+        <div className="bench-domain-pills mt-4">
+          {CALIBRATION_DOMAINS.map((key) => (
+            <Link
+              key={key}
+              href={`/admin/specialists?domain=${key}&pod_ready=true`}
+              className="bench-domain-pill"
+            >
+              <span>{CALIBRATION_EXAMS[key].shortTitle}</span>
+              <strong>{benchSummary.podReadyByDomain[key]} pod-ready</strong>
+            </Link>
+          ))}
+        </div>
+        <Link className="text-link mt-4" href="/admin/specialists">
+          Open specialist bench &amp; tiering{" "}
+          <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+      </div>
+
       <div className="panel">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2>Application notifications</h2>

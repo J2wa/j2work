@@ -34,3 +34,7 @@ export function allowSpecialistEntry(key: string) {
 export function allowApplicantEmail(userId: string) {
   return allowHourly("applicant-email", userId, 30);
 }
+
+export function allowCalibrationSubmit(userId: string) {
+  return allowHourly("calibration-submit", userId, 20);
+}

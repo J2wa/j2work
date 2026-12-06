@@ -96,6 +96,37 @@ test("Upgrade preserves existing users, credentials, resumes, jobs, applications
       (await client.execute("SELECT password FROM accounts")).rows[0].password,
       "existing-password-hash",
     );
+    // Verify additive specialist_profiles & calibration_attempts tables and 1:1 unique index
+    assert.equal(
+      (await client.execute("SELECT COUNT(*) AS n FROM specialist_profiles"))
+        .rows[0].n,
+      0,
+    );
+    assert.equal(
+      (await client.execute("SELECT COUNT(*) AS n FROM calibration_attempts"))
+        .rows[0].n,
+      0,
+    );
+    await client.execute(
+      "INSERT INTO specialist_profiles (id,applicant_id,primary_domain,quality_tier,shift_availability,calibration_score,updated_at) VALUES ('sp1','a','medical_clinical','calibrated','manila_overnight',100,0)",
+    );
+    await assert.rejects(
+      client.execute(
+        "INSERT INTO specialist_profiles (id,applicant_id,primary_domain,quality_tier,shift_availability,calibration_score,updated_at) VALUES ('sp2','a','legal_compliance','calibrated','manila_overnight',80,0)",
+      ),
+      "specialist_profiles enforces 1:1 unique index on applicant_id",
+    );
+    await client.execute(
+      "INSERT INTO calibration_attempts (id,applicant_id,domain,objective_score,max_score,answers_json,rationale_text,status,created_at) VALUES ('ca1','a','medical_clinical',100,100,'{}','Detailed clinical adjudication rationale for migration verification test.','passed',0)",
+    );
+    assert.equal(
+      (
+        await client.execute(
+          "SELECT quality_tier, credential_verified, nda_signed, pod_ready FROM specialist_profiles WHERE applicant_id='a'",
+        )
+      ).rows[0].pod_ready,
+      0,
+    );
   } finally {
     client.close();
     await rm(directory, { recursive: true, force: true });
