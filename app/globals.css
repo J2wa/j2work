@@ -4093,3 +4093,759 @@ input[type="checkbox"] {
   background: #fff;
   border: 1px solid var(--line);
 }
+
+/* ==========================================================================
+   Specialist Calibration & Quality Tiering Bench
+   ========================================================================== */
+
+.status-badge.tier-applicant,
+.status-badge.attempt-submitted {
+  background: var(--surface-subtle);
+  color: var(--muted);
+  border-color: var(--line);
+}
+
+.status-badge.tier-calibrated {
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  border-color: #c7daf9;
+}
+
+.status-badge.tier-verified_specialist,
+.status-badge.attempt-passed {
+  background: var(--success-bg);
+  color: var(--success);
+  border-color: var(--success-border);
+}
+
+.status-badge.tier-senior_adjudicator {
+  background: #0a3594;
+  color: #ffffff;
+  border-color: #0a3594;
+}
+
+.status-badge.attempt-needs_review {
+  background: var(--warning-bg);
+  color: var(--warning);
+  border-color: var(--warning-border);
+}
+
+.status-badge.attempt-failed {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+
+.calibration-status-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.calibration-status-pill small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.calibration-profile-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+  background: linear-gradient(135deg, #ffffff 0%, #f3f7fe 100%);
+  border-color: #cfe0fa;
+}
+
+.calibration-stack {
+  display: grid;
+  gap: 22px;
+}
+
+.calibration-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.calibration-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 22px;
+}
+
+.calibration-stat > span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.calibration-stat > strong {
+  font-family: var(--font-bricolage), var(--font-sans);
+  font-size: 26px;
+  line-height: 1.15;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.calibration-stat > small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.calibration-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.calibration-result-banner {
+  border-left: 4px solid var(--primary);
+  background: linear-gradient(135deg, #ffffff 0%, #f4f8ff 100%);
+}
+
+.calibration-result-banner.passed {
+  border-left-color: var(--success);
+  background: linear-gradient(135deg, #ffffff 0%, #f1fbf5 100%);
+}
+
+.calibration-result-banner.needs_review {
+  border-left-color: var(--warning);
+  background: linear-gradient(135deg, #ffffff 0%, #fffaf0 100%);
+}
+
+.calibration-result-banner.failed {
+  border-left-color: var(--danger);
+  background: linear-gradient(135deg, #ffffff 0%, #fff5f4 100%);
+}
+
+.calibration-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.calibration-result-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.calibration-result-title h2 {
+  font-size: 20px;
+}
+
+.calibration-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.calibration-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary-hover);
+  background: var(--primary-soft);
+  border: 1px solid #d1e0f8;
+  border-radius: 999px;
+  padding: 6px 12px;
+}
+
+.calibration-domain-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.calibration-domain-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  transition:
+    border-color var(--t-fast),
+    box-shadow var(--t-fast),
+    background-color var(--t-fast);
+}
+
+.calibration-domain-card:hover {
+  border-color: var(--primary-accent);
+  background: #fafcff;
+}
+
+.calibration-domain-card.selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: 0 0 0 2px var(--primary-ring);
+}
+
+.calibration-domain-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.calibration-domain-card h3 {
+  font-size: 17px;
+}
+
+.calibration-domain-card p {
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.calibration-form {
+  display: grid;
+  gap: 22px;
+}
+
+.calibration-meta-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.calibration-questions {
+  display: grid;
+  gap: 18px;
+}
+
+.calibration-question {
+  margin: 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: #fcfdff;
+}
+
+.calibration-question-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  padding: 0 6px;
+}
+
+.calibration-q-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 12px;
+}
+
+.calibration-scenario {
+  margin-top: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--ink-secondary);
+  display: grid;
+  gap: 6px;
+}
+
+.calibration-q-prompt {
+  margin-top: 14px;
+  margin-bottom: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.calibration-options {
+  display: grid;
+  gap: 10px;
+}
+
+.calibration-option {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast),
+    background-color var(--t-fast);
+}
+
+.calibration-option:hover {
+  border-color: var(--primary-accent);
+  background: #f8fbff;
+}
+
+.calibration-option.checked {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.calibration-option input[type="radio"] {
+  margin-top: 3px;
+  accent-color: var(--primary);
+}
+
+.calibration-option-letter {
+  font-weight: 700;
+  color: var(--primary);
+  min-width: 18px;
+}
+
+.calibration-option-text {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.calibration-rationale label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.calibration-rationale-prompt {
+  margin: 6px 0 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  border: 1px solid #d1e0f8;
+  font-size: 14px;
+  color: var(--ink-secondary);
+}
+
+.calibration-submit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.calibration-attempt-list {
+  display: grid;
+  gap: 12px;
+}
+
+.calibration-attempt-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  background: var(--paper);
+}
+
+.calibration-attempt-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.calibration-attempt-date {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.calibration-attempt-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.calibration-score-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.calibration-attempt-details {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  font-size: 14px;
+}
+
+.calibration-attempt-details summary {
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.calibration-attempt-details p {
+  margin-top: 8px;
+  white-space: pre-wrap;
+  color: var(--ink-secondary);
+}
+
+/* Admin Specialist Bench */
+
+.bench-view-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bench-domain-strip {
+  margin-bottom: 22px;
+  padding: 18px 22px;
+}
+
+.bench-domain-strip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.bench-domain-strip-head span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.bench-domain-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bench-domain-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  transition:
+    border-color var(--t-fast),
+    background-color var(--t-fast);
+}
+
+.bench-domain-pill:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.bench-domain-pill span {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.bench-domain-pill strong {
+  font-size: 15px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.bench-list {
+  display: grid;
+  gap: 16px;
+}
+
+.bench-card {
+  padding: 20px 22px;
+}
+
+.bench-card.pod-ready {
+  border-left: 4px solid var(--success);
+}
+
+.bench-card-header {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.2fr) minmax(300px, 2fr) auto;
+  align-items: center;
+  gap: 18px;
+}
+
+.bench-card-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bench-card-name-row strong {
+  font-size: 16px;
+}
+
+.bench-card-sub {
+  display: block;
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.bench-card-metrics {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bench-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bench-metric > span {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.bench-metric > strong {
+  font-size: 13.5px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.bench-clearance-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.bench-mini-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.bench-mini-pill.ok {
+  background: var(--success-bg);
+  color: var(--success);
+  border-color: var(--success-border);
+}
+
+.bench-card-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.bench-review-drawer {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.bench-review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.bench-review-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bench-review-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--primary);
+}
+
+.bench-review-head h3 {
+  font-size: 16px;
+}
+
+.bench-attempts-list {
+  display: grid;
+  gap: 12px;
+}
+
+.bench-attempt-item {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  background: var(--surface);
+  display: grid;
+  gap: 10px;
+}
+
+.bench-attempt-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bench-attempt-meta span {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.bench-rationale-box {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+}
+
+.bench-rationale-label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.bench-rationale-box p {
+  font-size: 13.5px;
+  white-space: pre-wrap;
+  color: var(--ink-secondary);
+}
+
+.bench-attempt-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bench-attempt-controls select {
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  font-size: 13.5px;
+}
+
+.bench-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bench-checkbox-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.bench-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.bench-checkbox input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+
+.bench-checkbox-pod {
+  color: var(--success);
+}
+
+.bench-save-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 960px) {
+  .calibration-summary-grid,
+  .bench-domain-pills {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bench-card-header,
+  .bench-review-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bench-card-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .bench-card-action {
+    align-items: flex-start;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 720px) {
+  .calibration-domain-grid,
+  .calibration-meta-fields,
+  .calibration-summary-grid,
+  .bench-domain-pills,
+  .bench-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bench-card-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .calibration-status-pill {
+    align-items: flex-start;
+  }
+}
+

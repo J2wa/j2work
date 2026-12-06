@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Award,
   BriefcaseBusiness,
   Files,
   UserRound,
@@ -21,6 +22,11 @@ export function PortalNav() {
         {[
           { href: "/careers", label: "Open roles", icon: BriefcaseBusiness },
           {
+            href: "/calibration",
+            label: "Calibration",
+            icon: Award,
+          },
+          {
             href: "/careers/applications",
             label: "My applications",
             icon: Files,
@@ -30,7 +36,7 @@ export function PortalNav() {
           const active =
             href === "/careers"
               ? pathname === "/careers" || pathname.includes("/jobs/")
-              : pathname === href;
+              : pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
               href={href}

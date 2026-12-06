@@ -10,7 +10,7 @@ export function AdminNav() {
         ["/admin", "Overview"],
         ["/admin/applications", "Applications"],
         ["/admin/jobs", "Jobs"],
-        ["/admin/specialists", "Specialist pool"],
+        ["/admin/specialists", "Specialist bench"],
       ].map(([href, label]) => (
         <Link
           key={href}
