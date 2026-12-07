@@ -196,6 +196,25 @@ export function Footer() {
                 <li>
                   <a href="https://news.acesintelligence.xyz">ACES News</a>
                 </li>
+                <li>
+                  <a href="https://acesintelligence.xyz/security">
+                    Security &amp; NDA
+                  </a>
+                </li>
+                <li>
+                  <a href="https://acesintelligence.xyz/legal">
+                    Privacy &amp; Terms
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://x.com/acesintelHQ"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    @acesintelHQ (X)
+                  </a>
+                </li>
               </ul>
             </div>
           </div>
@@ -204,7 +223,7 @@ export function Footer() {
           <span>
             © {new Date().getFullYear()} ACES Intelligence. All rights reserved.
           </span>
-          <span>Philippines · Working globally</span>
+          <span>Quezon City, Metro Manila, Philippines · Working globally</span>
         </div>
       </div>
     </footer>
