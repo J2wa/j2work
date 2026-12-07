@@ -20,6 +20,8 @@ import { RoleRowsSkeleton } from "@/components/role-rows-skeleton";
 import { SessionRefresh } from "@/components/session-refresh";
 import { SpecialistPoolForm } from "@/components/specialist-pool-form";
 
+export const metadata = { alternates: { canonical: "/" } };
+
 export const dynamic = "force-dynamic";
 
 async function HomeRoles() {

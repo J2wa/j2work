@@ -42,9 +42,6 @@ const monoFont = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://careers.acesintelligence.xyz"),
-  alternates: {
-    canonical: "/",
-  },
   title: {
     default: "ACES Careers — Open Roles & Specialist Opportunities",
     template: "ACES Careers — %s",
@@ -54,7 +51,6 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "ACES Careers",
-    url: "https://careers.acesintelligence.xyz/",
     title: "ACES Careers — Open Roles & Specialist Opportunities",
     description:
       "Join vetted clinicians, lawyers, engineers, linguists, and multimodal evaluators shaping reliable AI. Transparent PHP & USD rates.",

@@ -1,6 +1,10 @@
 import { PublicHeader, Footer } from "@/components/brand";
 
-export const metadata = { title: "Applicant privacy" };
+export const metadata = {
+  title: "Applicant privacy",
+  description: "Learn how ACES Intelligence handles applicant profiles, résumés, and job applications, and how to request access or removal.",
+  alternates: { canonical: "/privacy" },
+};
 
 export default function Page() {
   return (

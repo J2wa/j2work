@@ -1,7 +1,20 @@
 import type { MetadataRoute } from "next";
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { jobs } from "@/lib/db/schema";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = "https://careers.acesintelligence.xyz";
+  const openings = process.env.TURSO_DATABASE_URL
+    ? await db()
+        .select({ id: jobs.id })
+        .from(jobs)
+        .where(eq(jobs.isActive, true))
+        .orderBy(jobs.id)
+    : [];
+
   return [
     {
       url: `${base}/`,
@@ -18,5 +31,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.4,
     },
+    ...openings.map(({ id }) => ({
+      url: `${base}/careers/jobs/${encodeURIComponent(id)}`,
+    })),
   ];
 }

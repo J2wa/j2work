@@ -30,7 +30,7 @@ export async function generateMetadata({
   if (!job) return { title: "Role not found — ACES Careers" };
   const desc = (job.summary || job.description).slice(0, 158);
   return {
-    title: `${job.title} — ACES Careers`,
+    title: job.title,
     description: desc,
     alternates: {
       canonical: `https://careers.acesintelligence.xyz/careers/jobs/${job.id}`,
