@@ -24,6 +24,7 @@ export const user = sqliteTable(
     emailVerified: integer("email_verified", { mode: "boolean" })
       .notNull()
       .default(false),
+    emailVerifiedAt: time("email_verified_at"),
     image: text("image"),
     role: text("role").notNull().default("user"),
     banned: integer("banned", { mode: "boolean" }).notNull().default(false),
@@ -39,7 +40,19 @@ export const user = sqliteTable(
     talentPoolOptIn: integer("talent_pool_opt_in", { mode: "boolean" })
       .notNull()
       .default(false),
+    talentPoolConsentStatus: text("talent_pool_consent_status", {
+      enum: ["opted_in", "withdrawn"],
+    }),
+    talentPoolConsentVersion: text("talent_pool_consent_version"),
+    talentPoolConsentDecidedAt: time("talent_pool_consent_decided_at"),
+    talentPoolWithdrawnAt: time("talent_pool_withdrawn_at"),
     interestedRoles: text("interested_roles").notNull().default("[]"),
+    skillsJson: text("skills_json").notNull().default("[]"),
+    languagesJson: text("languages_json").notNull().default("[]"),
+    timeZone: text("time_zone").notNull().default(""),
+    availableHoursPerWeek: integer("available_hours_per_week"),
+    availabilityConfirmedAt: time("availability_confirmed_at"),
+    eligibilitySequence: integer("eligibility_sequence").notNull().default(1),
     createdAt: time("created_at").notNull(),
     updatedAt: time("updated_at").notNull(),
   },
@@ -147,6 +160,14 @@ export const applications = sqliteTable(
       .default("submitted"),
     coverNote: text("cover_note").notNull().default(""),
     resumeUrl: text("resume_url").notNull(),
+    resumeVersionId: text("resume_version_id"),
+    resumeName: text("resume_name"),
+    intakeSource: text("intake_source", {
+      enum: ["portal", "email_resolved"],
+    })
+      .notNull()
+      .default("portal"),
+    emailIntakeRef: text("email_intake_ref"),
     submittedAt: time("submitted_at")
       .notNull()
       .$defaultFn(() => new Date()),
@@ -363,3 +384,265 @@ export const calibrationAttemptRelations = relations(
 
 export type SpecialistProfile = typeof specialistProfiles.$inferSelect;
 export type CalibrationAttempt = typeof calibrationAttempts.$inferSelect;
+
+export const emailVerificationTokens = sqliteTable(
+  "email_verification_tokens",
+  {
+    id: text("id").primaryKey(),
+    applicantId: text("applicant_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: time("expires_at").notNull(),
+    consumedAt: time("consumed_at"),
+    createdAt: time("created_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    index("email_verification_tokens_applicant_idx").on(
+      t.applicantId,
+      t.createdAt,
+    ),
+  ],
+);
+
+export const mockEmailOutbox = sqliteTable(
+  "mock_email_outbox",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind", {
+      enum: ["email_verification", "intake_invitation"],
+    }).notNull(),
+    applicantId: text("applicant_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    recipientEmail: text("recipient_email").notNull(),
+    subject: text("subject").notNull(),
+    verificationUrl: text("verification_url"),
+    tokenPreview: text("token_preview"),
+    status: text("status", {
+      enum: ["prepared", "mock_delivered", "cancelled"],
+    })
+      .notNull()
+      .default("mock_delivered"),
+    cancelledAt: time("cancelled_at"),
+    cancelReason: text("cancel_reason"),
+    createdAt: time("created_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    index("mock_email_outbox_applicant_idx").on(t.applicantId, t.createdAt),
+    index("mock_email_outbox_kind_status_idx").on(t.kind, t.status),
+  ],
+);
+
+export const applicantConsentEvents = sqliteTable(
+  "applicant_consent_events",
+  {
+    id: text("id").primaryKey(),
+    applicantId: text("applicant_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    decision: text("decision", { enum: ["opted_in", "withdrawn"] }).notNull(),
+    privacyNoticeVersion: text("privacy_notice_version").notNull(),
+    decidedAt: time("decided_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+    source: text("source", {
+      enum: ["signup", "profile", "consent_api"],
+    }).notNull(),
+  },
+  (t) => [
+    index("applicant_consent_events_applicant_idx").on(
+      t.applicantId,
+      t.decidedAt,
+    ),
+  ],
+);
+
+export const talentPoolOutreachQueue = sqliteTable(
+  "talent_pool_outreach_queue",
+  {
+    id: text("id").primaryKey(),
+    applicantId: text("applicant_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    campaignRef: text("campaign_ref").notNull(),
+    status: text("status", {
+      enum: ["queued", "cancelled", "suppressed", "mock_sent"],
+    })
+      .notNull()
+      .default("queued"),
+    consentVersionAtQueue: text("consent_version_at_queue"),
+    queuedAt: time("queued_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+    cancelledAt: time("cancelled_at"),
+    cancelReason: text("cancel_reason"),
+  },
+  (t) => [
+    index("talent_pool_outreach_applicant_status_idx").on(
+      t.applicantId,
+      t.status,
+    ),
+  ],
+);
+
+export const careersOutboxEvents = sqliteTable(
+  "careers_outbox_events",
+  {
+    id: text("id").primaryKey(),
+    schemaVersion: text("schema_version").notNull().default("1.0"),
+    source: text("source").notNull().default("aces-careers"),
+    type: text("type").notNull(),
+    applicantId: text("applicant_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    recordIdsJson: text("record_ids_json").notNull(),
+    sequence: integer("sequence").notNull(),
+    occurredAt: time("occurred_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+    payloadJson: text("payload_json").notNull(),
+  },
+  (t) => [
+    index("careers_outbox_events_applicant_seq_idx").on(
+      t.applicantId,
+      t.sequence,
+    ),
+    index("careers_outbox_events_type_idx").on(t.type, t.occurredAt),
+  ],
+);
+
+export const resumeVersions = sqliteTable(
+  "resume_versions",
+  {
+    id: text("id").primaryKey(),
+    applicantId: text("applicant_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    resumeUrl: text("resume_url").notNull(),
+    resumeName: text("resume_name").notNull(),
+    sha256: text("sha256"),
+    source: text("source", {
+      enum: ["profile_upload", "email_attachment_ref"],
+    })
+      .notNull()
+      .default("profile_upload"),
+    createdAt: time("created_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    index("resume_versions_applicant_idx").on(t.applicantId, t.createdAt),
+  ],
+);
+
+export const emailedApplicationIntakes = sqliteTable(
+  "emailed_application_intakes",
+  {
+    id: text("id").primaryKey(),
+    externalMessageRef: text("external_message_ref").notNull().unique(),
+    senderEmailNormalized: text("sender_email_normalized").notNull(),
+    claimedName: text("claimed_name").notNull(),
+    claimedPhone: text("claimed_phone").notNull().default(""),
+    jobId: text("job_id")
+      .notNull()
+      .references(() => jobs.id),
+    submittedResumeRef: text("submitted_resume_ref").notNull(),
+    submittedResumeName: text("submitted_resume_name").notNull(),
+    status: text("status", {
+      enum: [
+        "pending",
+        "manual_review",
+        "resolved",
+        "invitation_prepared",
+        "rejected",
+      ],
+    })
+      .notNull()
+      .default("pending"),
+    matchReason: text("match_reason"),
+    candidateApplicantIdsJson: text("candidate_applicant_ids_json")
+      .notNull()
+      .default("[]"),
+    resolvedApplicantId: text("resolved_applicant_id").references(
+      () => user.id,
+      { onDelete: "set null" },
+    ),
+    resolvedApplicationId: text("resolved_application_id").references(
+      () => applications.id,
+      { onDelete: "set null" },
+    ),
+    resolvedResumeVersionId: text("resolved_resume_version_id").references(
+      () => resumeVersions.id,
+      { onDelete: "set null" },
+    ),
+    preparedInvitationId: text("prepared_invitation_id"),
+    reviewedByActorId: text("reviewed_by_actor_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    reviewedAt: time("reviewed_at"),
+    createdAt: time("created_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    index("emailed_intakes_status_idx").on(t.status, t.createdAt),
+    index("emailed_intakes_sender_idx").on(t.senderEmailNormalized),
+  ],
+);
+
+export const intakeInvitations = sqliteTable(
+  "intake_invitations",
+  {
+    id: text("id").primaryKey(),
+    emailedIntakeId: text("emailed_intake_id").references(
+      () => emailedApplicationIntakes.id,
+      { onDelete: "set null" },
+    ),
+    targetEmail: text("target_email").notNull(),
+    jobId: text("job_id").references(() => jobs.id, { onDelete: "set null" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    intakeUrl: text("intake_url").notNull(),
+    status: text("status", {
+      enum: ["prepared", "consumed", "cancelled", "expired"],
+    })
+      .notNull()
+      .default("prepared"),
+    preparedByActorId: text("prepared_by_actor_id")
+      .notNull()
+      .references(() => user.id),
+    expiresAt: time("expires_at").notNull(),
+    createdAt: time("created_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    index("intake_invitations_email_idx").on(t.targetEmail, t.status),
+  ],
+);
+
+export const recruiterAuditLog = sqliteTable(
+  "recruiter_audit_log",
+  {
+    id: text("id").primaryKey(),
+    actorId: text("actor_id")
+      .notNull()
+      .references(() => user.id),
+    action: text("action").notNull(),
+    recordId: text("record_id").notNull(),
+    targetApplicantId: text("target_applicant_id"),
+    outcome: text("outcome").notNull(),
+    createdAt: time("created_at")
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    index("recruiter_audit_log_actor_idx").on(t.actorId, t.createdAt),
+    index("recruiter_audit_log_record_idx").on(t.recordId),
+  ],
+);

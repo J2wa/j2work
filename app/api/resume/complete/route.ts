@@ -1,10 +1,11 @@
+import { createHash } from "node:crypto";
 import { get, del } from "@vercel/blob";
 import { NextRequest } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { uploads, user } from "@/lib/db/schema";
+import { resumeVersions, uploads, user } from "@/lib/db/schema";
 import { sameOrigin, fail, serviceError } from "@/lib/http";
 import { validResumeBytes } from "@/lib/resume";
 import { MAX_RESUME_SIZE } from "@/lib/validation";
@@ -47,22 +48,33 @@ export async function POST(request: NextRequest) {
         "This file is not a valid PDF or DOCX. Please choose another resume.",
       );
     }
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
     await db().transaction(async (tx) => {
       const current = await tx.query.uploads.findFirst({
         where: eq(uploads.id, record.id),
       });
       if (current?.completedAt) return;
+      const now = new Date();
+      await tx.insert(resumeVersions).values({
+        id: `rv_${crypto.randomUUID()}`,
+        applicantId: session.user.id,
+        resumeUrl: result.blob.url,
+        resumeName: record.filename,
+        sha256,
+        source: "profile_upload",
+        createdAt: now,
+      });
       await tx
         .update(user)
         .set({
           resumeUrl: result.blob.url,
           resumeName: record.filename,
-          updatedAt: new Date(),
+          updatedAt: now,
         })
         .where(eq(user.id, session.user.id));
       await tx
         .update(uploads)
-        .set({ completedAt: new Date() })
+        .set({ completedAt: now })
         .where(eq(uploads.id, record.id));
     });
     return Response.json({ ok: true });

@@ -12,9 +12,22 @@ export const dynamic = "force-dynamic";
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{
+    next?: string | string[];
+    source?: string | string[];
+    intent?: string | string[];
+  }>;
 }) {
-  const next = safeReturnPath((await searchParams).next);
+  const params = await searchParams;
+  const next = safeReturnPath(params.next);
+  const rawSource = Array.isArray(params.source)
+    ? params.source[0]
+    : params.source;
+  const rawIntent = Array.isArray(params.intent)
+    ? params.intent[0]
+    : params.intent;
+  const talentPoolIntent =
+    rawSource === "workzone" || rawIntent === "talent-pool";
   const activeJobs = process.env.TURSO_DATABASE_URL
     ? await db()
         .select({ title: jobs.title })
@@ -27,6 +40,7 @@ export default async function Page({
       {process.env.TURSO_DATABASE_URL ? (
         <SignupForm
           next={next}
+          talentPoolIntent={talentPoolIntent}
           availableRoles={activeJobs.map((j) => j.title)}
         />
       ) : (

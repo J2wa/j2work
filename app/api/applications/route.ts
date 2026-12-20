@@ -1,8 +1,14 @@
 import { after, NextRequest } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { applications, jobs, user, applicationEmails } from "@/lib/db/schema";
+import {
+  applications,
+  jobs,
+  user,
+  applicationEmails,
+  resumeVersions,
+} from "@/lib/db/schema";
 import { applicationSchema } from "@/lib/validation";
 import { sameOrigin, fail, serviceError } from "@/lib/http";
 import { deliverApplicationEmail } from "@/lib/email";
@@ -30,6 +36,36 @@ export async function POST(request: NextRequest) {
           error: "This role is no longer accepting applications.",
           status: 404,
         };
+      // Reuse or create an immutable resume version record matching the
+      // applicant's currently saved resume URL so separate applications retain
+      // distinct submitted resume versions.
+      const existingVersion = await tx
+        .select({ id: resumeVersions.id, resumeName: resumeVersions.resumeName })
+        .from(resumeVersions)
+        .where(
+          and(
+            eq(resumeVersions.applicantId, applicant.id),
+            eq(resumeVersions.resumeUrl, applicant.resumeUrl),
+          ),
+        )
+        .orderBy(desc(resumeVersions.createdAt))
+        .limit(1);
+
+      let resumeVersionId = existingVersion[0]?.id;
+      const snapshotResumeName =
+        existingVersion[0]?.resumeName ?? applicant.resumeName ?? "resume.pdf";
+      if (!resumeVersionId) {
+        resumeVersionId = `rv_${crypto.randomUUID()}`;
+        await tx.insert(resumeVersions).values({
+          id: resumeVersionId,
+          applicantId: applicant.id,
+          resumeUrl: applicant.resumeUrl,
+          resumeName: snapshotResumeName,
+          source: "profile_upload",
+          createdAt: new Date(),
+        });
+      }
+
       const inserted = await tx
         .insert(applications)
         .values({
@@ -38,6 +74,9 @@ export async function POST(request: NextRequest) {
           jobId: job.id,
           coverNote: parsed.data.coverNote,
           resumeUrl: applicant.resumeUrl,
+          resumeVersionId,
+          resumeName: snapshotResumeName,
+          intakeSource: "portal",
         })
         .onConflictDoNothing({
           target: [applications.applicantId, applications.jobId],
@@ -51,7 +90,7 @@ export async function POST(request: NextRequest) {
       await tx
         .insert(applicationEmails)
         .values({ applicationId: inserted[0].id });
-      return { id: inserted[0].id };
+      return { id: inserted[0].id, resumeVersionId };
     });
     if ("error" in result) return fail(result.error!, result.status);
     after(() => deliverApplicationEmail(result.id!));

@@ -38,3 +38,11 @@ export function allowApplicantEmail(userId: string) {
 export function allowCalibrationSubmit(userId: string) {
   return allowHourly("calibration-submit", userId, 20);
 }
+
+export function allowEmailVerificationRequest(userId: string) {
+  return allowHourly("email-verify-request", userId, 10);
+}
+
+export function allowRecruiterAction(actorId: string) {
+  return allowHourly("recruiter-action", actorId, 60);
+}
