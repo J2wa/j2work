@@ -1,3 +1,4 @@
+import { pilot } from "@/lib/p5-local";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { eq } from "drizzle-orm";
@@ -45,6 +46,7 @@ export default async function Page() {
         <div>
           <span className="eyebrow">Applicant Portal</span>
           <h1>My profile</h1>
+          {pilot() && <Link href="/talent" className="text-link">My availability and private offers</Link>}
           <p>
             Keep your contact details, availability, job interests, and saved
             resume up to date for one-click applications.
