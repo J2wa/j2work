@@ -13,12 +13,16 @@ import { uploadResume } from "@/lib/upload-client";
 import { withReturnPath } from "@/lib/return-path";
 import { formatRoleLabel } from "@/lib/role-display";
 
+import { CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/consent-constants";
+
 export function SignupForm({
   next,
   availableRoles = [],
+  talentPoolIntent = false,
 }: {
   next?: string;
   availableRoles?: string[];
+  talentPoolIntent?: boolean;
 }) {
   const router = useRouter();
   const [step, setStep] = useState(1);
@@ -88,6 +92,21 @@ export function SignupForm({
           );
         id = response.data.user.id;
         setAccountId(id);
+        if (result.data.talentPoolOptIn) {
+          await fetch("/api/profile", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: result.data.name,
+              phone: result.data.phone,
+              preferredWorkSetting: result.data.preferredWorkSetting,
+              referredBy: result.data.referredBy,
+              talentPoolOptIn: true,
+              interestedRoles,
+              privacyNoticeVersion: CURRENT_PRIVACY_NOTICE_VERSION,
+            }),
+          }).catch(() => undefined);
+        }
       }
       setStage("Uploading your resume…");
       await uploadResume(file, id, setProgress);
@@ -109,7 +128,15 @@ export function SignupForm({
 
   return (
     <>
-      <h1>Create profile</h1>
+      <h1>{talentPoolIntent ? "Join the ACES Talent Pool" : "Create profile"}</h1>
+      {talentPoolIntent ? (
+        <p className="panel-intro">
+          ACES Careers is our single applicant intake. Create your profile
+          below; talent-pool matching is optional and recorded under privacy
+          notice <code>{CURRENT_PRIVACY_NOTICE_VERSION}</code> only if you
+          explicitly opt in on step 2.
+        </p>
+      ) : null}
       <p className="panel-intro">
         Already have a profile?{" "}
         <Link href={withReturnPath("/login", next)}>Log in</Link>

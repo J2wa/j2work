@@ -3,6 +3,7 @@ import { Brand, Footer, PublicHeader } from "@/components/brand";
 import { PortalNav } from "@/components/portal-nav";
 import { SessionRefresh } from "@/components/session-refresh";
 import { getSession } from "@/lib/auth";
+import { pilot } from "@/lib/p5-local";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ export default async function Layout({
         <div className="portal-subnav-bar">
           <SessionRefresh />
           <div className="shell">
-            <PortalNav />
+            <PortalNav talentEnabled={pilot()} />
           </div>
         </div>
       )}

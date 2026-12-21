@@ -28,6 +28,21 @@ export const interestedRolesSchema = z.preprocess((value) => {
   return value;
 }, z.array(z.string().trim().min(1).max(160)).max(30).default([]));
 
+export function isValidIanaTimeZone(value: string): boolean {
+  if (!value) return true;
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const shortTagListSchema = z
+  .array(z.string().trim().min(1).max(80))
+  .max(30)
+  .transform((items) => [...new Set(items)]);
+
 export const profileSchema = z.object({
   name: z.string().trim().min(2, "Enter your full name.").max(120),
   phone: z
@@ -44,6 +59,23 @@ export const profileSchema = z.object({
   referredBy: z.string().trim().max(120),
   talentPoolOptIn: z.boolean(),
   interestedRoles: interestedRolesSchema,
+  skills: shortTagListSchema.optional(),
+  languages: shortTagListSchema.optional(),
+  timeZone: z
+    .string()
+    .trim()
+    .max(80)
+    .refine(isValidIanaTimeZone, "Enter a valid IANA time zone (e.g. Asia/Manila).")
+    .optional(),
+  availableHoursPerWeek: z
+    .number()
+    .int()
+    .min(0, "Available hours must be between 0 and 80.")
+    .max(80, "Available hours must be between 0 and 80.")
+    .nullable()
+    .optional(),
+  confirmAvailability: z.boolean().optional(),
+  privacyNoticeVersion: z.string().trim().min(1).max(64).optional(),
 });
 
 export const signupSchema = profileSchema.extend({
@@ -244,3 +276,70 @@ export const sendApplicantEmailSchema = applicantEmailSchema.extend({
   status: z.enum(applicationStatuses).optional(),
   requestId: z.uuid().optional(),
 });
+
+export const consentDecisionSchema = z
+  .object({
+    decision: z.enum(["opted_in", "withdrawn"]),
+    privacyNoticeVersion: z.string().trim().min(1).max(64).optional(),
+  })
+  .strict();
+
+export const verifyEmailConfirmSchema = z
+  .object({
+    token: z.string().trim().min(16, "Invalid verification token.").max(256),
+  })
+  .strict();
+
+export const emailedApplicationIntakeSchema = z
+  .object({
+    externalMessageRef: z.string().trim().min(2).max(160),
+    senderEmail: z.email("Enter a valid sender email.").trim().toLowerCase().max(254),
+    claimedName: z.string().trim().min(2).max(120),
+    claimedPhone: z
+      .string()
+      .trim()
+      .max(30)
+      .refine((v) => !v || /^[+\d\s().-]{7,30}$/.test(v), "Enter a valid phone number.")
+      .default(""),
+    jobId: z.string().trim().min(1).max(80),
+    submittedResumeRef: z
+      .string()
+      .trim()
+      .min(3)
+      .max(500)
+      .refine(
+        (v) =>
+          /^https:\/\/[a-z0-9.-]+\/[^\s]+$/i.test(v) ||
+          /^local-fixture:\/\/[a-z0-9/_.-]+$/i.test(v),
+        "Use a valid private storage or local fixture resume reference.",
+      ),
+    submittedResumeName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .refine((v) => /\.(pdf|docx)$/i.test(v), "Only PDF and DOCX resume names are accepted."),
+  })
+  .strict();
+
+export const resolveEmailedApplicationSchema = z
+  .object({
+    applicantId: z.string().trim().min(1).max(80),
+    manualReviewConfirmed: z.boolean().default(false),
+  })
+  .strict();
+
+export const eligibilityBatchQuerySchema = z
+  .object({
+    applicantIds: z
+      .array(z.string().trim().min(1).max(80))
+      .min(1)
+      .max(50),
+  })
+  .strict();
+
+export const offerSessionRequestSchema = z
+  .object({
+    offerId: z.string().trim().min(2).max(120),
+  })
+  .strict();

@@ -1,3 +1,4 @@
+import { pilot } from "@/lib/p5-local";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
@@ -273,6 +274,7 @@ export default async function Home() {
         </div>
 
         {/* Domain Specialist Talent Pool */}
+        {pilot() && <div className="mx-auto max-w-4xl p-6"><Link className="button primary" href="/talent">Join the ACES Talent Pool</Link></div>}
         <section
           id="specialist-pool"
           className="specialist-band"

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, Download, LoaderCircle, Check } from "lucide-react";
 import { toast } from "sonner";
@@ -10,34 +10,155 @@ import { profileSchema, settings } from "@/lib/validation";
 import { uploadResume } from "@/lib/upload-client";
 import { formatRoleLabel } from "@/lib/role-display";
 
+import { CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/consent-constants";
+
 type Profile = {
   id: string;
   name: string;
   email: string;
+  emailVerified?: boolean;
   phone: string;
   preferredWorkSetting: string;
   referredBy: string;
   talentPoolOptIn: boolean;
+  consentState?: string;
+  consentVersion?: string | null;
   interestedRoles: string[];
+  skills?: string[];
+  languages?: string[];
+  timeZone?: string;
+  availableHoursPerWeek?: number | null;
   resumeName?: string | null;
 };
 
 export function ProfileForm({
   profile,
   availableRoles = [],
+  emailVerificationEnabled = false,
 }: {
   profile: Profile;
   availableRoles?: string[];
+  emailVerificationEnabled?: boolean;
 }) {
   const router = useRouter();
   const [v, setV] = useState(profile);
+  const [skillsText, setSkillsText] = useState((profile.skills ?? []).join(", "));
+  const [languagesText, setLanguagesText] = useState(
+    (profile.languages ?? []).join(", "),
+  );
   const [busy, setBusy] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [showVerifyInput, setShowVerifyInput] = useState(false);
+  const [verifyToken, setVerifyToken] = useState("");
+  const [confirmingToken, setConfirmingToken] = useState(false);
   const [error, setError] = useState("");
+  const wasOptedIn = Boolean(profile.talentPoolOptIn);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("verifyToken")?.trim();
+    if (!token) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    if (profile.emailVerified) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setVerifyToken(token);
+      setShowVerifyInput(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [profile.emailVerified]);
+
+  async function requestVerification() {
+    setVerifying(true);
+    try {
+      const res = await fetch("/api/profile/verify-email/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not start verification.");
+      if (data.alreadyVerified) {
+        setV((prev) => ({ ...prev, emailVerified: true }));
+        toast.success("Your email is already verified.");
+      } else if (data.deliveryMode === "live") {
+        setShowVerifyInput(true);
+        toast.success("Verification email sent. Open the link in your inbox or paste the token below.");
+      } else {
+        setShowVerifyInput(true);
+        toast.success("Verification request created (mock delivery). Enter your token below.");
+      }
+      router.refresh();
+    } catch (e) {
+      toast.error(
+        e instanceof Error ? e.message : "Could not request verification.",
+      );
+    } finally {
+      setVerifying(false);
+    }
+  }
+
+  async function confirmVerification() {
+    const token = verifyToken.trim();
+    if (token.length < 16) {
+      toast.error("Enter the full verification token (at least 16 characters).");
+      return;
+    }
+    setConfirmingToken(true);
+    try {
+      const res = await fetch("/api/profile/verify-email/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Invalid verification token.");
+      setV((prev) => ({ ...prev, emailVerified: true }));
+      setVerifyToken("");
+      setShowVerifyInput(false);
+      toast.success("Personal email verified.");
+      router.refresh();
+    } catch (e) {
+      toast.error(
+        e instanceof Error ? e.message : "Could not confirm verification token.",
+      );
+    } finally {
+      setConfirmingToken(false);
+    }
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    const parsed = profileSchema.safeParse(v);
+    const skills = skillsText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const languages = languagesText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const payload = {
+      name: v.name,
+      phone: v.phone,
+      preferredWorkSetting: v.preferredWorkSetting,
+      referredBy: v.referredBy,
+      talentPoolOptIn: v.talentPoolOptIn,
+      interestedRoles: v.interestedRoles,
+      skills,
+      languages,
+      timeZone: v.timeZone ?? "",
+      availableHoursPerWeek: v.availableHoursPerWeek ?? null,
+      confirmAvailability: true,
+      ...(v.talentPoolOptIn
+        ? { privacyNoticeVersion: CURRENT_PRIVACY_NOTICE_VERSION }
+        : {}),
+    };
+    const parsed = profileSchema.safeParse(payload);
     if (!parsed.success) {
       setError(parsed.error.issues[0].message);
       return;
@@ -79,7 +200,61 @@ export function ProfileForm({
         <Field label="Email address" type="email" value={v.email} readOnly />
         <p className="field-help">
           Your email is used to sign in. Contact ACES if you need to change it.
+          {emailVerificationEnabled ? (
+            <>
+              {" "}
+              Status:{" "}
+              <strong>{v.emailVerified ? "Verified" : "Unverified"}</strong>.{" "}
+              {!v.emailVerified ? (
+                <>
+                  <button
+                    type="button"
+                    className="text-link"
+                    disabled={verifying}
+                    onClick={requestVerification}
+                  >
+                    {verifying ? "Sending…" : "Verify personal email"}
+                  </button>{" "}
+                  <button
+                    type="button"
+                    className="text-link"
+                    onClick={() => setShowVerifyInput((s) => !s)}
+                  >
+                    {showVerifyInput ? "Hide token entry" : "Enter verification token"}
+                  </button>
+                </>
+              ) : null}
+            </>
+          ) : null}
         </p>
+        {emailVerificationEnabled && !v.emailVerified && showVerifyInput ? (
+          <div className="panel grid gap-3" role="region" aria-label="Confirm email verification">
+            <Field
+              label="Verification token (from mock delivery)"
+              value={verifyToken}
+              onChange={(e) => setVerifyToken(e.target.value)}
+              placeholder="Paste verification token"
+              autoComplete="off"
+            />
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                className="button primary small"
+                disabled={confirmingToken}
+                onClick={confirmVerification}
+              >
+                {confirmingToken ? "Confirming…" : "Confirm email token"}
+              </button>
+              <button
+                type="button"
+                className="button secondary small"
+                onClick={() => setShowVerifyInput(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : null}
         <Field
           label="Phone number"
           type="tel"
@@ -103,6 +278,47 @@ export function ProfileForm({
             ))}
           </select>
         </div>
+        <Field
+          label="Time zone (IANA)"
+          optional
+          placeholder="Asia/Manila"
+          value={v.timeZone ?? ""}
+          onChange={(e) => setV({ ...v, timeZone: e.target.value })}
+        />
+        <Field
+          label="Available hours per week"
+          type="number"
+          optional
+          min={0}
+          max={80}
+          value={
+            v.availableHoursPerWeek == null
+              ? ""
+              : String(v.availableHoursPerWeek)
+          }
+          onChange={(e) =>
+            setV({
+              ...v,
+              availableHoursPerWeek: e.target.value.trim()
+                ? Number.parseInt(e.target.value, 10)
+                : null,
+            })
+          }
+        />
+        <Field
+          label="Skills (comma-separated)"
+          optional
+          placeholder="clinical-review, rubric-grading"
+          value={skillsText}
+          onChange={(e) => setSkillsText(e.target.value)}
+        />
+        <Field
+          label="Languages (comma-separated)"
+          optional
+          placeholder="en, tl"
+          value={languagesText}
+          onChange={(e) => setLanguagesText(e.target.value)}
+        />
         <RoleChecklist
           selected={v.interestedRoles}
           onChange={(interestedRoles) => setV({ ...v, interestedRoles })}
@@ -122,13 +338,42 @@ export function ProfileForm({
             onChange={(e) => setV({ ...v, talentPoolOptIn: e.target.checked })}
           />
           <span>
-            <strong>Future talent pool</strong>
+            <strong>
+              Future talent pool{" "}
+              <span
+                className="status-badge"
+                data-status={
+                  v.consentState === "opted_in"
+                    ? "shortlisted"
+                    : v.consentState === "withdrawn"
+                      ? "not_selected"
+                      : "submitted"
+                }
+              >
+                {v.consentState === "opted_in"
+                  ? `Opted in${v.consentVersion ? ` · v${v.consentVersion}` : ""}`
+                  : v.consentState === "withdrawn"
+                    ? "Withdrawn"
+                    : v.consentState === "legacy_missing_version"
+                      ? "Legacy — re-consent required"
+                      : "Not opted in"}
+              </span>
+            </strong>
             <small>
-              Opt in to receive email notifications for future projects,
-              short-term contracts, and long-term hiring opportunities.
+              Opt in under privacy notice{" "}
+              <code>{CURRENT_PRIVACY_NOTICE_VERSION}</code> to allow talent-pool
+              matching and opportunity notifications. Individual job applications
+              remain independent, and you can withdraw at any time.
             </small>
           </span>
         </label>
+        {wasOptedIn && !v.talentPoolOptIn ? (
+          <p role="status" className="field-help" style={{ color: "#b45309", background: "#fffbeb", padding: "8px 10px", borderRadius: 8 }}>
+            Saving with Future talent pool unchecked will record consent
+            withdrawal, suppress future matching, and cancel any queued pool
+            outreach. Your individual job applications remain active.
+          </p>
+        ) : null}
         {error ? (
           <p role="alert" className="error-box">
             {error}

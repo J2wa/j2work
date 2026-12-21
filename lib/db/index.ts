@@ -19,3 +19,6 @@ function createDb() {
 export function db() {
   return (instance ??= createDb());
 }
+export function resetDbForTest() {
+  instance = undefined;
+}

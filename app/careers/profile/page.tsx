@@ -1,3 +1,4 @@
+import { pilot } from "@/lib/p5-local";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { eq } from "drizzle-orm";
@@ -11,25 +12,44 @@ import {
 import { parseInterestedRoles } from "@/lib/role-catalog";
 import { ProfileForm } from "@/components/profile-form";
 
+import {
+  parseStringListJson,
+  resolveConsentState,
+} from "@/lib/consent";
+import { isEmailVerificationEnabled } from "@/lib/p3-flags";
+import { user } from "@/lib/db/schema";
+
 export const metadata = { title: "My profile" };
 
 export default async function Page() {
   const applicant = await requireApplicant();
-  const [activeJobs, specialistProfile] = await Promise.all([
+  const [freshApplicant, activeJobs, specialistProfile] = await Promise.all([
+    db().query.user.findFirst({ where: eq(user.id, applicant.id) }),
     db().select({ title: jobs.title }).from(jobs).where(eq(jobs.isActive, true)),
     db().query.specialistProfiles.findFirst({
       where: eq(specialistProfiles.applicantId, applicant.id),
     }),
   ]);
+  const record = freshApplicant ?? applicant;
+  const consent = freshApplicant
+    ? resolveConsentState(freshApplicant)
+    : {
+        state: "not_opted_in" as const,
+        current: false,
+        privacyNoticeVersion: null,
+        decidedAt: null,
+        withdrawnAt: null,
+      };
   return (
     <>
       <div className="portal-welcome">
         <div>
           <span className="eyebrow">Applicant Portal</span>
           <h1>My profile</h1>
+          {pilot() && <Link href="/talent" className="text-link">My availability and private offers</Link>}
           <p>
-            Keep your contact details, job interests, and saved resume up to
-            date for one-click applications.
+            Keep your contact details, availability, job interests, and saved
+            resume up to date for one-click applications.
           </p>
         </div>
         <Link href="/calibration" className="button secondary">
@@ -61,16 +81,28 @@ export default async function Page() {
       )}
       <ProfileForm
         availableRoles={activeJobs.map((j) => j.title)}
+        emailVerificationEnabled={isEmailVerificationEnabled()}
         profile={{
-          id: applicant.id,
-          name: applicant.name,
-          email: applicant.email,
-          phone: applicant.phone || "",
-          preferredWorkSetting: applicant.preferredWorkSetting,
-          referredBy: applicant.referredBy || "",
-          talentPoolOptIn: applicant.talentPoolOptIn || false,
-          interestedRoles: parseInterestedRoles(applicant.interestedRoles),
-          resumeName: applicant.resumeName,
+          id: record.id,
+          name: record.name,
+          email: record.email,
+          emailVerified: freshApplicant?.emailVerified ?? false,
+          phone: record.phone || "",
+          preferredWorkSetting: record.preferredWorkSetting,
+          referredBy: record.referredBy || "",
+          talentPoolOptIn: record.talentPoolOptIn || false,
+          consentState: consent.state,
+          consentVersion: consent.privacyNoticeVersion,
+          interestedRoles: parseInterestedRoles(record.interestedRoles),
+          skills: freshApplicant
+            ? parseStringListJson(freshApplicant.skillsJson)
+            : [],
+          languages: freshApplicant
+            ? parseStringListJson(freshApplicant.languagesJson)
+            : [],
+          timeZone: freshApplicant?.timeZone || "",
+          availableHoursPerWeek: freshApplicant?.availableHoursPerWeek ?? null,
+          resumeName: record.resumeName,
         }}
       />
     </>

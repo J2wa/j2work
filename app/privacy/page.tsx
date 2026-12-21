@@ -12,7 +12,9 @@ export default function Page() {
       <PublicHeader />
       <main id="main" className="shell privacy-page">
         <article className="privacy-card">
-          <span className="eyebrow">Privacy Notice</span>
+          <span className="eyebrow">
+            Privacy Notice · Version 2026-12-careers-v1
+          </span>
           <h1>Applicant privacy</h1>
           <p>
             This notice explains how this careers portal uses the information
