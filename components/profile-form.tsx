@@ -48,7 +48,11 @@ export function ProfileForm({
   );
   const [busy, setBusy] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const [showVerifyInput, setShowVerifyInput] = useState(false);
+  const [verifyToken, setVerifyToken] = useState("");
+  const [confirmingToken, setConfirmingToken] = useState(false);
   const [error, setError] = useState("");
+  const wasOptedIn = Boolean(profile.talentPoolOptIn);
 
   async function requestVerification() {
     setVerifying(true);
@@ -60,11 +64,13 @@ export function ProfileForm({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not start verification.");
-      toast.success(
-        data.alreadyVerified
-          ? "Your email is already verified."
-          : "Verification request created (mock delivery).",
-      );
+      if (data.alreadyVerified) {
+        setV((prev) => ({ ...prev, emailVerified: true }));
+        toast.success("Your email is already verified.");
+      } else {
+        setShowVerifyInput(true);
+        toast.success("Verification request created (mock delivery). Enter your token below.");
+      }
       router.refresh();
     } catch (e) {
       toast.error(
@@ -72,6 +78,35 @@ export function ProfileForm({
       );
     } finally {
       setVerifying(false);
+    }
+  }
+
+  async function confirmVerification() {
+    const token = verifyToken.trim();
+    if (token.length < 16) {
+      toast.error("Enter the full verification token (at least 16 characters).");
+      return;
+    }
+    setConfirmingToken(true);
+    try {
+      const res = await fetch("/api/profile/verify-email/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Invalid verification token.");
+      setV((prev) => ({ ...prev, emailVerified: true }));
+      setVerifyToken("");
+      setShowVerifyInput(false);
+      toast.success("Personal email verified.");
+      router.refresh();
+    } catch (e) {
+      toast.error(
+        e instanceof Error ? e.message : "Could not confirm verification token.",
+      );
+    } finally {
+      setConfirmingToken(false);
     }
   }
 
@@ -150,18 +185,55 @@ export function ProfileForm({
               Status:{" "}
               <strong>{v.emailVerified ? "Verified" : "Unverified"}</strong>.{" "}
               {!v.emailVerified ? (
-                <button
-                  type="button"
-                  className="text-link"
-                  disabled={verifying}
-                  onClick={requestVerification}
-                >
-                  {verifying ? "Sending…" : "Verify personal email"}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="text-link"
+                    disabled={verifying}
+                    onClick={requestVerification}
+                  >
+                    {verifying ? "Sending…" : "Verify personal email"}
+                  </button>{" "}
+                  <button
+                    type="button"
+                    className="text-link"
+                    onClick={() => setShowVerifyInput((s) => !s)}
+                  >
+                    {showVerifyInput ? "Hide token entry" : "Enter verification token"}
+                  </button>
+                </>
               ) : null}
             </>
           ) : null}
         </p>
+        {emailVerificationEnabled && !v.emailVerified && showVerifyInput ? (
+          <div className="panel grid gap-3" role="region" aria-label="Confirm email verification">
+            <Field
+              label="Verification token (from mock delivery)"
+              value={verifyToken}
+              onChange={(e) => setVerifyToken(e.target.value)}
+              placeholder="Paste verification token"
+              autoComplete="off"
+            />
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                className="button primary small"
+                disabled={confirmingToken}
+                onClick={confirmVerification}
+              >
+                {confirmingToken ? "Confirming…" : "Confirm email token"}
+              </button>
+              <button
+                type="button"
+                className="button secondary small"
+                onClick={() => setShowVerifyInput(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : null}
         <Field
           label="Phone number"
           type="tel"
@@ -245,7 +317,27 @@ export function ProfileForm({
             onChange={(e) => setV({ ...v, talentPoolOptIn: e.target.checked })}
           />
           <span>
-            <strong>Future talent pool</strong>
+            <strong>
+              Future talent pool{" "}
+              <span
+                className="status-badge"
+                data-status={
+                  v.consentState === "opted_in"
+                    ? "shortlisted"
+                    : v.consentState === "withdrawn"
+                      ? "not_selected"
+                      : "submitted"
+                }
+              >
+                {v.consentState === "opted_in"
+                  ? `Opted in${v.consentVersion ? ` · v${v.consentVersion}` : ""}`
+                  : v.consentState === "withdrawn"
+                    ? "Withdrawn"
+                    : v.consentState === "legacy_missing_version"
+                      ? "Legacy — re-consent required"
+                      : "Not opted in"}
+              </span>
+            </strong>
             <small>
               Opt in under privacy notice{" "}
               <code>{CURRENT_PRIVACY_NOTICE_VERSION}</code> to allow talent-pool
@@ -254,6 +346,13 @@ export function ProfileForm({
             </small>
           </span>
         </label>
+        {wasOptedIn && !v.talentPoolOptIn ? (
+          <p role="status" className="field-help" style={{ color: "#b45309", background: "#fffbeb", padding: "8px 10px", borderRadius: 8 }}>
+            Saving with Future talent pool unchecked will record consent
+            withdrawal, suppress future matching, and cancel any queued pool
+            outreach. Your individual job applications remain active.
+          </p>
+        ) : null}
         {error ? (
           <p role="alert" className="error-box">
             {error}

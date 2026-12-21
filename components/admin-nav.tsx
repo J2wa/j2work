@@ -2,16 +2,25 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export function AdminNav() {
+export function AdminNav({
+  talentEnabled = false,
+  recruiterResolutionEnabled = false,
+}: {
+  talentEnabled?: boolean;
+  recruiterResolutionEnabled?: boolean;
+}) {
   const path = usePathname();
+  const items = [
+    ["/admin", "Overview"],
+    ["/admin/applications", "Applications"],
+    ["/admin/jobs", "Jobs"],
+    ["/admin/specialists", "Specialist bench"],
+    ...(recruiterResolutionEnabled ? [["/admin/intake", "Emailed intake"]] : []),
+    ...(talentEnabled ? [["/talent", "Talent bench"]] : []),
+  ];
   return (
     <nav className="portal-nav" aria-label="Administration">
-      {[
-        ["/admin", "Overview"],
-        ["/admin/applications", "Applications"],
-        ["/admin/jobs", "Jobs"],
-        ["/admin/specialists", "Specialist bench"],
-      ].map(([href, label]) => (
+      {items.map(([href, label]) => (
         <Link
           key={href}
           href={href}

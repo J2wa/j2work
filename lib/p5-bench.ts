@@ -65,7 +65,7 @@ export async function recruiter(actor: string) {
     )
   )[0];
 }
-const current = `SELECT p.* FROM p5_profiles p JOIN applicants a ON a.id=p.applicant
+const current = `SELECT p.*, a.full_name AS applicant_name FROM p5_profiles p JOIN applicants a ON a.id=p.applicant
  WHERE a.banned=0 AND a.email_verified=1 AND a.talent_pool_opt_in=1 AND p.ambiguous=0
  AND p.confirmed>=? AND p.hours>0`;
 const cutoff = () => Date.now() - 30 * 86400000;
@@ -233,6 +233,7 @@ export async function run(actor: string, b: z.infer<typeof input>) {
       if (available > 0 && available >= (b.hours ?? 0))
         matches.push({
           id: row.applicant,
+          name: String(row.applicant_name || ""),
           skills,
           languages,
           zone: row.zone,

@@ -4,6 +4,8 @@ import { requireAdmin } from "@/lib/admin";
 import { Brand, Footer } from "@/components/brand";
 import { AdminNav } from "@/components/admin-nav";
 import { SessionRefresh } from "@/components/session-refresh";
+import { pilot } from "@/lib/p5-local";
+import { isRecruiterResolutionEnabled } from "@/lib/p3-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +33,10 @@ export default async function Layout({
       </header>
       <div className="portal-subnav-bar">
         <div className="shell">
-          <AdminNav />
+          <AdminNav
+            talentEnabled={pilot()}
+            recruiterResolutionEnabled={isRecruiterResolutionEnabled()}
+          />
         </div>
       </div>
       <main id="main" className="shell portal-main">
