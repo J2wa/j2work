@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, Download, LoaderCircle, Check } from "lucide-react";
 import { toast } from "sonner";
@@ -54,6 +54,24 @@ export function ProfileForm({
   const [error, setError] = useState("");
   const wasOptedIn = Boolean(profile.talentPoolOptIn);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("verifyToken")?.trim();
+    if (!token) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    if (profile.emailVerified) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setVerifyToken(token);
+      setShowVerifyInput(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [profile.emailVerified]);
+
   async function requestVerification() {
     setVerifying(true);
     try {
@@ -67,6 +85,9 @@ export function ProfileForm({
       if (data.alreadyVerified) {
         setV((prev) => ({ ...prev, emailVerified: true }));
         toast.success("Your email is already verified.");
+      } else if (data.deliveryMode === "live") {
+        setShowVerifyInput(true);
+        toast.success("Verification email sent. Open the link in your inbox or paste the token below.");
       } else {
         setShowVerifyInput(true);
         toast.success("Verification request created (mock delivery). Enter your token below.");

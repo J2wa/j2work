@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { Resend } from "resend";
 import { desc, eq, sql } from "drizzle-orm";
 import { db } from "./db";
 import {
@@ -11,8 +12,30 @@ import {
   resumeVersions,
   user,
 } from "./db/schema";
+import { applicantEmailConfiguration } from "./email";
+import { isMockMailDeliveryOnly } from "./p3-flags";
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+type IntakeEmailSender = (
+  payload: {
+    from: string;
+    to: string;
+    subject: string;
+    text: string;
+    html: string;
+  },
+  idempotencyKey: string,
+) => Promise<{ data: { id: string } | null; error: unknown }>;
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
 
 function normalizeDigits(phone: string): string {
   return phone.replace(/\D/g, "");
@@ -429,17 +452,30 @@ export async function resolveEmailedApplication(
 
 /**
  * Prepares a Careers intake invitation pointing to the existing `/signup`
- * intake route. Stores a prepared mock-outbox entry and NEVER sends live mail
- * or creates employee/project access.
+ * intake route. Defaults to a prepared mock-outbox entry; sends via Resend
+ * outside the DB transaction only when CAREERS_MAIL_DELIVERY_MODE=live. Never
+ * creates employee or project access.
  */
 export async function prepareIntakeInvitation(
   actorId: string,
   intakeId: string,
+  sender?: IntakeEmailSender,
 ) {
+  const mockOnly = isMockMailDeliveryOnly();
+  const liveConfig = mockOnly ? null : applicantEmailConfiguration();
+  if (!mockOnly && !liveConfig) {
+    return {
+      ok: false as const,
+      status: 503,
+      code: "email_not_configured",
+      error: "Email delivery is not configured.",
+    };
+  }
+
   const now = new Date();
   const expiresAt = new Date(now.getTime() + INVITATION_TTL_MS);
 
-  return db().transaction(async (tx) => {
+  const txResult = await db().transaction(async (tx) => {
     const intake = await tx.query.emailedApplicationIntakes.findFirst({
       where: eq(emailedApplicationIntakes.id, intakeId),
     });
@@ -465,6 +501,7 @@ export async function prepareIntakeInvitation(
     const rawToken = randomBytes(24).toString("hex");
     const tokenHash = createHash("sha256").update(rawToken).digest("hex");
     const intakeUrl = `${intakeBaseUrl()}/signup?source=recruiter_invite&invite=${encodeURIComponent(invitationId)}`;
+    const outboxId = `mock_${crypto.randomUUID()}`;
 
     await tx.insert(intakeInvitations).values({
       id: invitationId,
@@ -480,14 +517,14 @@ export async function prepareIntakeInvitation(
     });
 
     await tx.insert(mockEmailOutbox).values({
-      id: `mock_${crypto.randomUUID()}`,
+      id: outboxId,
       kind: "intake_invitation",
       applicantId: null,
       recipientEmail: intake.senderEmailNormalized,
       subject: "Complete your ACES Careers applicant profile",
       verificationUrl: intakeUrl,
       tokenPreview: null,
-      status: "prepared",
+      status: mockOnly ? "prepared" : "queued",
       createdAt: now,
     });
 
@@ -515,12 +552,16 @@ export async function prepareIntakeInvitation(
     return {
       ok: true as const,
       intake: toSummary(updatedIntake),
+      outboxId,
+      recipientEmail: intake.senderEmailNormalized,
       invitation: {
         id: invitationId,
         intakeUrl,
         status: "prepared" as const,
         expiresAt: expiresAt.toISOString(),
-        deliveryMode: "prepared_mock_only" as const,
+        deliveryMode: mockOnly
+          ? ("prepared_mock_only" as const)
+          : ("live" as const),
       },
       grantsCreated: {
         employeeAccount: false as const,
@@ -529,4 +570,62 @@ export async function prepareIntakeInvitation(
       },
     };
   });
+
+  if (!txResult.ok || mockOnly) {
+    if (!txResult.ok) return txResult;
+    return {
+      ok: true as const,
+      intake: txResult.intake,
+      invitation: txResult.invitation,
+      grantsCreated: txResult.grantsCreated,
+    };
+  }
+
+  const send: IntakeEmailSender =
+    sender ||
+    (async (message, idempotencyKey) => {
+      const resend = new Resend(process.env.RESEND_API_KEY);
+      return resend.emails.send(message, { idempotencyKey });
+    });
+
+  const payload = {
+    from: liveConfig!.from,
+    to: txResult.recipientEmail,
+    subject: "Complete your ACES Careers applicant profile",
+    text: `Please complete your ACES Careers applicant profile using the official intake link:\n\n${txResult.invitation.intakeUrl}\n\nThis link expires at ${txResult.invitation.expiresAt}. Submitting your profile does not create an employment account or project access.`,
+    html: `<p>Please complete your ACES Careers applicant profile using the official intake link:</p><p><a href="${escapeHtml(txResult.invitation.intakeUrl)}">Complete applicant profile</a></p><p>This link expires at ${escapeHtml(txResult.invitation.expiresAt)}. Submitting your profile does not create an employment account or project access.</p>`,
+  };
+
+  try {
+    const result = await send(payload, `intake-invite/${txResult.invitation.id}`);
+    if (result.error || !result.data?.id) {
+      throw new Error("IntakeInvitationDeliveryFailed");
+    }
+    await db()
+      .update(mockEmailOutbox)
+      .set({ status: "sent" })
+      .where(eq(mockEmailOutbox.id, txResult.outboxId));
+    return {
+      ok: true as const,
+      intake: txResult.intake,
+      invitation: txResult.invitation,
+      grantsCreated: {
+        employeeAccount: false as const,
+        projectAccess: false as const,
+        providerEmailSent: true as const,
+      },
+    };
+  } catch {
+    console.error("Intake invitation email delivery failed.");
+    await db()
+      .update(mockEmailOutbox)
+      .set({ status: "failed" })
+      .where(eq(mockEmailOutbox.id, txResult.outboxId));
+    return {
+      ok: false as const,
+      status: 502,
+      code: "delivery_failed",
+      error: "Invitation was prepared, but email delivery failed. Please retry.",
+    };
+  }
 }

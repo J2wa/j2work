@@ -30,11 +30,11 @@ export function isWorkzoneSignerEnabled(): boolean {
 }
 
 /**
- * Prompt 3 verification and invitation flows always use local mock delivery
- * rather than live mail providers.
+ * Prompt 3 verification and invitation flows default to local mock delivery.
+ * Set CAREERS_MAIL_DELIVERY_MODE=live in production only after Resend is verified.
  */
 export function isMockMailDeliveryOnly(): boolean {
-  return true;
+  return process.env.CAREERS_MAIL_DELIVERY_MODE?.trim().toLowerCase() !== "live";
 }
 
 export function featureDisabledResponse(feature: string) {

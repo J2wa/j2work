@@ -423,7 +423,7 @@ export const mockEmailOutbox = sqliteTable(
     verificationUrl: text("verification_url"),
     tokenPreview: text("token_preview"),
     status: text("status", {
-      enum: ["prepared", "mock_delivered", "cancelled"],
+      enum: ["prepared", "mock_delivered", "queued", "sent", "failed", "cancelled"],
     })
       .notNull()
       .default("mock_delivered"),
