@@ -92,6 +92,13 @@
       "when": 1797950400000,
       "tag": "0012_recruiter_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797951139000,
+      "tag": "0013_contact_invitations",
+      "breakpoints": true
     }
   ]
 }

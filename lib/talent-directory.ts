@@ -52,7 +52,7 @@ async function directory(cmd: Extract<Command,{op:"directory"}>) {
   const filter = `(?='' OR instr(lower(full_name),?) OR instr(lower(email),?) OR instr(lower(coalesce(latest_job,'')),?))`;
   const args = [search,search,search,search];
   const [counts,rows] = await db().$client.batch([
-    { sql: `SELECT count(*) total, count(*) FILTER(WHERE ${pending}) pending,
+    { sql: `SELECT (SELECT count(*) FROM bench_contacts) AS contacts, count(*) total, count(*) FILTER(WHERE ${pending}) pending,
               count(*) FILTER(WHERE reason='ready') ready
             FROM talent_directory WHERE ${filter}`, args },
     { sql: `SELECT d.*, (${inviteable}) allowed FROM talent_directory d
@@ -62,7 +62,7 @@ async function directory(cmd: Extract<Command,{op:"directory"}>) {
   ],"read");
   const count = counts.rows[0];
   return {
-    total:Number(count.total), pending:Number(count.pending), ready:Number(count.ready),
+    contacts:Number(count.contacts), total:Number(count.total), pending:Number(count.pending), ready:Number(count.ready),
     rows: rows.rows.map(r=>({
       id:String(r.id), name:String(r.full_name), email:String(r.email),
       applications:Number(r.application_count), job:String(r.latest_job || ""),
