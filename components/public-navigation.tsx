@@ -1,5 +1,6 @@
 "use client";
 
+import { SignOutButton } from "./sign-out-button";
 import Link from "next/link";
 import { Menu } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -46,12 +47,15 @@ export function PublicNavigation({
         <Link className="company-link" href="/careers">Open roles</Link>
         <Link className="company-link" href="/#specialist-pool">Specialist pool</Link>
         {accountRole ? (
-          <Link
-            className="button small"
-            href={accountRole === "admin" ? "/admin" : "/careers/profile"}
-          >
-            {accountRole === "admin" ? "Admin dashboard" : "My profile"}
-          </Link>
+          <>
+            <Link
+              className="button small"
+              href={accountRole === "admin" ? "/admin" : "/careers/profile"}
+            >
+              {accountRole === "admin" ? "Admin dashboard" : "My profile"}
+            </Link>
+            <SignOutButton />
+          </>
         ) : (
           <>
             <Link className="text-link" href="/login">Log in</Link>

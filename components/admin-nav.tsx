@@ -1,4 +1,5 @@
 "use client";
+import { SignOutButton } from "./sign-out-button";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -19,17 +20,20 @@ export function AdminNav({
     ...(talentEnabled ? [["/talent", "Talent bench"], ["/admin/contacts", "Recruiter contacts"]] : []),
   ];
   return (
-    <nav className="portal-nav" aria-label="Administration">
-      {items.map(([href, label]) => (
-        <Link
-          key={href}
-          href={href}
-          className={path === href ? "active" : ""}
-          aria-current={path === href ? "page" : undefined}
-        >
-          {label}
-        </Link>
-      ))}
-    </nav>
+    <div className="portal-nav-wrap">
+      <nav className="portal-nav" aria-label="Administration">
+        {items.map(([href, label]) => (
+          <Link
+            key={href}
+            href={href}
+            className={path === href ? "active" : ""}
+            aria-current={path === href ? "page" : undefined}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      <SignOutButton />
+    </div>
   );
 }
