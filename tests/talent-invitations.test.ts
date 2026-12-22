@@ -38,8 +38,9 @@ test("directory and invitations use recruiter permissions, live consent and dupl
     const sent:string[]=[];
     const mock=()=>async (email:string)=>{ sent.push(email); return "sent" as const; };
     const preview=await runDirectory("r",{op:"previewInvites",ids},mock);
-    assert.ok("recipients" in preview && preview.recipients.length===2);
+    assert.ok("recipients" in preview && preview.recipients.length===3);
     assert.equal(sent.length,0);
+    assert.equal(preview.recipients.find(r=>r.id==="legacy")?.channel,"portal");
     const cmd={op:"sendInvites" as const,ids:preview.recipients.map(r=>String(r.id)),batch:crypto.randomUUID(),preview:preview.preview,confirmed:true as const};
     assert.throws(()=>input.parse({...cmd,confirmed:false}));
     await assert.rejects(runDirectory("r",{...cmd,ids},mock));
@@ -51,7 +52,11 @@ test("directory and invitations use recruiter permissions, live consent and dupl
     await runDirectory("r",{...cmd,batch:crypto.randomUUID()},mock);
     assert.deepEqual(sent,["one@example.org"]);
     const rows=await c.execute("SELECT state FROM talent_invitations");
-    assert.equal(rows.rows.length,1);
+    assert.equal(rows.rows.length,2);
+    const notices=await c.execute("SELECT applicant FROM talent_active_notices");
+    assert.deepEqual(notices.rows.map(r=>r.applicant),["legacy"]);
+    await c.execute("UPDATE applicants SET talent_pool_opt_in=0 WHERE id='legacy'");
+    assert.equal((await c.execute("SELECT applicant FROM talent_active_notices")).rows.length,0);
     assert.equal(rows.rows[0].state,"sent");
     await run("one",{op:"confirm",skills:["QA"],languages:["tl"],zone:"Asia/Manila",hours:10});
     const {snapshot}=await import("../lib/p5-bench");
