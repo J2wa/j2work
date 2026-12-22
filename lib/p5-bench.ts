@@ -1,3 +1,4 @@
+import { contactInputs, runContacts } from "./contact-invitations";
 import { z } from "zod";
 import { directoryInputs, runDirectory } from "./talent-directory";
 import { db } from "./db";
@@ -18,6 +19,7 @@ const zone = word.refine((v) => {
 });
 export const input = z.discriminatedUnion("op", [
   ...directoryInputs,
+  ...contactInputs,
   z.strictObject({
     op: z.literal("confirm"),
     skills: list,
@@ -201,6 +203,9 @@ export async function run(actor: string, b: z.infer<typeof input>) {
       return callOwner({ ...b, actor });
   }
   check(await recruiter(actor));
+  if (b.op === "contactList" || b.op === "contactPreview" || b.op === "contactSend") {
+    return runContacts(actor, b);
+  }
   if (b.op === "directory" || b.op === "previewInvites" || b.op === "sendInvites") {
     return runDirectory(actor, b);
   }

@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
-import { Users, CircleCheck, Clock3, Mail, RefreshCw } from "lucide-react";
+import { BenchContacts } from "./bench-contacts";
+import { ContactRound, Users, CircleCheck, Clock3, Mail, RefreshCw } from "lucide-react";
 import { noticeTitle, noticeBody } from "@/lib/talent-notice";
 import styles from "./talent-directory.module.css";
 
 const tabs = [
   { id:"all", label:"All Applicants", icon: Users },
+  { id:"contacts", label:"Recruiter contacts", icon: ContactRound },
   { id:"available", label:"Available Talent", icon: CircleCheck },
   { id:"pending", label:"Pending Activation", icon: Clock3 },
 ] as const;
@@ -18,7 +20,7 @@ const labels: Record<string,string> = {
 };
 type Person = { id:string; name:string; email:string; applications:number; job:string;
   reason:string; canInvite:boolean; recent:boolean };
-type Page = { rows:Person[]; total:number; pending:number; ready:number };
+type Page = { contacts:number; rows:Person[]; total:number; pending:number; ready:number };
 type Preview = { recipients:{channel:"email"|"portal";id:string;name:string;email:string}[]; skipped:number; preview:string;
   subject:string; body:string; enabled:boolean };
 type Result = {posted:number;sent:number; skipped:number; failed:number; uncertain:number};
@@ -38,17 +40,18 @@ export function TalentDirectory({children}:{children:ReactNode}) {
   const [page,setPage]=useState(0);
   const [version,refresh]=useState(0);
   const [data,setData]=useState<Page>();
+  const [contactCount,setContactCount]=useState<number>();
   const [selected,select]=useState<string[]>([]);
   const [preview,review]=useState<Preview>();
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
   useEffect(()=>{
-    if(tab==="available") return;
+    if(tab==="available"||tab==="contacts") return;
     const controller=new AbortController();
     const timeout=setTimeout(()=>{
       request<Page>({op:"directory",pending:tab==="pending",page,search:search.trim()},controller.signal)
-        .then(next=>{if(!controller.signal.aborted) setData(next);})
+        .then(next=>{if(!controller.signal.aborted) {setData(next);setContactCount(next.contacts);}})
         .catch(()=>{if(!controller.signal.aborted) setError("Directory unavailable. Please refresh.");});
     },search?250:0);
     return ()=>{clearTimeout(timeout);controller.abort();};
@@ -85,10 +88,10 @@ export function TalentDirectory({children}:{children:ReactNode}) {
     <nav className={styles.tabs} aria-label="Talent views">
       {tabs.map(({id,label,icon:Icon})=><button type="button" key={id} disabled={busy}
         aria-pressed={tab===id} onClick={()=>reset(id)}>
-        <Icon size={18} aria-hidden="true"/>{label}
+        <Icon size={18} aria-hidden="true"/>{label}{id==="contacts"&&contactCount!==undefined?" ("+contactCount+")":""}
       </button>)}
     </nav>
-    {tab==="available" ? <>
+    {tab==="contacts" ? <BenchContacts request={request} onCount={setContactCount} busy={busy} setBusy={setBusy}/> : tab==="available" ? <>
       <p className={styles.note}>Search confirmed profiles for hours still available after Workzone commitments. Leave all fields blank to see everyone with capacity.</p>
       {children}
     </> : <>
