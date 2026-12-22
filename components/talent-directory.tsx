@@ -119,7 +119,7 @@ export function TalentDirectory({children}:{children:ReactNode}) {
         </>}
         {preview.recipients.some(r=>r.channel==="email") && <>
         <strong>Email · {preview.subject}</strong>
-        <p style={{whiteSpace:"pre-line"}}>{preview.body}</p></>
+        <p style={{whiteSpace:"pre-line"}}>{preview.body}</p></>}
         {!preview.enabled && <p role="alert">Live delivery is disabled.</p>}
         <div className={styles.controls}>
           <button className="button secondary" disabled={busy} onClick={()=>review(undefined)}>Cancel</button>
