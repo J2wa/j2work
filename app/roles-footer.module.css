@@ -1,0 +1,37 @@
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+.pool {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--muted);
+}
+section.specialists {
+  padding-block: clamp(40px, 5vw, 64px);
+}
+@media (max-width: 760px) {
+  .actions, .pool {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .actions > a {
+    align-self: flex-start;
+  }
+  .pool {
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    gap: 8px;
+  }
+  .pool > a {
+    justify-content: center;
+    min-height: 44px;
+  }
+}
