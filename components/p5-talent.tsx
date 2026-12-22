@@ -1,4 +1,5 @@
 "use client";
+import { TalentDirectory } from "./talent-directory";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -262,6 +263,7 @@ export function Talent({
     }
   }
 
+  const Views = staff ? TalentDirectory : ApplicantView;
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -305,6 +307,7 @@ export function Talent({
         </Link>
       </div>
 
+      <Views>
       {message && (
         <p role="status" className="break-all text-blue-800 font-medium">
           {message}
@@ -722,6 +725,11 @@ export function Talent({
           })}
         </>
       )}
+      </Views>
     </div>
   );
+}
+
+function ApplicantView({ children }: { children: React.ReactNode }) {
+  return <>{children}</>;
 }

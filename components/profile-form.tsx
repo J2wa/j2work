@@ -41,7 +41,12 @@ export function ProfileForm({
   emailVerificationEnabled?: boolean;
 }) {
   const router = useRouter();
-  const [v, setV] = useState(profile);
+  const [poolEdited, setPoolEdited] = useState(false);
+  const [v, setV] = useState({
+    ...profile,
+    talentPoolOptIn: profile.talentPoolOptIn && profile.consentState === "opted_in" &&
+      profile.consentVersion === CURRENT_PRIVACY_NOTICE_VERSION,
+  });
   const [skillsText, setSkillsText] = useState((profile.skills ?? []).join(", "));
   const [languagesText, setLanguagesText] = useState(
     (profile.languages ?? []).join(", "),
@@ -52,7 +57,7 @@ export function ProfileForm({
   const [verifyToken, setVerifyToken] = useState("");
   const [confirmingToken, setConfirmingToken] = useState(false);
   const [error, setError] = useState("");
-  const wasOptedIn = Boolean(profile.talentPoolOptIn);
+  const wasOptedIn = Boolean(profile.talentPoolOptIn && profile.consentState === "opted_in");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -147,7 +152,8 @@ export function ProfileForm({
       phone: v.phone,
       preferredWorkSetting: v.preferredWorkSetting,
       referredBy: v.referredBy,
-      talentPoolOptIn: v.talentPoolOptIn,
+      // Preserve a legacy preference on unrelated saves without renewing consent.
+      talentPoolOptIn: poolEdited ? v.talentPoolOptIn : profile.talentPoolOptIn,
       interestedRoles: v.interestedRoles,
       skills,
       languages,
@@ -335,7 +341,7 @@ export function ProfileForm({
           <input
             type="checkbox"
             checked={v.talentPoolOptIn}
-            onChange={(e) => setV({ ...v, talentPoolOptIn: e.target.checked })}
+            onChange={(e) => { setPoolEdited(true); setV({ ...v, talentPoolOptIn: e.target.checked }); }}
           />
           <span>
             <strong>
@@ -362,7 +368,7 @@ export function ProfileForm({
             <small>
               Opt in under privacy notice{" "}
               <code>{CURRENT_PRIVACY_NOTICE_VERSION}</code> to allow talent-pool
-              matching and opportunity notifications. Individual job applications
+              matching and opportunity notifications. Saving with this selected confirms your current availability for 30 days. Add skills, languages, a time zone and positive weekly hours, then verify your email to appear on the bench. Individual job applications
               remain independent, and you can withdraw at any time.
             </small>
           </span>
