@@ -16,7 +16,7 @@ export function AdminNav({
     ["/admin/jobs", "Jobs"],
     ["/admin/specialists", "Specialist bench"],
     ...(recruiterResolutionEnabled ? [["/admin/intake", "Emailed intake"]] : []),
-    ...(talentEnabled ? [["/talent", "Talent bench"]] : []),
+    ...(talentEnabled ? [["/talent", "Talent bench"], ["/admin/contacts", "Recruiter contacts"]] : []),
   ];
   return (
     <nav className="portal-nav" aria-label="Administration">

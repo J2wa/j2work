@@ -85,6 +85,13 @@
       "when": 1797926100000,
       "tag": "0011_talent_invite_channels",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797950400000,
+      "tag": "0012_recruiter_contacts",
+      "breakpoints": true
     }
   ]
 }
