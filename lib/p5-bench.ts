@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { directoryInputs, runDirectory } from "./talent-directory";
 import { db } from "./db";
 import { callOwner, check } from "./p5-local";
 import type { InValue } from "@libsql/client";
 export const actorId = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const word = z.string().trim().min(1).max(80);
-const list = z.array(word).min(1).max(25);
+const list = z.array(word).min(1).max(30);
 const hours = z.number().finite().min(0).max(10000);
 const state = z.enum(["pending", "passed", "failed"]);
 const zone = word.refine((v) => {
@@ -16,6 +17,7 @@ const zone = word.refine((v) => {
   }
 });
 export const input = z.discriminatedUnion("op", [
+  ...directoryInputs,
   z.strictObject({
     op: z.literal("confirm"),
     skills: list,
@@ -66,7 +68,8 @@ export async function recruiter(actor: string) {
   )[0];
 }
 const current = `SELECT p.*, a.full_name AS applicant_name FROM p5_profiles p JOIN applicants a ON a.id=p.applicant
- WHERE a.banned=0 AND a.email_verified=1 AND a.talent_pool_opt_in=1 AND p.ambiguous=0
+ JOIN talent_source ts ON ts.id=a.id
+ WHERE ts.reason='ready' AND p.ambiguous=0 AND p.confirmed>=ts.confirmed
  AND p.confirmed>=? AND p.hours>0`;
 const cutoff = () => Date.now() - 30 * 86400000;
 export async function snapshot(actor: string) {
@@ -198,6 +201,9 @@ export async function run(actor: string, b: z.infer<typeof input>) {
       return callOwner({ ...b, actor });
   }
   check(await recruiter(actor));
+  if (b.op === "directory" || b.op === "previewInvites" || b.op === "sendInvites") {
+    return runDirectory(actor, b);
+  }
   if (b.op === "vet") {
     check(actor !== b.applicant);
     check(
@@ -215,7 +221,7 @@ export async function run(actor: string, b: z.infer<typeof input>) {
   if (b.op === "bench") {
     const matches = [];
     for (const row of await query(
-      current + " AND confirmed>=? ORDER BY confirmed DESC",
+      current + " AND p.confirmed>=? ORDER BY p.confirmed DESC",
       cutoff(),
       b.since ?? 0,
     )) {

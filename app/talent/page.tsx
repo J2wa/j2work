@@ -65,11 +65,11 @@ export default async function Page() {
     const [fresh, p5Rows] = await Promise.all([
       db().query.user.findFirst({ where: eq(applicantTable.id, sessionUser.id) }),
       query(
-        "SELECT skills, languages, zone, hours FROM p5_profiles WHERE applicant=?",
+        "SELECT skills, languages, zone, hours, confirmed FROM p5_profiles WHERE applicant=?",
         sessionUser.id,
       ).catch(() => []),
     ]);
-    const p5 = p5Rows[0];
+    const p5 = p5Rows[0]?.confirmed && Number(p5Rows[0].confirmed) >= (fresh?.availabilityConfirmedAt?.getTime() ?? 0) ? p5Rows[0] : undefined;
     const consent = fresh
       ? resolveConsentState(fresh)
       : { state: "not_opted_in" as const, privacyNoticeVersion: null };
