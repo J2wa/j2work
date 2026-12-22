@@ -1,21 +1,15 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Award,
   BriefcaseBusiness,
   Files,
   UserRound,
-  LogOut,
-  LoaderCircle,
 } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
-import { authClient } from "@/lib/auth-client";
+import { SignOutButton } from "./sign-out-button";
 export function PortalNav({ talentEnabled = false }: { talentEnabled?: boolean }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
   const items = [
     { href: "/careers", label: "Open roles", icon: BriefcaseBusiness },
     {
@@ -54,29 +48,7 @@ export function PortalNav({ talentEnabled = false }: { talentEnabled?: boolean }
           );
         })}
       </nav>
-      <button
-        className="signout"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          try {
-            const result = await authClient.signOut();
-            if (result.error) throw new Error();
-            router.push("/login");
-            router.refresh();
-          } catch {
-            toast.error("Could not sign out. Please retry.");
-            setBusy(false);
-          }
-        }}
-      >
-        {busy ? (
-          <LoaderCircle size={16} className="animate-spin" />
-        ) : (
-          <LogOut size={16} />
-        )}
-        <span>Sign out</span>
-      </button>
+      <SignOutButton />
     </div>
   );
 }
