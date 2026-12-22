@@ -14,6 +14,17 @@ if (process.env.TURSO_DATABASE_URL) {
     const result = await db().$client.execute(
       "SELECT reason, count(*) AS total FROM talent_directory GROUP BY reason ORDER BY reason"
     );
+    const audit = await db().$client.execute(
+      `SELECT (SELECT count(*) FROM applications) AS applications,
+              (SELECT count(DISTINCT applicant_id) FROM applications) AS applicants,
+              (SELECT count(*) FROM talent_directory WHERE application_count>0) AS listed,
+              (SELECT count(*) FROM talent_invitations WHERE state='sent') AS invitationsSent`
+    );
+    const totals = audit.rows[0];
+    if (Number(totals.applicants) !== Number(totals.listed)) {
+      throw new Error("Careers directory is missing applicants");
+    }
+    console.log("Careers application coverage", JSON.stringify(totals));
     console.log("Careers directory totals", JSON.stringify(Object.fromEntries(
       result.rows.map(row => [String(row.reason), Number(row.total)])
     )));

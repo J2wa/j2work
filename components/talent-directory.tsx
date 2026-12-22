@@ -18,7 +18,7 @@ const labels: Record<string,string> = {
 type Person = { id:string; name:string; email:string; applications:number; job:string;
   reason:string; canInvite:boolean; recent:boolean };
 type Page = { rows:Person[]; total:number; pending:number; ready:number };
-type Preview = { recipients:{name:string;email:string}[]; skipped:number; preview:string;
+type Preview = { recipients:{id:string;name:string;email:string}[]; skipped:number; preview:string;
   subject:string; body:string; enabled:boolean };
 type Result = {sent:number; skipped:number; failed:number; uncertain:number};
 
@@ -68,10 +68,10 @@ export function TalentDirectory({children}:{children:ReactNode}) {
       if(!preview) {
         review(await request<Preview>({op:"previewInvites",ids:selected}));
       } else {
-        const r=await request<Result>({op:"sendInvites",ids:selected,batch:crypto.randomUUID(),
+        const r=await request<Result>({op:"sendInvites",ids:preview.recipients.map(r=>r.id),batch:crypto.randomUUID(),
           preview:preview.preview,confirmed:true});
         clear(); refresh(v=>v+1);
-        setNotice([r.sent+" sent",r.skipped+" skipped",r.failed+" failed",
+        setNotice([r.sent+" sent",(r.skipped+preview.skipped)+" skipped",r.failed+" failed",
           r.uncertain+" awaiting delivery confirmation"].join(" · "));
       }
     } catch {
@@ -128,6 +128,19 @@ export function TalentDirectory({children}:{children:ReactNode}) {
           <span><b>{data.pending}</b> pending activation</span>
         </div>
         <p className={styles.note}>One row per Careers account. Select up to 20 per page. Invitations require current consent and a pending step. Recent invitations have a seven-day cooldown.</p>
+        <details className={styles.share}>
+          <summary>Share the opt-in link</summary>
+          <p>Applicants can sign in, verify their email and confirm their own availability using this link. Sharing it gives no recruiter permissions.</p>
+          <div className={styles.shareLink}>
+            <code>https://careers.acesintelligence.xyz/talent</code>
+            <button type="button" className="button secondary small" onClick={async()=>{
+              try {
+                await navigator.clipboard.writeText("https://careers.acesintelligence.xyz/talent");
+                setNotice("Opt-in link copied.");
+              } catch { setNotice("Select and copy the link shown below."); }
+            }}>Copy link</button>
+          </div>
+        </details>
         <div className={styles.table}>
           <label className={styles.selectAll}>
             <input type="checkbox" disabled={!eligible.length||busy||!!preview}

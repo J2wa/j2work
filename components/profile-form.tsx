@@ -41,6 +41,7 @@ export function ProfileForm({
   emailVerificationEnabled?: boolean;
 }) {
   const router = useRouter();
+  const [poolEdited, setPoolEdited] = useState(false);
   const [v, setV] = useState({
     ...profile,
     talentPoolOptIn: profile.talentPoolOptIn && profile.consentState === "opted_in" &&
@@ -151,7 +152,8 @@ export function ProfileForm({
       phone: v.phone,
       preferredWorkSetting: v.preferredWorkSetting,
       referredBy: v.referredBy,
-      talentPoolOptIn: v.talentPoolOptIn,
+      // Preserve a legacy preference on unrelated saves without renewing consent.
+      talentPoolOptIn: poolEdited ? v.talentPoolOptIn : profile.talentPoolOptIn,
       interestedRoles: v.interestedRoles,
       skills,
       languages,
@@ -339,7 +341,7 @@ export function ProfileForm({
           <input
             type="checkbox"
             checked={v.talentPoolOptIn}
-            onChange={(e) => setV({ ...v, talentPoolOptIn: e.target.checked })}
+            onChange={(e) => { setPoolEdited(true); setV({ ...v, talentPoolOptIn: e.target.checked }); }}
           />
           <span>
             <strong>

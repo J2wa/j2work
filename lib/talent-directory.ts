@@ -95,14 +95,16 @@ export async function runDirectory(actor:string, cmd:Command, delivery=liveDeliv
     args:[Date.now()-cooldown,...ids],
   })).rows;
   const eligible=candidates.filter(canSend);
-  const preview=createHash("sha256").update(JSON.stringify([actor,ids,
-    candidates.map(r=>[r.id,email(r)]),subject,body])).digest("hex");
+  // Only the reviewed subset may proceed. An address change requires a new preview.
+  const reviewed = cmd.op==="previewInvites" ? eligible : candidates;
+  const preview=createHash("sha256").update(JSON.stringify([actor,
+    reviewed.map(r=>[r.id,email(r)]),subject,body])).digest("hex");
   const send=delivery();
   if(cmd.op==="previewInvites") return {
-    recipients:eligible.map(r=>({name:r.full_name,email:email(r)})),
+    recipients:eligible.map(r=>({id:r.id,name:r.full_name,email:email(r)})),
     skipped:ids.length-eligible.length,preview,subject,body,enabled:!!send,
   };
-  check(!!send && preview===cmd.preview,409);
+  check(!!send && ids.length===candidates.length && preview===cmd.preview,409);
   if(!send) throw new Error("Delivery unavailable");
   const result={sent:0,skipped:ids.length-eligible.length,failed:0,uncertain:0};
   for(const row of eligible){

@@ -28,3 +28,7 @@
  .toolbar button { flex:1 1 auto; }
  .summary { gap:.7rem; }
 }
+.share { font-size:.88rem; color:var(--muted); }
+.share summary { color:var(--primary); font-weight:650; cursor:pointer; }
+.share p { margin:.6rem 0; }
+.shareLink { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; overflow-wrap:anywhere; }

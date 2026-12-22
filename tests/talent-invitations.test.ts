@@ -40,9 +40,12 @@ test("directory and invitations use recruiter permissions, live consent and dupl
     const preview=await runDirectory("r",{op:"previewInvites",ids},mock);
     assert.ok("recipients" in preview && preview.recipients.length===2);
     assert.equal(sent.length,0);
-    const cmd={op:"sendInvites" as const,ids,batch:crypto.randomUUID(),preview:preview.preview,confirmed:true as const};
+    const cmd={op:"sendInvites" as const,ids:preview.recipients.map(r=>String(r.id)),batch:crypto.randomUUID(),preview:preview.preview,confirmed:true as const};
     assert.throws(()=>input.parse({...cmd,confirmed:false}));
-    await c.execute("UPDATE applicants SET talent_pool_opt_in=0 WHERE id='two'");
+    await assert.rejects(runDirectory("r",{...cmd,ids},mock));
+    await c.execute("UPDATE applicants SET email='new@example.org' WHERE id='two'");
+    await assert.rejects(runDirectory("r",cmd,mock));
+    await c.execute("UPDATE applicants SET email='two@example.org',talent_pool_opt_in=0 WHERE id='two'");
     await runDirectory("r",cmd,mock);
     await runDirectory("r",cmd,mock);
     await runDirectory("r",{...cmd,batch:crypto.randomUUID()},mock);
@@ -51,6 +54,8 @@ test("directory and invitations use recruiter permissions, live consent and dupl
     assert.equal(rows.rows.length,1);
     assert.equal(rows.rows[0].state,"sent");
     await run("one",{op:"confirm",skills:["QA"],languages:["tl"],zone:"Asia/Manila",hours:10});
+    const {snapshot}=await import("../lib/p5-bench");
+    assert.equal((await snapshot("one")).available,10);
     const active=await runDirectory("r",list);
     assert.ok("ready" in active && active.ready===1);
   } finally {
