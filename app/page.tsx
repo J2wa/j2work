@@ -1,3 +1,4 @@
+import styles from "./roles-footer.module.css";
 import { pilot } from "@/lib/p5-local";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -11,7 +12,7 @@ import {
   Globe2,
   FileText,
 } from "lucide-react";
-import { AcesLogoMark, PublicHeader, Footer } from "@/components/brand";
+import { PublicHeader, Footer } from "@/components/brand";
 import { eq, desc, count } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { jobs, applications } from "@/lib/db/schema";
@@ -84,10 +85,19 @@ async function HomeRoles() {
       ) : (
         <p className="empty-roles">No open roles right now.</p>
       )}
-      <div className="all-roles-bar">
+      <div className={styles.actions}>
         <Link className="text-link" href="/careers">
           View all open roles <ArrowRight size={16} aria-hidden="true" />
         </Link>
+        {pilot() && (
+          <div className={styles.pool}>
+            <span>{session?.user.role === "admin" ? "Recruiter tools" : "Interested in future projects?"}</span>
+            <Link className="button small secondary" href="/talent">
+              {session?.user.role === "admin" ? "Open talent bench" : session ? "Manage talent pool profile" : "Join the ACES Talent Pool"}
+              <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </div>
+        )}
       </div>
     </>
   );
@@ -274,23 +284,13 @@ export default async function Home() {
         </div>
 
         {/* Domain Specialist Talent Pool */}
-        {pilot() && <div className="mx-auto max-w-4xl p-6"><Link className="button primary" href="/talent">Join the ACES Talent Pool</Link></div>}
         <section
           id="specialist-pool"
-          className="specialist-band"
+          className={`specialist-band ${styles.specialists}`}
           aria-labelledby="specialist-heading"
         >
           <div className="shell specialist-grid">
             <div className="specialist-pitch" data-reveal="">
-              <div className="specialist-logo-wrap">
-                <AcesLogoMark
-                  size={124}
-                  theme="dark"
-                  wordmark="show"
-                  animate="none"
-                  track="on"
-                />
-              </div>
               <span className="specialist-eyebrow">
                 02 / Domain Specialist Talent Pool
               </span>
@@ -301,9 +301,9 @@ export default async function Home() {
                 </span>
               </h2>
               <p className="specialist-lead">
-                Not seeing a live opening in your specialty yet? Join our vetted
-                bench of subject-matter experts. We reach out to pool members
-                first when new project-based and advisory AI evaluations launch.
+                Review AI answers in your field, identify mistakes, and explain
+                what a strong response should include. Share your credentials
+                for projects that match your specialty.
               </p>
 
               <div className="specialist-domains-box">
