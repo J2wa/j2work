@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import { Users, CircleCheck, Clock3, Mail, RefreshCw } from "lucide-react";
+import { noticeTitle, noticeBody } from "@/lib/talent-notice";
 import styles from "./talent-directory.module.css";
 
 const tabs = [
@@ -18,9 +19,9 @@ const labels: Record<string,string> = {
 type Person = { id:string; name:string; email:string; applications:number; job:string;
   reason:string; canInvite:boolean; recent:boolean };
 type Page = { rows:Person[]; total:number; pending:number; ready:number };
-type Preview = { recipients:{id:string;name:string;email:string}[]; skipped:number; preview:string;
+type Preview = { recipients:{channel:"email"|"portal";id:string;name:string;email:string}[]; skipped:number; preview:string;
   subject:string; body:string; enabled:boolean };
-type Result = {sent:number; skipped:number; failed:number; uncertain:number};
+type Result = {posted:number;sent:number; skipped:number; failed:number; uncertain:number};
 
 async function request<T>(body:object, signal?:AbortSignal):Promise<T> {
   const response=await fetch("/api/workforce",{
@@ -71,7 +72,7 @@ export function TalentDirectory({children}:{children:ReactNode}) {
         const r=await request<Result>({op:"sendInvites",ids:preview.recipients.map(r=>r.id),batch:crypto.randomUUID(),
           preview:preview.preview,confirmed:true});
         clear(); refresh(v=>v+1);
-        setNotice([r.sent+" sent",(r.skipped+preview.skipped)+" skipped",r.failed+" failed",
+        setNotice([r.posted+" posted in Careers",r.sent+" emailed",(r.skipped+preview.skipped)+" skipped",r.failed+" failed",
           r.uncertain+" awaiting delivery confirmation"].join(" · "));
       }
     } catch {
@@ -110,10 +111,15 @@ export function TalentDirectory({children}:{children:ReactNode}) {
       {notice && <p role="status" className={styles.summary}>{notice}</p>}
       {preview && <section className={styles.preview} aria-label="Invitation preview">
         <h2>Review invitations</h2>
-        <p>Each recipient receives a separate email. {preview.skipped} skipped after eligibility checks.</p>
-        <ul>{preview.recipients.map(r=><li key={r.email}>{r.name} · {r.email}</li>)}</ul>
-        <strong>{preview.subject}</strong>
-        <p style={{whiteSpace:"pre-line"}}>{preview.body}</p>
+        <p>Review each delivery method. Portal notices appear only when the recipient signs in and expire after 30 days. {preview.skipped} skipped after eligibility checks.</p>
+        <ul>{preview.recipients.map(r=><li key={r.email}>{r.name} · {r.email} · <b>{r.channel==="portal"?"Careers portal only":"Individual email"}</b></li>)}</ul>
+        {preview.recipients.some(r=>r.channel==="portal") && <>
+          <strong>Careers portal · {noticeTitle}</strong>
+          <p>{noticeBody}</p>
+        </>}
+        {preview.recipients.some(r=>r.channel==="email") && <>
+        <strong>Email · {preview.subject}</strong>
+        <p style={{whiteSpace:"pre-line"}}>{preview.body}</p></>}
         {!preview.enabled && <p role="alert">Live delivery is disabled.</p>}
         <div className={styles.controls}>
           <button className="button secondary" disabled={busy} onClick={()=>review(undefined)}>Cancel</button>
@@ -127,7 +133,7 @@ export function TalentDirectory({children}:{children:ReactNode}) {
           <span><b>{data.total}</b> applicants</span><span><b>{data.ready}</b> confirmed</span>
           <span><b>{data.pending}</b> pending activation</span>
         </div>
-        <p className={styles.note}>One row per Careers account. Select up to 20 per page. Invitations require current consent and a pending step. Recent invitations have a seven-day cooldown.</p>
+        <p className={styles.note}>One row per Careers account. Select up to 20 per page. People renewing consent receive a notice inside Careers only. Email requires current consent. Invitations have a seven-day cooldown.</p>
         <details className={styles.share}>
           <summary>Share the opt-in link</summary>
           <p>Applicants can sign in, verify their email and confirm their own availability using this link. Sharing it gives no recruiter permissions.</p>
@@ -155,6 +161,7 @@ export function TalentDirectory({children}:{children:ReactNode}) {
             <div><strong>{r.name}</strong><small>{r.email}</small></div>
             <div>{r.job||"Careers profile"}<small>{r.applications} application{r.applications===1?"":"s"}</small></div>
             <div><span className={styles.badge} data-ready={r.reason==="ready"}>{labels[r.reason]||"Review"}</span>
+              {r.canInvite && <small>{r.reason==="renew"?"Portal invitation":"Email invitation"}</small>}
               {r.recent && <small>Recently invited</small>}</div>
           </div>)}
         </div>

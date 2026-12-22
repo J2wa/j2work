@@ -18,7 +18,8 @@ if (process.env.TURSO_DATABASE_URL) {
       `SELECT (SELECT count(*) FROM applications) AS applications,
               (SELECT count(DISTINCT applicant_id) FROM applications) AS applicants,
               (SELECT count(*) FROM talent_directory WHERE application_count>0) AS listed,
-              (SELECT count(*) FROM talent_invitations WHERE state='sent') AS invitationsSent`
+              (SELECT count(*) FROM talent_invitations WHERE state='sent' AND channel='email') AS emailsSent,
+              (SELECT count(*) FROM talent_active_notices) AS activePortalNotices`
     );
     const totals = audit.rows[0];
     if (Number(totals.applicants) !== Number(totals.listed)) {

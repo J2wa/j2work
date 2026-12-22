@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "./db";
 import { applicantEmailConfiguration } from "./email";
 import { isMockMailDeliveryOnly } from "./p3-flags";
+import { noticeTitle, noticeBody } from "./talent-notice";
 import { check } from "./p5-local";
 
 const day = 86400000;
@@ -30,11 +31,12 @@ type Row = Record<string, unknown>;
 const permission = `EXISTS(SELECT 1 FROM p5_recruiters r JOIN applicants u ON u.id=r.actor
  WHERE r.actor=? AND u.banned=0 AND u.email_verified=1 AND u.role='admin')`;
 const pending = "reason NOT IN ('ready','blocked','withdrawn','review')";
-const inviteable = `d.reason IN ('verify','confirm','expired','hours','details')
+const inviteable = `d.reason IN ('renew','verify','confirm','expired','hours','details')
  AND d.role='user' AND (d.last_invite IS NULL OR d.last_invite<=?)
  AND NOT EXISTS(SELECT 1 FROM applicants alt WHERE alt.id<>d.id AND lower(trim(alt.email))=lower(trim(d.email)))`;
 const email = (row: Row) => String(row.email).trim().toLowerCase();
 const canSend = (row: Row) => Number(row.allowed)===1 && z.email().safeParse(email(row)).success;
+const channel = (r: Row) => r.reason==="renew" ? "portal" : "email";
 const subject = "Confirm your availability for the ACES Talent Pool";
 const body = [
   "Hello,",
@@ -90,7 +92,7 @@ export async function runDirectory(actor:string, cmd:Command, delivery=liveDeliv
   if (cmd.op==="directory") return directory(cmd);
   const ids=[...new Set(cmd.ids)].sort();
   const candidates=(await client.execute({
-    sql:`SELECT d.id,d.full_name,d.email,(${inviteable}) allowed
+    sql:`SELECT d.id,d.full_name,d.email,d.reason,(${inviteable}) allowed
          FROM talent_directory d WHERE d.id IN (${ids.map(()=>"?").join(",")}) ORDER BY d.id`,
     args:[Date.now()-cooldown,...ids],
   })).rows;
@@ -98,27 +100,30 @@ export async function runDirectory(actor:string, cmd:Command, delivery=liveDeliv
   // Only the reviewed subset may proceed. An address change requires a new preview.
   const reviewed = cmd.op==="previewInvites" ? eligible : candidates;
   const preview=createHash("sha256").update(JSON.stringify([actor,
-    reviewed.map(r=>[r.id,email(r)]),subject,body])).digest("hex");
+    reviewed.map(r=>[r.id,email(r),channel(r)]),subject,body,noticeTitle,noticeBody])).digest("hex");
   const send=delivery();
   if(cmd.op==="previewInvites") return {
-    recipients:eligible.map(r=>({id:r.id,name:r.full_name,email:email(r)})),
-    skipped:ids.length-eligible.length,preview,subject,body,enabled:!!send,
+    recipients:eligible.map(r=>({id:r.id,name:r.full_name,email:email(r),channel:channel(r)})),
+    skipped:ids.length-eligible.length,preview,subject,body,enabled:!!send || eligible.every(r=>channel(r)==="portal"),
   };
-  check(!!send && ids.length===candidates.length && preview===cmd.preview,409);
-  if(!send) throw new Error("Delivery unavailable");
-  const result={sent:0,skipped:ids.length-eligible.length,failed:0,uncertain:0};
+  check(ids.length===candidates.length && preview===cmd.preview,409);
+  check(!!send || eligible.every(r=>channel(r)==="portal"),409);
+  const result={posted:0,sent:0,skipped:ids.length-eligible.length,failed:0,uncertain:0};
   for(const row of eligible){
     const id=String(row.id);
     const now=Date.now();
+    const method=channel(row);
     // The claim and both permission checks share a single SQLite write.
     const claim=await client.execute({
-      sql:`INSERT INTO talent_invitations(batch,applicant,recruiter,created,state)
-        SELECT ?,d.id,?,?,'sending' FROM talent_directory d
-        WHERE d.id=? AND lower(trim(d.email))=? AND ${inviteable} AND ${permission}
+      sql:`INSERT INTO talent_invitations(batch,applicant,recruiter,created,state,channel)
+        SELECT ?,d.id,?,?,?,? FROM talent_directory d
+        WHERE d.id=? AND d.reason=? AND lower(trim(d.email))=? AND ${inviteable} AND ${permission}
         ON CONFLICT(batch,applicant) DO NOTHING`,
-      args:[cmd.batch,actor,now,id,email(row),now-cooldown,actor],
+      args:[cmd.batch,actor,now,method==="portal"?"sent":"sending",method,id,String(row.reason),email(row),now-cooldown,actor],
     });
     if(!claim.rowsAffected){ result.skipped++;continue; }
+    if(method==="portal"){ result.posted++;continue; }
+    if(!send) throw new Error("Delivery unavailable");
     let state:Awaited<ReturnType<Delivery>>;
     try {state=await send(email(row),cmd.batch+"/"+id);}
     catch {state="uncertain";}
