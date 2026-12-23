@@ -15,6 +15,7 @@ import {
   defaultApplicantEmailDraft,
   normalizeApplicantEmailBody,
 } from "@/lib/email-template";
+import { ReviewOnboardButton } from "./review-onboard-modal";
 
 export function ApplicationActions({
   id,
@@ -26,6 +27,10 @@ export function ApplicationActions({
   emailError,
   careersFromEmail,
   aiDraftAvailable,
+  unifiedRecruitmentEnabled = false,
+  applicantId,
+  onboardingStatus,
+  onboardingProjectName,
 }: {
   id: string;
   applicantName: string;
@@ -36,6 +41,10 @@ export function ApplicationActions({
   emailError: string | null;
   careersFromEmail: string | null;
   aiDraftAvailable: boolean;
+  unifiedRecruitmentEnabled?: boolean;
+  applicantId?: string;
+  onboardingStatus?: string | null;
+  onboardingProjectName?: string | null;
 }) {
   const [value, setValue] = useState(status);
   const [busy, setBusy] = useState(false);
@@ -234,6 +243,19 @@ export function ApplicationActions({
       >
         <Mail size={14} aria-hidden="true" /> Draft email
       </button>
+
+      {unifiedRecruitmentEnabled &&
+        applicantId &&
+        (status === "shortlisted" || Boolean(onboardingStatus)) && (
+          <ReviewOnboardButton
+            applicantId={applicantId}
+            applicantName={applicantName}
+            applicationId={id}
+            onboardingStatus={onboardingStatus}
+            onboardingProjectName={onboardingProjectName}
+            onDone={() => router.refresh()}
+          />
+        )}
 
       {confirmDelete ? (
         <div className="delete-confirm-row" role="alert">

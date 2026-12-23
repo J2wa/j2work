@@ -10,6 +10,8 @@ import { ApplicantEmailHistory } from "@/components/applicant-email-history";
 import { sentApplicantEmailsByApplication } from "@/lib/applicant-email-history";
 import { ResumePreview } from "@/components/resume-preview";
 import { submittedResumeExtension } from "@/lib/resume";
+import { isUnifiedRecruitmentEnabled } from "@/lib/p3-flags";
+import { getOnboardingSyncMap } from "@/lib/unified-recruitment";
 export default async function Page({
   searchParams,
 }: {
@@ -41,10 +43,12 @@ export default async function Page({
         )
       : undefined,
   );
+  const unifiedRecruitmentEnabled = isUnifiedRecruitmentEnabled();
   const [rows, total] = await Promise.all([
     db()
       .select({
         id: applications.id,
+        applicantId: applications.applicantId,
         name: user.name,
         email: user.email,
         phone: user.phone,
@@ -74,9 +78,14 @@ export default async function Page({
       .innerJoin(jobs, eq(jobs.id, applications.jobId))
       .where(where),
   ]);
-  const emailsByApplication = await sentApplicantEmailsByApplication(
-    rows.map(({ id }) => id),
-  );
+  const [emailsByApplication, onboardingByApplicant] = await Promise.all([
+    sentApplicantEmailsByApplication(rows.map(({ id }) => id)),
+    unifiedRecruitmentEnabled
+      ? getOnboardingSyncMap(rows.map(({ applicantId }) => applicantId)).catch(
+          () => new Map(),
+        )
+      : Promise.resolve(new Map()),
+  ]);
   const pageUrl = (n: number) =>
     `/admin/applications?${new URLSearchParams({ q, status: status || "", page: String(n), ...(params.id ? { id: params.id } : {}) })}`;
   return (
@@ -177,6 +186,14 @@ export default async function Page({
                       emailError={a.emailError}
                       careersFromEmail={careersEmailConfig?.from ?? null}
                       aiDraftAvailable={aiDraftAvailable}
+                      unifiedRecruitmentEnabled={unifiedRecruitmentEnabled}
+                      applicantId={a.applicantId}
+                      onboardingStatus={
+                        onboardingByApplicant.get(a.applicantId)?.status ?? null
+                      }
+                      onboardingProjectName={
+                        onboardingByApplicant.get(a.applicantId)?.targetProjectName ?? null
+                      }
                     />
                     <ApplicantEmailHistory emails={emailsByApplication.get(a.id)} />
                     {!emailsByApplication.has(a.id) && (

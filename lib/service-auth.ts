@@ -1,7 +1,11 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
-export type WorkzoneScope = "eligibility:read" | "events:read";
+export type WorkzoneScope =
+  | "eligibility:read"
+  | "events:read"
+  | "recruitment:read"
+  | "recruitment:sync";
 
 const ALLOWED_SERVICE_ID = "workzone";
 

@@ -29,6 +29,10 @@ export function isWorkzoneSignerEnabled(): boolean {
   return isP3MasterEnabled() || envTrue("CAREERS_WORKZONE_SIGNER_ENABLED");
 }
 
+export function isUnifiedRecruitmentEnabled(): boolean {
+  return envTrue("CAREERS_UNIFIED_RECRUITMENT_ENABLED");
+}
+
 /**
  * Prompt 3 verification and invitation flows default to local mock delivery.
  * Set CAREERS_MAIL_DELIVERY_MODE=live in production only after Resend is verified.
