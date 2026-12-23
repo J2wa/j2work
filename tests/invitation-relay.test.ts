@@ -43,5 +43,8 @@ test("relay requires scoped service auth, request proof and a single pilot recip
     assert.deepEqual(await result.json(),{id,delivery:"delivered",linkVerified:true});
     assert.deepEqual(target,[recipient]);
     assert.match(message,/workplace\.acesintelligence\.xyz\/onboard#[a-f0-9]{64}/);
+    process.env.CAREERS_ONBOARDING_MAIL_MODE="live";
+    assert.equal((await call(b)).status,403);
+    assert.equal(send.mock.callCount(),2);
   } finally {process.env=saved;}
 });

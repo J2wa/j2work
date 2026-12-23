@@ -147,6 +147,11 @@ export function ReviewOnboardButton({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not start onboarding.");
+      if (data.results?.[0]?.mailState !== "sent" && data.results?.[0]?.mailState !== "mock_sent") {
+        setPreview(null);
+        onDone?.();
+        throw new Error("Invitation delivery was not confirmed. Check the Workzone pipeline before retrying.");
+      }
       toast.success(
         `Onboarding invitation prepared for ${applicantName}. Project access stays blocked until all gates pass.`,
       );
