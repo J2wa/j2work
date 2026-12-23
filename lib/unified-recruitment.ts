@@ -655,6 +655,8 @@ export async function fetchWorkzoneRecruitmentProxy(
       redirect: "error",
       signal: AbortSignal.timeout(8000),
       headers: {
+        // Workzone requires its canonical origin on POST in addition to service auth.
+        ...(method === "POST" ? { Origin: origin } : {}),
         "x-aces-service": "careers",
         "x-aces-actor-id": actorId,
         Authorization: `Bearer ${token}`,

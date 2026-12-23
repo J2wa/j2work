@@ -16,6 +16,7 @@ import {
 import { CURRENT_PRIVACY_NOTICE_VERSION } from "../lib/consent-constants";
 import {
   applyWorkzoneOnboardingEvent,
+  fetchWorkzoneRecruitmentProxy,
   getRecruitmentApplicant,
   listRecruitmentApplicants,
 } from "../lib/unified-recruitment";
@@ -332,4 +333,32 @@ test("service auth, privacy filtering, email verification sync, hired gate, dedu
     );
     assert.equal(crossOriginOnboard.status, 403);
   });
+});
+
+test("the onboarding proxy supplies the Workzone POST origin and service identity", async (t) => {
+  const previous = { ...process.env };
+  const origin = "https://workplace.acesintelligence.xyz";
+  process.env.WORKZONE_ORIGIN = origin;
+  process.env.WORKZONE_CAREERS_SERVICE_TOKEN = SERVICE_TOKEN;
+  try {
+    const request = t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+      const headers = new Headers(init.headers);
+      assert.equal(headers.get("origin"), origin);
+      assert.equal(headers.get("x-aces-service"), "careers");
+      assert.equal(headers.get("x-aces-actor-id"), "test-admin");
+      assert.equal(headers.get("authorization"), "Bearer " + SERVICE_TOKEN);
+      assert.equal(init.redirect, "error");
+      return Response.json({ eligibleCount: 0 });
+    });
+    const result = await fetchWorkzoneRecruitmentProxy(
+      "/api/v1/recruitment/onboard/preview", "POST", "test-admin", { applicantIds: ["test-applicant"] },
+    );
+    assert.equal(result.ok, true);
+    assert.equal(request.mock.callCount(), 1);
+  } finally {
+    for (const key of ["WORKZONE_ORIGIN", "WORKZONE_CAREERS_SERVICE_TOKEN"]) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
 });

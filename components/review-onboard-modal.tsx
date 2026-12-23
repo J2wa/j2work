@@ -25,6 +25,7 @@ type PreviewItem = {
 
 type PreviewResponse = {
   previewHash: string;
+  canIssueInvitation: boolean;
   targetProjectId: string | null;
   targetProjectName: string | null;
   targetProjectRole: string;
@@ -331,7 +332,7 @@ export function ReviewOnboardButton({
                   <button
                     type="button"
                     className="button small"
-                    disabled={busy || preview.eligibleCount === 0}
+                    disabled={busy || !preview.canIssueInvitation || preview.eligibleCount === 0}
                     onClick={() => void confirmSend()}
                   >
                     {busy ? (
@@ -340,7 +341,7 @@ export function ReviewOnboardButton({
                         Sending…
                       </>
                     ) : (
-                      "Confirm & Send Onboarding Link"
+                      preview.canIssueInvitation ? "Confirm & Send Onboarding Link" : "Preview only · Invitations paused"
                     )}
                   </button>
                 )}
