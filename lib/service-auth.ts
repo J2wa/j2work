@@ -5,6 +5,7 @@ export type WorkzoneScope =
   | "eligibility:read"
   | "events:read"
   | "recruitment:read"
+  | "recruitment:invite"
   | "recruitment:sync";
 
 const ALLOWED_SERVICE_ID = "workzone";
