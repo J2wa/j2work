@@ -2,7 +2,7 @@
 // fall back to ephemeral filesystem storage in production.
 if (process.env.VERCEL_ENV === "preview") {
   const { execFileSync } = await import("node:child_process");
-  execFileSync(process.execPath, ["--import", "tsx", "--test", "tests/unified-recruitment.test.ts", "tests/invitation-relay.test.ts"], {
+  execFileSync(process.execPath, ["--import", "tsx", "--test", "tests/unified-recruitment.test.ts", "tests/invitation-relay.test.ts", "tests/password-reset-relay.test.ts"], {
     stdio: "inherit",
     env: { PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: "test" },
   });
