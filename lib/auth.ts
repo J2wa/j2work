@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { getSessionCookie } from "better-auth/cookies";
 import { admin } from "better-auth/plugins";
+import { adminAc, defaultRoles } from "better-auth/plugins/admin/access";
 import { nextCookies } from "better-auth/next-js";
 import { headers } from "next/headers";
 import { cache } from "react";
@@ -61,7 +62,11 @@ function createAuth() {
       },
     },
     plugins: [
-      admin({ defaultRole: "user", adminRoles: ["admin"] }),
+      admin({
+        defaultRole: "user",
+        adminRoles: ["admin", "super_admin"],
+        roles: { ...defaultRoles, super_admin: adminAc },
+      }),
       nextCookies(),
     ],
   });

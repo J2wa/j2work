@@ -64,12 +64,14 @@ export async function recruiter(actor: string) {
   return !!(
     await query(
       `SELECT 1 FROM applicants a JOIN p5_recruiters r ON r.actor=a.id
- WHERE a.id=? AND a.role='admin' AND a.banned=0 AND a.email_verified=1`,
+ WHERE a.id=? AND a.role IN ('admin','super_admin') AND a.banned=0 AND a.email_verified=1`,
       actor,
     )
   )[0];
 }
-const current = `SELECT p.*, a.full_name AS applicant_name FROM p5_profiles p JOIN applicants a ON a.id=p.applicant
+const current = `SELECT p.*, a.full_name AS applicant_name, a.email AS applicant_email,
+  (SELECT x.id FROM applications x WHERE x.applicant_id=a.id AND x.status='shortlisted' ORDER BY x.submitted_at DESC, x.id DESC LIMIT 1) AS shortlisted_application_id
+ FROM p5_profiles p JOIN applicants a ON a.id=p.applicant
  JOIN talent_source ts ON ts.id=a.id
  WHERE ts.reason='ready' AND p.ambiguous=0 AND p.confirmed>=ts.confirmed
  AND p.confirmed>=? AND p.hours>0`;
@@ -245,6 +247,11 @@ export async function run(actor: string, b: z.infer<typeof input>) {
         matches.push({
           id: row.applicant,
           name: String(row.applicant_name || ""),
+          email: String(row.applicant_email || ""),
+          shortlistedApplicationId:
+            typeof row.shortlisted_application_id === "string"
+              ? row.shortlisted_application_id
+              : null,
           skills,
           languages,
           zone: row.zone,
@@ -272,7 +279,7 @@ export async function run(actor: string, b: z.infer<typeof input>) {
   const reserved = await commitments(actor, applicant);
   // Re-read both permissions and the current confirmation in the write, including after an owner round trip.
   const valid = `EXISTS(SELECT 1 FROM (${current}) q WHERE applicant=? AND vetting='passed' AND hours>=?
- AND EXISTS(SELECT 1 FROM applicants a JOIN p5_recruiters r ON a.id=r.actor WHERE a.id=q.examiner AND a.banned=0 AND a.email_verified=1 AND a.role='admin')) AND EXISTS(SELECT 1 FROM p5_recruiters r JOIN applicants a ON a.id=r.actor WHERE r.actor=? AND a.banned=0 AND a.email_verified=1 AND a.role='admin')`;
+ AND EXISTS(SELECT 1 FROM applicants a JOIN p5_recruiters r ON a.id=r.actor WHERE a.id=q.examiner AND a.banned=0 AND a.email_verified=1 AND a.role IN ('admin','super_admin'))) AND EXISTS(SELECT 1 FROM p5_recruiters r JOIN applicants a ON a.id=r.actor WHERE r.actor=? AND a.banned=0 AND a.email_verified=1 AND a.role IN ('admin','super_admin'))`;
   const args = [cutoff(), applicant, committed + reserved, actor];
   if (b.op === "queue") {
     const id = crypto.randomUUID();

@@ -52,7 +52,7 @@ const fields = `SELECT email, full_name AS name, invite_state AS state,
   json_extract(profile,'$.check') AS warning FROM bench_contacts`;
 const allowed = "(invite_state IS NULL OR invite_state='failed')";
 const permission = `EXISTS (SELECT 1 FROM applicants a JOIN p5_recruiters r ON r.actor=a.id
-  WHERE a.id=? AND a.banned=0 AND a.email_verified=1 AND a.role='admin')`;
+  WHERE a.id=? AND a.banned=0 AND a.email_verified=1 AND a.role IN ('admin','super_admin'))`;
 
 // The workforce route verifies the session, origin and current recruiter binding first.
 export async function runContacts(actor:string,cmd:Command,delivery=liveDelivery) {

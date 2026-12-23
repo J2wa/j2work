@@ -4849,3 +4849,317 @@ input[type="checkbox"] {
   }
 }
 
+/* ==========================================================================
+   Workzone Account Detection UI
+   ========================================================================== */
+
+.wz-filter-panel {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem 1.15rem;
+  margin-bottom: 1rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+}
+
+.wz-filter-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.wz-filter-meta {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.wz-filter-meta strong {
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+
+.wz-filter-meta span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.wz-filter-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wz-status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.wz-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.72rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+
+.wz-pill b {
+  font-size: 0.75rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.wz-pill[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--paper);
+}
+
+.wz-pill[aria-pressed="true"] b {
+  background: rgba(255, 255, 255, 0.2);
+  color: var(--paper);
+}
+
+.wz-unavailable-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-md);
+  color: var(--warning);
+  font-size: 0.86rem;
+}
+
+.wz-unavailable-alert > div {
+  flex: 1 1 260px;
+}
+
+.wz-status-cell {
+  display: grid;
+  gap: 0.3rem;
+  justify-items: start;
+}
+
+.wz-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.3;
+  border: 1px solid transparent;
+}
+
+.wz-status-checking {
+  background: var(--surface-subtle);
+  color: var(--muted);
+  border-color: var(--line);
+}
+
+.wz-status-no_existing_account {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: rgba(10, 53, 148, 0.16);
+}
+
+.wz-status-existing_active_account {
+  background: var(--success-bg);
+  color: var(--success);
+  border-color: var(--success-border);
+}
+
+.wz-status-pending_onboarding {
+  background: var(--warning-bg);
+  color: var(--warning);
+  border-color: var(--warning-border);
+}
+
+.wz-status-inactive_account {
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  border-color: var(--line-strong);
+}
+
+.wz-status-existing_requires_binding {
+  background: #fff4e5;
+  color: #9a4a00;
+  border-color: #f6c98e;
+}
+
+.wz-status-ambiguous_or_unavailable {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+
+.wz-status-detail {
+  font-size: 0.76rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.wz-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.1rem;
+}
+
+.wz-inline-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.18rem 0.45rem;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.wz-inline-refresh:hover:not(:disabled) {
+  background: var(--primary-soft);
+}
+
+.wz-review-btn {
+  padding: 0.22rem 0.55rem;
+  font-size: 0.74rem;
+}
+
+.wz-check-col {
+  width: 48px;
+  text-align: center;
+}
+
+.wz-row-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+
+.wz-review-modal {
+  max-width: 680px;
+  width: min(100%, 680px);
+}
+
+.wz-preservation-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.8rem 0.95rem;
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  border-radius: var(--radius-md);
+  color: var(--success);
+  font-size: 0.84rem;
+}
+
+.wz-identity-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wz-identity-card,
+.wz-section-card {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.wz-identity-card h3,
+.wz-section-card h3 {
+  font-size: 0.9rem;
+}
+
+.wz-identity-card dl {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+}
+
+.wz-identity-card dt {
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.wz-identity-card dd {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.wz-attest-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.wz-attest-label input {
+  margin-top: 0.2rem;
+  accent-color: var(--primary);
+}
+
+.wz-notice-box {
+  padding: 0.7rem 0.9rem;
+  background: var(--primary-soft);
+  border: 1px solid rgba(10, 53, 148, 0.16);
+  border-radius: var(--radius-md);
+  color: var(--primary);
+  font-size: 0.85rem;
+}
+
+.wz-project-list {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  padding: 0;
+  list-style: none;
+}
+
+.wz-project-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.65rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+}
+
+.wz-project-list small {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .wz-identity-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

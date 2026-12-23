@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { adminAccess } from "@/lib/admin";
 import { serviceError } from "@/lib/http";
 import {
@@ -7,13 +7,13 @@ import {
 } from "@/lib/p3-flags";
 import { fetchWorkzoneRecruitmentProxy } from "@/lib/unified-recruitment";
 
-export async function GET() {
+export async function GET(request?: NextRequest) {
   try {
     if (!isUnifiedRecruitmentEnabled()) {
       return featureDisabledResponse("unified_recruitment");
     }
 
-    const access = await adminAccess();
+    const access = await adminAccess(request?.headers);
     if (access.error) return access.error;
 
     const proxied = await fetchWorkzoneRecruitmentProxy(
