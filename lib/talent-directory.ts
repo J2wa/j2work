@@ -29,7 +29,7 @@ export const directoryInputs = [
 type Command = z.infer<(typeof directoryInputs)[number]>;
 type Row = Record<string, unknown>;
 const permission = `EXISTS(SELECT 1 FROM p5_recruiters r JOIN applicants u ON u.id=r.actor
- WHERE r.actor=? AND u.banned=0 AND u.email_verified=1 AND u.role='admin')`;
+ WHERE r.actor=? AND u.banned=0 AND u.email_verified=1 AND u.role IN ('admin','super_admin'))`;
 const pending = "reason NOT IN ('ready','blocked','withdrawn','review')";
 const inviteable = `d.reason IN ('renew','verify','confirm','expired','hours','details')
  AND d.role='user' AND (d.last_invite IS NULL OR d.last_invite<=?)
@@ -55,7 +55,10 @@ async function directory(cmd: Extract<Command,{op:"directory"}>) {
     { sql: `SELECT (SELECT count(*) FROM bench_contacts) AS contacts, count(*) total, count(*) FILTER(WHERE ${pending}) pending,
               count(*) FILTER(WHERE reason='ready') ready
             FROM talent_directory WHERE ${filter}`, args },
-    { sql: `SELECT d.*, (${inviteable}) allowed FROM talent_directory d
+    { sql: `SELECT d.*, (${inviteable}) allowed,
+              (SELECT x.id FROM applications x WHERE x.applicant_id=d.id AND x.status='shortlisted'
+               ORDER BY x.submitted_at DESC, x.id DESC LIMIT 1) AS shortlisted_application_id
+          FROM talent_directory d
           WHERE ${filter} ${cmd.pending ? "AND "+pending : ""}
           ORDER BY created_at DESC,id LIMIT 20 OFFSET ?`,
       args:[Date.now()-cooldown,...args,cmd.page*20] },
@@ -68,6 +71,7 @@ async function directory(cmd: Extract<Command,{op:"directory"}>) {
       applications:Number(r.application_count), job:String(r.latest_job || ""),
       reason:String(r.reason), canInvite:canSend(r),
       recent:Number(r.last_invite || 0)>Date.now()-cooldown,
+      shortlistedApplicationId: typeof r.shortlisted_application_id === "string" ? r.shortlisted_application_id : null,
     })),
   };
 }

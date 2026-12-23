@@ -1,7 +1,19 @@
 "use client";
 import { TalentDirectory } from "./talent-directory";
+import { ReviewExistingAccountModal } from "./review-existing-account-modal";
+import { ReviewOnboardButton } from "./review-onboard-modal";
+import {
+  WorkzoneStatusBadge,
+  WorkzoneStatusFilterBar,
+  fetchWorkzoneAccountStatusesClient,
+} from "./workzone-account-ui";
+import {
+  countWorkzoneStatuses,
+  type WorkzoneAccountDetectionItem,
+  type WorkzoneAccountStatus,
+} from "@/lib/workzone-account-status-shared";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 type Offer = {
   offerId: string;
@@ -26,6 +38,8 @@ type Offer = {
 type Match = {
   id: string;
   name?: string;
+  email?: string;
+  shortlistedApplicationId?: string | null;
   skills: string[];
   languages: string[];
   zone: string;
@@ -97,10 +111,12 @@ function shortId(id: string): string {
 
 export function Talent({
   staff,
+  unifiedRecruitmentEnabled = false,
   initialProfile,
   initialOutreach = [],
 }: {
   staff: boolean;
+  unifiedRecruitmentEnabled?: boolean;
   initialProfile?: InitialProfile;
   initialOutreach?: OutreachRow[];
 }) {
@@ -109,6 +125,14 @@ export function Talent({
   const [busy, setBusy] = useState(false);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
+  const [wzByKey, setWzByKey] = useState<Record<string, WorkzoneAccountDetectionItem>>({});
+  const [wzChecking, setWzChecking] = useState(false);
+  const [wzRefreshing, setWzRefreshing] = useState<Record<string, boolean>>({});
+  const [wzAvailable, setWzAvailable] = useState(true);
+  const [wzError, setWzError] = useState<string | undefined>();
+  const [wzCheckedAt, setWzCheckedAt] = useState<string | null>(null);
+  const [wzFilter, setWzFilter] = useState<"all" | WorkzoneAccountStatus>("all");
+  const [wzReview, setWzReview] = useState<{ item: WorkzoneAccountDetectionItem; applicationId: string | null } | null>(null);
   const [outreach, setOutreach] = useState<OutreachRow[]>(initialOutreach);
   const [receipts, setReceipts] = useState<ReceiptCard[]>([]);
   const [copiedReceipt, setCopiedReceipt] = useState<string | null>(null);
@@ -136,6 +160,65 @@ export function Talent({
         ? String(initialProfile.hours)
         : "",
   );
+
+  const runWorkzoneCheck = useCallback(
+    async (mode: "auto" | "manual" | "batch", targetMatches: Match[]) => {
+      if (!staff || !unifiedRecruitmentEnabled || !targetMatches.length) return;
+      if (mode === "manual" && targetMatches.length === 1) {
+        setWzRefreshing((prev) => ({ ...prev, [targetMatches[0].id]: true }));
+      } else {
+        setWzChecking(true);
+      }
+      try {
+        const res = await fetchWorkzoneAccountStatusesClient({
+          source: "talent_bench",
+          mode,
+          targets: targetMatches.map((m) => ({
+            key: m.id,
+            applicantId: m.id,
+            email: m.email ?? null,
+          })),
+        });
+        setWzByKey((prev) => {
+          const next = { ...prev };
+          for (const item of res.items) next[item.key] = item;
+          return next;
+        });
+        setWzAvailable(res.lookupAvailable);
+        setWzError(res.error);
+        setWzCheckedAt(res.checkedAt);
+      } finally {
+        if (mode === "manual" && targetMatches.length === 1) {
+          setWzRefreshing((prev) => {
+            const next = { ...prev };
+            delete next[targetMatches[0].id];
+            return next;
+          });
+        } else {
+          setWzChecking(false);
+        }
+      }
+    },
+    [staff, unifiedRecruitmentEnabled],
+  );
+
+  useEffect(() => {
+    if (!staff || !unifiedRecruitmentEnabled || !matches.length) return;
+    const timer = window.setTimeout(() => {
+      void runWorkzoneCheck("auto", matches);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [staff, unifiedRecruitmentEnabled, matches, runWorkzoneCheck]);
+
+  const wzItems = useMemo(
+    () => matches.map((m) => wzByKey[m.id]).filter((v): v is WorkzoneAccountDetectionItem => Boolean(v)),
+    [matches, wzByKey],
+  );
+  const wzCounts = useMemo(() => countWorkzoneStatuses(wzItems), [wzItems]);
+  const visibleMatches = useMemo(() => {
+    if (!staff || !unifiedRecruitmentEnabled || wzFilter === "all") return matches;
+    return matches.filter((m) => wzByKey[m.id]?.status === wzFilter);
+  }, [staff, unifiedRecruitmentEnabled, wzFilter, matches, wzByKey]);
 
   // Non-blocking auto-fetch for applicant offers; keeps "Review my offers" clickable at all times.
   useEffect(() => {
@@ -263,51 +346,8 @@ export function Talent({
     }
   }
 
-  const Views = staff ? TalentDirectory : ApplicantView;
-  return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <span className="eyebrow">
-            {staff ? "Recruiter Workspace" : "ACES Talent Pool"}
-          </span>
-          <h1>{staff ? "Talent Bench" : "Join the ACES Talent Pool"}</h1>
-          {!staff && (
-            <div className="flex flex-wrap gap-2 mt-2">
-              <span
-                className="status-badge"
-                data-status={
-                  initialProfile?.emailVerified ? "shortlisted" : "reviewing"
-                }
-              >
-                {initialProfile?.emailVerified
-                  ? "Email verified"
-                  : "Email unverified"}
-              </span>
-              <span
-                className="status-badge"
-                data-status={
-                  consentState === "opted_in"
-                    ? "shortlisted"
-                    : consentState === "withdrawn"
-                      ? "not_selected"
-                      : "submitted"
-                }
-              >
-                Consent: {consentLabel(consentState, consentVersion)}
-              </span>
-            </div>
-          )}
-        </div>
-        <Link
-          href={staff ? "/admin" : "/careers/profile"}
-          className="button secondary small"
-        >
-          {staff ? "Back to admin" : "Edit profile"}
-        </Link>
-      </div>
-
-      <Views>
+  const body = (
+    <>
       {message && (
         <p role="status" className="break-all text-blue-800 font-medium">
           {message}
@@ -422,7 +462,19 @@ export function Talent({
 
       {staff ? (
         <>
-          {matches.map((m) => (
+          {unifiedRecruitmentEnabled && matches.length > 0 && (
+            <WorkzoneStatusFilterBar
+              counts={wzCounts}
+              activeFilter={wzFilter}
+              onFilterChange={setWzFilter}
+              checking={wzChecking}
+              lookupAvailable={wzAvailable}
+              lookupError={wzError}
+              checkedAt={wzCheckedAt}
+              onBatchRefresh={() => void runWorkzoneCheck("batch", matches)}
+            />
+          )}
+          {visibleMatches.map((m) => (
             <section className="panel grid gap-3" key={m.id}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong>
@@ -446,6 +498,35 @@ export function Talent({
                 {m.skills.join(", ")} · {m.languages.join(", ")} · {m.zone} ·{" "}
                 {m.available} h · Confirmed {formatManila(m.confirmed)}
               </p>
+              {unifiedRecruitmentEnabled && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <small className="block font-semibold text-slate-600 mb-1">Workzone Account</small>
+                  <WorkzoneStatusBadge
+                    item={wzByKey[m.id]}
+                    loading={wzChecking}
+                    refreshing={Boolean(wzRefreshing[m.id])}
+                    onRefresh={() => void runWorkzoneCheck("manual", [m])}
+                    onReviewExisting={(item) =>
+                      setWzReview({ item, applicationId: m.shortlistedApplicationId ?? null })
+                    }
+                  />
+                  {wzByKey[m.id]?.status === "no_existing_account" &&
+                    wzByKey[m.id]?.canOnboardNew &&
+                    wzAvailable &&
+                    m.shortlistedApplicationId && (
+                      <div className="mt-2">
+                        <ReviewOnboardButton
+                          shortlisted
+                          applicantId={m.id}
+                          applicantName={m.name || shortId(m.id)}
+                          applicationId={m.shortlistedApplicationId}
+                          workzoneStatus={wzByKey[m.id]?.status}
+                          onDone={() => void runWorkzoneCheck("manual", [m])}
+                        />
+                      </div>
+                    )}
+                </div>
+              )}
               <div className="flex flex-wrap gap-3">
                 {(["passed", "failed"] as const).map((v) => (
                   <button
@@ -725,11 +806,69 @@ export function Talent({
           })}
         </>
       )}
-      </Views>
+      {wzReview && (
+        <ReviewExistingAccountModal
+          item={wzReview.item}
+          applicationId={wzReview.applicationId}
+          onClose={() => setWzReview(null)}
+          onUpdated={async () => {
+            const target = matches.find((m) => m.id === wzReview.item.applicantId);
+            if (target) await runWorkzoneCheck("manual", [target]);
+          }}
+        />
+      )}
+    </>
+  );
+  return (
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span className="eyebrow">
+            {staff ? "Recruiter Workspace" : "ACES Talent Pool"}
+          </span>
+          <h1>{staff ? "Talent Bench" : "Join the ACES Talent Pool"}</h1>
+          {!staff && (
+            <div className="flex flex-wrap gap-2 mt-2">
+              <span
+                className="status-badge"
+                data-status={
+                  initialProfile?.emailVerified ? "shortlisted" : "reviewing"
+                }
+              >
+                {initialProfile?.emailVerified
+                  ? "Email verified"
+                  : "Email unverified"}
+              </span>
+              <span
+                className="status-badge"
+                data-status={
+                  consentState === "opted_in"
+                    ? "shortlisted"
+                    : consentState === "withdrawn"
+                      ? "not_selected"
+                      : "submitted"
+                }
+              >
+                Consent: {consentLabel(consentState, consentVersion)}
+              </span>
+            </div>
+          )}
+        </div>
+        <Link
+          href={staff ? "/admin" : "/careers/profile"}
+          className="button secondary small"
+        >
+          {staff ? "Back to admin" : "Edit profile"}
+        </Link>
+      </div>
+
+      {staff ? (
+        <TalentDirectory unifiedRecruitmentEnabled={unifiedRecruitmentEnabled}>
+          {body}
+        </TalentDirectory>
+      ) : (
+        body
+      )}
     </div>
   );
-}
-
-function ApplicantView({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
 }

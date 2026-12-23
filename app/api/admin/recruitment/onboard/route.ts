@@ -7,6 +7,7 @@ import {
   isUnifiedRecruitmentEnabled,
 } from "@/lib/p3-flags";
 import { fetchWorkzoneRecruitmentProxy } from "@/lib/unified-recruitment";
+import { auditOnboardingDecision } from "@/lib/workzone-account-detection";
 
 const previewSchema = z.strictObject({
   action: z.literal("preview"),
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
       return fail("Request origin rejected.", 403);
     }
 
-    const access = await adminAccess();
+    const access = await adminAccess(request.headers);
     if (access.error) return access.error;
 
     const body = requestSchema.parse(await request.json());
@@ -79,6 +80,41 @@ export async function POST(request: NextRequest) {
       access.user!.id,
       payload,
     );
+    const singleApplicantId =
+      body.applicantIds.length === 1 ? body.applicantIds[0] : null;
+    const summaryData =
+      proxied.ok && proxied.data && typeof proxied.data === "object"
+        ? (proxied.data as Record<string, unknown>)
+        : null;
+    await auditOnboardingDecision(
+      access.user!.id,
+      body.action === "preview"
+        ? "workzone_onboarding_preview"
+        : "workzone_onboarding_confirm",
+      body.action === "confirm" ? body.previewHash.slice(0, 24) : crypto.randomUUID(),
+      singleApplicantId,
+      {
+        ok: proxied.ok,
+        status: proxied.status,
+        requestedCount: body.applicantIds.length,
+        targetProjectId: body.targetProjectId ?? null,
+        targetProjectRole: body.targetProjectRole,
+        ...(body.action === "preview" && summaryData
+          ? {
+              eligibleCount: summaryData.eligibleCount ?? null,
+              blockedCount: summaryData.blockedCount ?? null,
+            }
+          : {}),
+        ...(body.action === "confirm" && summaryData
+          ? {
+              invited: summaryData.invited ?? 0,
+              employeeReviews: summaryData.employeeReviews ?? 0,
+              failed: summaryData.failed ?? 0,
+            }
+          : {}),
+      },
+    ).catch(() => undefined);
+
     if (!proxied.ok) {
       return NextResponse.json(
         { error: proxied.error },

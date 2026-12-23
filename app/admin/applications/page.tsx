@@ -5,13 +5,14 @@ import { db } from "@/lib/db";
 import { applications, jobs, user, applicationEmails } from "@/lib/db/schema";
 import { applicantEmailConfiguration } from "@/lib/email";
 import { applicationStatuses, statusLabels } from "@/lib/validation";
-import { ApplicationActions } from "@/components/admin-applications";
-import { ApplicantEmailHistory } from "@/components/applicant-email-history";
 import { sentApplicantEmailsByApplication } from "@/lib/applicant-email-history";
-import { ResumePreview } from "@/components/resume-preview";
 import { submittedResumeExtension } from "@/lib/resume";
 import { isUnifiedRecruitmentEnabled } from "@/lib/p3-flags";
 import { getOnboardingSyncMap } from "@/lib/unified-recruitment";
+import {
+  AdminApplicationsBoard,
+  type AdminApplicationRow,
+} from "@/components/admin-applications-board";
 export default async function Page({
   searchParams,
 }: {
@@ -86,6 +87,29 @@ export default async function Page({
         )
       : Promise.resolve(new Map()),
   ]);
+  const boardRows: AdminApplicationRow[] = rows.map((a) => ({
+    id: a.id,
+    applicantId: a.applicantId,
+    name: a.name,
+    email: a.email,
+    phone: a.phone,
+    title: a.title,
+    resumeUrl: a.resumeUrl,
+    resumeExt: submittedResumeExtension(a.resumeUrl),
+    submittedAtLabel: a.submittedAt.toLocaleString("en-PH", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Asia/Manila",
+    }),
+    status: a.status,
+    note: a.note,
+    delivery: a.delivery,
+    emailError: a.emailError,
+    onboardingStatus: onboardingByApplicant.get(a.applicantId)?.status ?? null,
+    onboardingProjectName:
+      onboardingByApplicant.get(a.applicantId)?.targetProjectName ?? null,
+    emails: emailsByApplication.get(a.id) ?? [],
+  }));
   const pageUrl = (n: number) =>
     `/admin/applications?${new URLSearchParams({ q, status: status || "", page: String(n), ...(params.id ? { id: params.id } : {}) })}`;
   return (
@@ -125,86 +149,12 @@ export default async function Page({
         </Link>
       </form>
       {rows.length ? (
-        <div className="admin-table">
-          <table>
-            <caption className="sr-only">Recruitment applications</caption>
-            <thead>
-              <tr>
-                {["Applicant", "Job / resume", "Date", "Status / actions"].map(
-                  (h) => (
-                    <th key={h} scope="col">
-                      {h}
-                    </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((a) => (
-                <tr key={a.id}>
-                  <td data-label="Applicant">
-                    <strong>{a.name}</strong>
-                    <span>{a.email}</span>
-                    {a.phone && <span>{a.phone}</span>}
-                  </td>
-                  <td data-label="Job / resume">
-                    <strong>{a.title}</strong>
-                    <a
-                      className="text-link mt-2"
-                      href={`/api/admin/applications/${a.id}/resume`}
-                    >
-                      Download submitted resume
-                    </a>
-                    <div className="mt-2">
-                      <ResumePreview
-                        name={`resume.${submittedResumeExtension(a.resumeUrl)}`}
-                        downloadUrl={`/api/admin/applications/${a.id}/resume`}
-                      />
-                    </div>
-                    {a.note && (
-                      <details className="mt-3">
-                        <summary>Cover note</summary>
-                        <p className="whitespace-pre-wrap">{a.note}</p>
-                      </details>
-                    )}
-                  </td>
-                  <td data-label="Date">
-                    {a.submittedAt.toLocaleString("en-PH", {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                      timeZone: "Asia/Manila",
-                    })}
-                  </td>
-                  <td data-label="Status / actions">
-                    <ApplicationActions
-                      id={a.id}
-                      applicantName={a.name}
-                      applicantEmail={a.email}
-                      jobTitle={a.title}
-                      status={a.status}
-                      delivery={a.delivery}
-                      emailError={a.emailError}
-                      careersFromEmail={careersEmailConfig?.from ?? null}
-                      aiDraftAvailable={aiDraftAvailable}
-                      unifiedRecruitmentEnabled={unifiedRecruitmentEnabled}
-                      applicantId={a.applicantId}
-                      onboardingStatus={
-                        onboardingByApplicant.get(a.applicantId)?.status ?? null
-                      }
-                      onboardingProjectName={
-                        onboardingByApplicant.get(a.applicantId)?.targetProjectName ?? null
-                      }
-                    />
-                    <ApplicantEmailHistory emails={emailsByApplication.get(a.id)} />
-                    {!emailsByApplication.has(a.id) && (
-                      <span className="text-xs text-muted">No applicant emails recorded</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AdminApplicationsBoard
+          rows={boardRows}
+          careersFromEmail={careersEmailConfig?.from ?? null}
+          aiDraftAvailable={aiDraftAvailable}
+          unifiedRecruitmentEnabled={unifiedRecruitmentEnabled}
+        />
       ) : (
         <div className="empty-state">
           <h2>No applications found</h2>

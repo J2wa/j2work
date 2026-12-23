@@ -1,6 +1,18 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Mail, RefreshCw } from "lucide-react";
+import { ReviewExistingAccountModal } from "./review-existing-account-modal";
+import {
+  WorkzoneStatusBadge,
+  WorkzoneStatusFilterBar,
+  fetchWorkzoneAccountStatusesClient,
+} from "./workzone-account-ui";
+import {
+  countWorkzoneStatuses,
+  selectOnboardableWithoutAccount,
+  type WorkzoneAccountDetectionItem,
+  type WorkzoneAccountStatus,
+} from "@/lib/workzone-account-status-shared";
 import styles from "./talent-directory.module.css";
 
 type Person = {
@@ -16,11 +28,12 @@ type Props = {
   onCount:(count:number)=>void;
   setBusy:(busy:boolean)=>void;
   busy:boolean;
+  workzoneDetectionEnabled?: boolean;
 };
 const pageSize=20;
 const limit=100;
 
-export function BenchContacts({request,onCount,setBusy,busy}:Props) {
+export function BenchContacts({request,onCount,setBusy,busy,workzoneDetectionEnabled=false}:Props) {
   const [rows,setRows]=useState<Person[]>();
   const [version,refresh]=useState(0);
   const [search,setSearch]=useState("");
@@ -31,6 +44,14 @@ export function BenchContacts({request,onCount,setBusy,busy}:Props) {
   const [approved,approve]=useState(false);
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
+  const [detectionByKey, setDetectionByKey] = useState<Record<string, WorkzoneAccountDetectionItem>>({});
+  const [wzChecking, setWzChecking] = useState(false);
+  const [wzRefreshingKeys, setWzRefreshingKeys] = useState<Record<string, boolean>>({});
+  const [wzLookupAvailable, setWzLookupAvailable] = useState(true);
+  const [wzLookupError, setWzLookupError] = useState<string | undefined>();
+  const [wzCheckedAt, setWzCheckedAt] = useState<string | null>(null);
+  const [wzFilter, setWzFilter] = useState<"all" | WorkzoneAccountStatus>("all");
+  const [reviewItem, setReviewItem] = useState<WorkzoneAccountDetectionItem | null>(null);
 
   useEffect(()=>{
     const controller=new AbortController();
@@ -41,10 +62,78 @@ export function BenchContacts({request,onCount,setBusy,busy}:Props) {
     return ()=>controller.abort();
   },[version,request,onCount]);
 
+  const runWorkzoneCheck = useCallback(
+    async (mode: "auto" | "manual" | "batch", targetRows: Person[]) => {
+      if (!workzoneDetectionEnabled || !targetRows.length) return;
+      if (mode === "manual" && targetRows.length === 1) {
+        setWzRefreshingKeys((prev) => ({ ...prev, [targetRows[0].email]: true }));
+      } else {
+        setWzChecking(true);
+      }
+      try {
+        const res = await fetchWorkzoneAccountStatusesClient({
+          source: "recruiter_contacts",
+          mode,
+          targets: targetRows.map((r) => ({ key: r.email, email: r.email })),
+        });
+        setDetectionByKey((prev) => {
+          const next = { ...prev };
+          for (const item of res.items) next[item.key] = item;
+          return next;
+        });
+        setWzLookupAvailable(res.lookupAvailable);
+        setWzLookupError(res.error);
+        setWzCheckedAt(res.checkedAt);
+      } finally {
+        if (mode === "manual" && targetRows.length === 1) {
+          setWzRefreshingKeys((prev) => {
+            const next = { ...prev };
+            delete next[targetRows[0].email];
+            return next;
+          });
+        } else {
+          setWzChecking(false);
+        }
+      }
+    },
+    [workzoneDetectionEnabled],
+  );
+
+  useEffect(() => {
+    if (!workzoneDetectionEnabled || !rows?.length) return;
+    const timer = window.setTimeout(() => {
+      void runWorkzoneCheck("auto", rows);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [workzoneDetectionEnabled, rows, runWorkzoneCheck]);
+
   const query=search.toLowerCase().trim();
-  const results=(rows??[]).filter(r=>(!filter||r.source.includes(filter)) &&
+  const baseResults=(rows??[]).filter(r=>(!filter||r.source.includes(filter)) &&
     [r.name,r.email,r.role,r.domain].join(" ").toLowerCase().includes(query));
-  const available=results.filter(r=>!r.state||r.state==="failed").map(r=>r.email);
+  const detectionItems = useMemo(
+    () =>
+      baseResults
+        .map((r) => detectionByKey[r.email])
+        .filter((v): v is WorkzoneAccountDetectionItem => Boolean(v)),
+    [baseResults, detectionByKey],
+  );
+  const wzCounts = useMemo(() => countWorkzoneStatuses(detectionItems), [detectionItems]);
+  const results = useMemo(() => {
+    if (!workzoneDetectionEnabled || wzFilter === "all") return baseResults;
+    return baseResults.filter((r) => detectionByKey[r.email]?.status === wzFilter);
+  }, [baseResults, workzoneDetectionEnabled, wzFilter, detectionByKey]);
+  const noAccountInviteable = useMemo(() => {
+    const inviteable = baseResults.filter((r) => !r.state || r.state === "failed");
+    if (!workzoneDetectionEnabled || !wzLookupAvailable) return [];
+    const safeKeys = new Set(selectOnboardableWithoutAccount(detectionItems).map((i) => i.key));
+    return inviteable.filter((r) => safeKeys.has(r.email)).map((r) => r.email);
+  }, [baseResults, workzoneDetectionEnabled, wzLookupAvailable, detectionItems]);
+
+  const available=results.filter(r=>{
+    const unlocked = !r.state||r.state==="failed";
+    if (!workzoneDetectionEnabled) return unlocked;
+    return unlocked && detectionByKey[r.email]?.status === "no_existing_account";
+  }).map(r=>r.email);
   const visible=results.slice(page*pageSize,(page+1)*pageSize);
   const pages=Math.max(1,Math.ceil(results.length/pageSize));
   const allSelected=!!available.length && available.length===selected.length;
@@ -120,6 +209,23 @@ export function BenchContacts({request,onCount,setBusy,busy}:Props) {
           <Mail size={16}/>Review bulk invitations ({selected.length})
         </button>
       </div>
+      {workzoneDetectionEnabled && rows && (
+        <WorkzoneStatusFilterBar
+          counts={wzCounts}
+          activeFilter={wzFilter}
+          onFilterChange={(next) => { resetSelection(); setWzFilter(next); }}
+          checking={wzChecking}
+          lookupAvailable={wzLookupAvailable}
+          lookupError={wzLookupError}
+          checkedAt={wzCheckedAt}
+          onBatchRefresh={() => void runWorkzoneCheck("batch", baseResults)}
+          noAccountCount={noAccountInviteable.length}
+          selectedCount={selected.length}
+          onSelectNoAccount={() => select(noAccountInviteable.slice(0, limit))}
+          onClearSelection={() => select([])}
+          selectButtonLabel={`Select contacts without existing account (${noAccountInviteable.length})`}
+        />
+      )}
       {!rows && !error && <p role="status">Loading recruiter contacts…</p>}
       {rows && <>
         <div className={styles.summary}>
@@ -134,19 +240,41 @@ export function BenchContacts({request,onCount,setBusy,busy}:Props) {
               onChange={e=>select(e.target.checked?available:[])}/>
             Select all {available.length} matching contacts across pages
           </label>
+          {workzoneDetectionEnabled && (
+            <div className={styles.colHeader} aria-hidden="true">
+              <span />
+              <span>Contact</span>
+              <span>Role / Source</span>
+              <span>Careers Invite</span>
+              <span>Workzone Account</span>
+            </div>
+          )}
           {available.length>limit && <p className={styles.empty}>Narrow your search or select up to 100 individually.</p>}
           {!visible.length && <p className={styles.empty}>No matching recruiter contacts.</p>}
           {visible.map(r=>{
+            const detection = detectionByKey[r.email];
             const chosen=selected.includes(r.email);
             const locked=!!r.state&&r.state!=="failed";
-            return <div key={r.email} className={styles.row}>
+            const wzLocked = workzoneDetectionEnabled && detection?.status !== "no_existing_account";
+            return <div key={r.email} className={`${styles.row} ${workzoneDetectionEnabled ? styles.rowWithWz : ""}`}>
               <input type="checkbox" aria-label={"Select "+r.name+" "+r.email} checked={chosen}
-                disabled={busy||locked||(!chosen&&selected.length>=limit)}
+                disabled={busy||locked||wzLocked||(!chosen&&selected.length>=limit)}
                 onChange={e=>select(e.target.checked?[...selected,r.email]:selected.filter(v=>v!==r.email))}/>
               <div><strong>{r.name}</strong><small>{r.email}</small></div>
               <div>{r.role}<small>{[r.domain,r.source].filter(Boolean).join(" · ")}</small></div>
               <div><span className={styles.badge}>{r.state==="accepted"?"Invited":r.state==="failed"?"Send failed":locked?"Check delivery":"Not invited"}</span>
                 {r.status==="Inactive"&&<small>Inactive in Leads</small>}{r.warning&&<small>Needs review</small>}</div>
+              {workzoneDetectionEnabled && (
+                <div>
+                  <WorkzoneStatusBadge
+                    item={detection}
+                    loading={wzChecking}
+                    refreshing={Boolean(wzRefreshingKeys[r.email])}
+                    onRefresh={() => void runWorkzoneCheck("manual", [r])}
+                    onReviewExisting={(item) => setReviewItem(item)}
+                  />
+                </div>
+              )}
             </div>;
           })}
         </div>
@@ -158,5 +286,15 @@ export function BenchContacts({request,onCount,setBusy,busy}:Props) {
         </div>
       </>}
     </>}
+    {reviewItem && (
+      <ReviewExistingAccountModal
+        item={reviewItem}
+        onClose={() => setReviewItem(null)}
+        onUpdated={async () => {
+          const target = rows?.find((r) => r.email === reviewItem.key);
+          if (target) await runWorkzoneCheck("manual", [target]);
+        }}
+      />
+    )}
   </>;
 }

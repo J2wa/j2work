@@ -28,6 +28,7 @@ export function ApplicationActions({
   careersFromEmail,
   aiDraftAvailable,
   unifiedRecruitmentEnabled = false,
+  hideInlineOnboard = false,
   applicantId,
   onboardingStatus,
   onboardingProjectName,
@@ -42,6 +43,7 @@ export function ApplicationActions({
   careersFromEmail: string | null;
   aiDraftAvailable: boolean;
   unifiedRecruitmentEnabled?: boolean;
+  hideInlineOnboard?: boolean;
   applicantId?: string;
   onboardingStatus?: string | null;
   onboardingProjectName?: string | null;
@@ -245,6 +247,7 @@ export function ApplicationActions({
       </button>
 
       {unifiedRecruitmentEnabled &&
+        !hideInlineOnboard &&
         applicantId &&
         (status === "shortlisted" || Boolean(onboardingStatus)) && (
           <ReviewOnboardButton

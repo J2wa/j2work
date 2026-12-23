@@ -6,7 +6,7 @@ import { requireApplicant } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { user as applicantTable } from "@/lib/db/schema";
 import { parseStringListJson, resolveConsentState } from "@/lib/consent";
-import { isRecruiterResolutionEnabled } from "@/lib/p3-flags";
+import { isRecruiterResolutionEnabled, isUnifiedRecruitmentEnabled } from "@/lib/p3-flags";
 import { pilot } from "@/lib/p5-local";
 import { query, recruiter } from "@/lib/p5-bench";
 import { Brand, Footer } from "@/components/brand";
@@ -135,6 +135,7 @@ export default async function Page() {
       <main id="main" className="shell portal-main">
         <Talent
           staff={isStaff}
+          unifiedRecruitmentEnabled={isStaff && isUnifiedRecruitmentEnabled()}
           initialProfile={initialProfile}
           initialOutreach={initialOutreach}
         />

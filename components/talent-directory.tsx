@@ -1,8 +1,21 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BenchContacts } from "./bench-contacts";
 import { ContactRound, Users, CircleCheck, Clock3, Mail, RefreshCw } from "lucide-react";
 import { noticeTitle, noticeBody } from "@/lib/talent-notice";
+import { ReviewExistingAccountModal } from "./review-existing-account-modal";
+import { BatchReviewOnboardModal, ReviewOnboardButton } from "./review-onboard-modal";
+import {
+  WorkzoneStatusBadge,
+  WorkzoneStatusFilterBar,
+  fetchWorkzoneAccountStatusesClient,
+} from "./workzone-account-ui";
+import {
+  countWorkzoneStatuses,
+  selectOnboardableWithoutAccount,
+  type WorkzoneAccountDetectionItem,
+  type WorkzoneAccountStatus,
+} from "@/lib/workzone-account-status-shared";
 import styles from "./talent-directory.module.css";
 
 const tabs = [
@@ -19,7 +32,7 @@ const labels: Record<string,string> = {
   blocked:"Account blocked", review:"Identity review",
 };
 type Person = { id:string; name:string; email:string; applications:number; job:string;
-  reason:string; canInvite:boolean; recent:boolean };
+  reason:string; canInvite:boolean; recent:boolean; shortlistedApplicationId?: string | null };
 type Page = { contacts:number; rows:Person[]; total:number; pending:number; ready:number };
 type Preview = { recipients:{channel:"email"|"portal";id:string;name:string;email:string}[]; skipped:number; preview:string;
   subject:string; body:string; enabled:boolean };
@@ -34,7 +47,13 @@ async function request<T>(body:object, signal?:AbortSignal):Promise<T> {
   return response.json();
 }
 
-export function TalentDirectory({children}:{children:ReactNode}) {
+export function TalentDirectory({
+  children,
+  unifiedRecruitmentEnabled = false,
+}: {
+  children: ReactNode;
+  unifiedRecruitmentEnabled?: boolean;
+}) {
   const [tab,setTab]=useState<Tab>("all");
   const [search,setSearch]=useState("");
   const [page,setPage]=useState(0);
@@ -46,6 +65,17 @@ export function TalentDirectory({children}:{children:ReactNode}) {
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
+  const [detectionByKey, setDetectionByKey] = useState<Record<string, WorkzoneAccountDetectionItem>>({});
+  const [wzChecking, setWzChecking] = useState(false);
+  const [wzRefreshingKeys, setWzRefreshingKeys] = useState<Record<string, boolean>>({});
+  const [wzLookupAvailable, setWzLookupAvailable] = useState(true);
+  const [wzLookupError, setWzLookupError] = useState<string | undefined>();
+  const [wzCheckedAt, setWzCheckedAt] = useState<string | null>(null);
+  const [wzFilter, setWzFilter] = useState<"all" | WorkzoneAccountStatus>("all");
+  const [reviewItem, setReviewItem] = useState<{ item: WorkzoneAccountDetectionItem; applicationId: string | null } | null>(null);
+  const [wzOnboardSelected, setWzOnboardSelected] = useState<string[]>([]);
+  const [batchOnboardOpen, setBatchOnboardOpen] = useState(false);
+
   useEffect(()=>{
     if(tab==="available"||tab==="contacts") return;
     const controller=new AbortController();
@@ -57,13 +87,90 @@ export function TalentDirectory({children}:{children:ReactNode}) {
     return ()=>{clearTimeout(timeout);controller.abort();};
   },[page,search,tab,version]);
 
+  const runWorkzoneCheck = useCallback(
+    async (mode: "auto" | "manual" | "batch", targetRows: Person[]) => {
+      if (!unifiedRecruitmentEnabled || !targetRows.length) return;
+      if (mode === "manual" && targetRows.length === 1) {
+        setWzRefreshingKeys((prev) => ({ ...prev, [targetRows[0].id]: true }));
+      } else {
+        setWzChecking(true);
+      }
+      try {
+        const res = await fetchWorkzoneAccountStatusesClient({
+          source: "talent_bench",
+          mode,
+          targets: targetRows.map((r) => ({ key: r.id, applicantId: r.id, email: r.email })),
+        });
+        setDetectionByKey((prev) => {
+          const next = { ...prev };
+          for (const item of res.items) next[item.key] = item;
+          return next;
+        });
+        setWzLookupAvailable(res.lookupAvailable);
+        setWzLookupError(res.error);
+        setWzCheckedAt(res.checkedAt);
+        if (mode !== "manual") {
+          setWzOnboardSelected((prev) =>
+            prev.filter((id) => {
+              const found = res.items.find((i) => i.key === id);
+              return found ? found.status === "no_existing_account" && found.canOnboardNew : true;
+            }),
+          );
+        }
+      } finally {
+        if (mode === "manual" && targetRows.length === 1) {
+          setWzRefreshingKeys((prev) => {
+            const next = { ...prev };
+            delete next[targetRows[0].id];
+            return next;
+          });
+        } else {
+          setWzChecking(false);
+        }
+      }
+    },
+    [unifiedRecruitmentEnabled],
+  );
+
+  useEffect(() => {
+    if (!unifiedRecruitmentEnabled || tab === "available" || tab === "contacts" || !data?.rows.length) return;
+    const timer = window.setTimeout(() => {
+      void runWorkzoneCheck("auto", data.rows);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [unifiedRecruitmentEnabled, tab, data?.rows, runWorkzoneCheck]);
+
+  const detectionItems = useMemo(
+    () =>
+      (data?.rows ?? [])
+        .map((r) => detectionByKey[r.id])
+        .filter((v): v is WorkzoneAccountDetectionItem => Boolean(v)),
+    [data?.rows, detectionByKey],
+  );
+  const wzCounts = useMemo(() => countWorkzoneStatuses(detectionItems), [detectionItems]);
+  const visibleRows = useMemo(() => {
+    const base = data?.rows ?? [];
+    if (!unifiedRecruitmentEnabled || wzFilter === "all") return base;
+    return base.filter((r) => detectionByKey[r.id]?.status === wzFilter);
+  }, [data?.rows, unifiedRecruitmentEnabled, wzFilter, detectionByKey]);
+  const noAccountRows = useMemo(() => {
+    if (!unifiedRecruitmentEnabled || !wzLookupAvailable) return [];
+    const safeKeys = new Set(selectOnboardableWithoutAccount(detectionItems).map((i) => i.key));
+    return (data?.rows ?? []).filter((r) => safeKeys.has(r.id));
+  }, [unifiedRecruitmentEnabled, wzLookupAvailable, detectionItems, data?.rows]);
+  const onboardableShortlisted = useMemo(
+    () => noAccountRows.filter((r) => Boolean(r.shortlistedApplicationId)),
+    [noAccountRows],
+  );
+
   function clear() {
     setData(undefined); select([]); review(undefined); setError(""); setNotice("");
+    setWzOnboardSelected([]); setWzFilter("all");
   }
   function reset(next:Tab) {
     clear(); setTab(next); setSearch(""); setPage(0); refresh(n=>n+1);
   }
-  const eligible=data?.rows.filter(r=>r.canInvite).map(r=>r.id)??[];
+  const eligible=visibleRows.filter(r=>r.canInvite).map(r=>r.id);
   const total=data ? (tab==="all"?data.total:data.pending) : 0;
   async function invite() {
     if (busy || !selected.length) return;
@@ -91,7 +198,7 @@ export function TalentDirectory({children}:{children:ReactNode}) {
         <Icon size={18} aria-hidden="true"/>{label}{id==="contacts"&&contactCount!==undefined?" ("+contactCount+")":""}
       </button>)}
     </nav>
-    {tab==="contacts" ? <BenchContacts request={request} onCount={setContactCount} busy={busy} setBusy={setBusy}/> : tab==="available" ? <>
+    {tab==="contacts" ? <BenchContacts request={request} onCount={setContactCount} busy={busy} setBusy={setBusy} workzoneDetectionEnabled={unifiedRecruitmentEnabled}/> : tab==="available" ? <>
       <p className={styles.note}>Search confirmed profiles for hours still available after Workzone commitments. Leave all fields blank to see everyone with capacity.</p>
       {children}
     </> : <>
@@ -110,6 +217,24 @@ export function TalentDirectory({children}:{children:ReactNode}) {
           <Mail size={16} aria-hidden="true"/> Review invitations ({selected.length})
         </button>
       </div>
+      {unifiedRecruitmentEnabled && data && (
+        <WorkzoneStatusFilterBar
+          counts={wzCounts}
+          activeFilter={wzFilter}
+          onFilterChange={setWzFilter}
+          checking={wzChecking}
+          lookupAvailable={wzLookupAvailable}
+          lookupError={wzLookupError}
+          checkedAt={wzCheckedAt}
+          onBatchRefresh={() => void runWorkzoneCheck("batch", data.rows)}
+          noAccountCount={onboardableShortlisted.length}
+          selectedCount={wzOnboardSelected.length}
+          onSelectNoAccount={() => setWzOnboardSelected(onboardableShortlisted.map((r) => r.id))}
+          onClearSelection={() => setWzOnboardSelected([])}
+          onBatchOnboard={() => setBatchOnboardOpen(true)}
+          selectButtonLabel={`Select without existing account (${onboardableShortlisted.length})`}
+        />
+      )}
       {error && <p role="alert" className="error-box">{error}</p>}
       {notice && <p role="status" className={styles.summary}>{notice}</p>}
       {preview && <section className={styles.preview} aria-label="Invitation preview">
@@ -155,18 +280,58 @@ export function TalentDirectory({children}:{children:ReactNode}) {
             <input type="checkbox" disabled={!eligible.length||busy||!!preview}
               checked={!!eligible.length&&eligible.length===selected.length}
               onChange={e=>select(e.target.checked?eligible:[])}/>
-            Select eligible on this page ({eligible.length})
+            Select eligible for availability invite on this page ({eligible.length})
           </label>
-          {!data.rows.length && <p className={styles.empty}>{search?"No matching applicants.":tab==="pending"?"No applicants awaiting activation.":"No Careers applicants yet."}</p>}
-          {data.rows.map(r=><div key={r.id} className={styles.row}>
-            <input aria-label={"Select "+r.name+" "+r.email} type="checkbox" checked={selected.includes(r.id)}
-              disabled={busy||!!preview||!r.canInvite} onChange={e=>select(e.target.checked?[...selected,r.id]:selected.filter(i=>i!==r.id))}/>
-            <div><strong>{r.name}</strong><small>{r.email}</small></div>
-            <div>{r.job||"Careers profile"}<small>{r.applications} application{r.applications===1?"":"s"}</small></div>
-            <div><span className={styles.badge} data-ready={r.reason==="ready"}>{labels[r.reason]||"Review"}</span>
-              {r.canInvite && <small>{r.reason==="renew"?"Portal invitation":"Email invitation"}</small>}
-              {r.recent && <small>Recently invited</small>}</div>
-          </div>)}
+          {unifiedRecruitmentEnabled && (
+            <div className={styles.colHeader} aria-hidden="true">
+              <span />
+              <span>Applicant</span>
+              <span>Role / Applications</span>
+              <span>Talent Pool</span>
+              <span>Workzone Account</span>
+            </div>
+          )}
+          {!visibleRows.length && <p className={styles.empty}>{wzFilter!=="all"?"No applicants match this Workzone account status.":search?"No matching applicants.":tab==="pending"?"No applicants awaiting activation.":"No Careers applicants yet."}</p>}
+          {visibleRows.map(r=>{
+            const detection = detectionByKey[r.id];
+            return <div key={r.id} className={`${styles.row} ${unifiedRecruitmentEnabled ? styles.rowWithWz : ""}`}>
+              <input aria-label={"Select "+r.name+" "+r.email} type="checkbox" checked={selected.includes(r.id)}
+                disabled={busy||!!preview||!r.canInvite} onChange={e=>select(e.target.checked?[...selected,r.id]:selected.filter(i=>i!==r.id))}/>
+              <div><strong>{r.name}</strong><small>{r.email}</small></div>
+              <div>{r.job||"Careers profile"}<small>{r.applications} application{r.applications===1?"":"s"}</small></div>
+              <div><span className={styles.badge} data-ready={r.reason==="ready"}>{labels[r.reason]||"Review"}</span>
+                {r.canInvite && <small>{r.reason==="renew"?"Portal invitation":"Email invitation"}</small>}
+                {r.recent && <small>Recently invited</small>}</div>
+              {unifiedRecruitmentEnabled && (
+                <div>
+                  <WorkzoneStatusBadge
+                    item={detection}
+                    loading={wzChecking}
+                    refreshing={Boolean(wzRefreshingKeys[r.id])}
+                    onRefresh={() => void runWorkzoneCheck("manual", [r])}
+                    onReviewExisting={(item) =>
+                      setReviewItem({ item, applicationId: r.shortlistedApplicationId ?? null })
+                    }
+                  />
+                  {detection?.status === "no_existing_account" &&
+                    detection.canOnboardNew &&
+                    wzLookupAvailable &&
+                    r.shortlistedApplicationId && (
+                      <div className="mt-2">
+                        <ReviewOnboardButton
+                          shortlisted
+                          applicantId={r.id}
+                          applicantName={r.name}
+                          applicationId={r.shortlistedApplicationId}
+                          workzoneStatus={detection.status}
+                          onDone={() => void runWorkzoneCheck("manual", [r])}
+                        />
+                      </div>
+                    )}
+                </div>
+              )}
+            </div>;
+          })}
         </div>
         <div className={styles.controls}>
           <button className="button secondary small" disabled={busy||!!preview||!page}
@@ -177,5 +342,34 @@ export function TalentDirectory({children}:{children:ReactNode}) {
         </div>
       </>}
     </>}
+
+    {reviewItem && (
+      <ReviewExistingAccountModal
+        item={reviewItem.item}
+        applicationId={reviewItem.applicationId}
+        onClose={() => setReviewItem(null)}
+        onUpdated={async () => {
+          const target = data?.rows.find((r) => r.id === reviewItem.item.applicantId);
+          if (target) await runWorkzoneCheck("manual", [target]);
+        }}
+      />
+    )}
+
+    {batchOnboardOpen && (
+      <BatchReviewOnboardModal
+        applicants={onboardableShortlisted
+          .filter((r) => wzOnboardSelected.includes(r.id))
+          .map((r) => ({
+            applicantId: r.id,
+            applicantName: r.name,
+            applicationId: r.shortlistedApplicationId ?? null,
+          }))}
+        onClose={() => setBatchOnboardOpen(false)}
+        onDone={() => {
+          setWzOnboardSelected([]);
+          if (data?.rows.length) void runWorkzoneCheck("batch", data.rows);
+        }}
+      />
+    )}
   </div>;
 }
