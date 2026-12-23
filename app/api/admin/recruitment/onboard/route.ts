@@ -1,0 +1,98 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { adminAccess } from "@/lib/admin";
+import { fail, sameOrigin, serviceError } from "@/lib/http";
+import {
+  featureDisabledResponse,
+  isUnifiedRecruitmentEnabled,
+} from "@/lib/p3-flags";
+import { fetchWorkzoneRecruitmentProxy } from "@/lib/unified-recruitment";
+
+const previewSchema = z.strictObject({
+  action: z.literal("preview"),
+  applicantIds: z.array(z.string().trim().min(1).max(100)).min(1).max(25),
+  targetProjectId: z.string().trim().min(1).max(100).nullable().optional(),
+  targetProjectRole: z
+    .enum(["Contributor", "Lead", "QA", "Manager"])
+    .optional()
+    .default("Contributor"),
+  applicationMap: z.record(z.string(), z.string().max(120)).optional(),
+});
+
+const confirmSchema = z.strictObject({
+  action: z.literal("confirm"),
+  applicantIds: z.array(z.string().trim().min(1).max(100)).min(1).max(25),
+  targetProjectId: z.string().trim().min(1).max(100).nullable().optional(),
+  targetProjectRole: z
+    .enum(["Contributor", "Lead", "QA", "Manager"])
+    .optional()
+    .default("Contributor"),
+  previewHash: z.string().regex(/^[a-f0-9]{64}$/),
+  confirmed: z.literal(true),
+  applicationMap: z.record(z.string(), z.string().max(120)).optional(),
+});
+
+const requestSchema = z.discriminatedUnion("action", [
+  previewSchema,
+  confirmSchema,
+]);
+
+export async function POST(request: NextRequest) {
+  try {
+    if (!isUnifiedRecruitmentEnabled()) {
+      return featureDisabledResponse("unified_recruitment");
+    }
+
+    if (!sameOrigin(request)) {
+      return fail("Request origin rejected.", 403);
+    }
+
+    const access = await adminAccess();
+    if (access.error) return access.error;
+
+    const body = requestSchema.parse(await request.json());
+    const targetPath =
+      body.action === "preview"
+        ? "/api/v1/recruitment/onboard/preview"
+        : "/api/v1/recruitment/onboard/confirm";
+
+    const payload =
+      body.action === "preview"
+        ? {
+            applicantIds: body.applicantIds,
+            targetProjectId: body.targetProjectId ?? null,
+            targetProjectRole: body.targetProjectRole,
+            applicationMap: body.applicationMap,
+          }
+        : {
+            applicantIds: body.applicantIds,
+            targetProjectId: body.targetProjectId ?? null,
+            targetProjectRole: body.targetProjectRole,
+            previewHash: body.previewHash,
+            confirmed: body.confirmed,
+            applicationMap: body.applicationMap,
+          };
+
+    const proxied = await fetchWorkzoneRecruitmentProxy(
+      targetPath,
+      "POST",
+      access.user!.id,
+      payload,
+    );
+    if (!proxied.ok) {
+      return NextResponse.json(
+        { error: proxied.error },
+        { status: proxied.status },
+      );
+    }
+
+    return NextResponse.json(proxied.data, {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return fail("Check onboarding request fields.", 400);
+    }
+    return serviceError(error);
+  }
+}

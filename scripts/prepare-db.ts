@@ -2,13 +2,21 @@
 // fall back to ephemeral filesystem storage in production.
 if (process.env.VERCEL_ENV === "preview") {
   const { execFileSync } = await import("node:child_process");
+  execFileSync(process.execPath, ["--import", "tsx", "--test", "tests/unified-recruitment.test.ts"], {
+    stdio: "inherit",
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: "test" },
+  });
   execFileSync("npm", ["run", "test:talent"], { stdio: "inherit" });
 }
 if (process.env.TURSO_DATABASE_URL) {
   const { migrate } = await import("drizzle-orm/libsql/migrator");
   const { db } = await import("../lib/db");
   await migrate(db(), { migrationsFolder: "./drizzle" });
-  console.log("Database migrations applied.");
+  const objects = await db().$client.execute(
+    "SELECT name FROM sqlite_master WHERE name IN ('careers_onboarding_sync','careers_workzone_inbox_events','idx_careers_onboarding_status','idx_careers_wz_inbox_applicant')"
+  );
+  if (objects.rows.length !== 4) throw new Error("Careers migration 0014 is incomplete");
+  console.log("Database migrations applied. Careers migration 0014 verified.");
   if (process.env.VERCEL_ENV === "production" && process.env.P5_WORKFORCE_ENABLED === "1") {
     // Verify the directory migration without logging individual applicant information.
     const result = await db().$client.execute(
