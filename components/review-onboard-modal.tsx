@@ -16,6 +16,8 @@ type PreviewItem = {
   fullName: string;
   email: string;
   eligible: boolean;
+  reuseVerified?: boolean;
+  unsignedContracts?: number;
   resolution: "new_pending_account" | "existing_verified_link" | "conflict_ambiguous" | "blocked";
   existingWorkzoneUserId: string | null;
   emailVerified: boolean;
@@ -49,7 +51,7 @@ const ONBOARDING_LABELS: Record<string, string> = {
 
 const RESOLUTION_LABELS: Record<PreviewItem["resolution"], string> = {
   new_pending_account: "New pending account",
-  existing_verified_link: "Link existing verified account",
+  existing_verified_link: "Existing employee",
   conflict_ambiguous: "Blocked: ambiguous match",
   blocked: "Blocked",
 };
@@ -57,6 +59,7 @@ const RESOLUTION_LABELS: Record<PreviewItem["resolution"], string> = {
 export function ReviewOnboardButton({
   applicantId,
   applicantName,
+  shortlisted,
   applicationId,
   onboardingStatus,
   onboardingProjectName,
@@ -64,6 +67,7 @@ export function ReviewOnboardButton({
 }: {
   applicantId: string;
   applicantName: string;
+  shortlisted: boolean;
   applicationId: string;
   onboardingStatus?: string | null;
   onboardingProjectName?: string | null;
@@ -147,6 +151,13 @@ export function ReviewOnboardButton({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not start onboarding.");
+      if (data.results?.[0]?.status === "employee_review") {
+        toast.success("Employee review saved. Current access is unchanged. Complete any remaining requirements in Workzone.");
+        setOpen(false);
+        setPreview(null);
+        onDone?.();
+        return;
+      }
       if (data.results?.[0]?.mailState !== "sent" && data.results?.[0]?.mailState !== "mock_sent") {
         setPreview(null);
         onDone?.();
@@ -167,7 +178,7 @@ export function ReviewOnboardButton({
 
   const activeOnboarding =
     onboardingStatus &&
-    !["expired", "failed", "withdrawn", "cancelled"].includes(onboardingStatus);
+    !["expired", "failed", "withdrawn", "cancelled", "active_assigned"].includes(onboardingStatus);
 
   return (
     <>
@@ -177,13 +188,13 @@ export function ReviewOnboardButton({
           {onboardingProjectName ? ` · ${onboardingProjectName}` : ""}
         </small>
       )}
-      {!activeOnboarding && (
+      {shortlisted && !activeOnboarding && (
         <button
           type="button"
           className="button small"
           onClick={() => void openModal()}
         >
-          <UserPlus size={14} aria-hidden="true" /> Review &amp; Onboard
+          <UserPlus size={14} aria-hidden="true" /> {onboardingStatus === "active_assigned" ? "Review additional project" : "Review & Onboard"}
         </button>
       )}
 
@@ -205,7 +216,7 @@ export function ReviewOnboardButton({
               <div>
                 <h2 id={`onboard-title-${applicationId}`}>Review &amp; Onboard</h2>
                 <p className="text-sm text-muted">
-                  {applicantName} · One secure single-use invitation link (no temporary password)
+                  {applicantName} · Review identity and remaining requirements
                 </p>
               </div>
               <button
@@ -268,9 +279,8 @@ export function ReviewOnboardButton({
 
               <p className="text-xs text-muted">
                 <ShieldCheck size={13} className="inline mr-1" aria-hidden="true" />
-                Approving creates a pending Workzone record (or links an already-verified binding).
-                Actual project access stays blocked until mailbox proof, password setup, contract
-                signature, and final activation gates pass.
+                Existing employees keep their current access, password and signed contracts.
+                Only missing requirements and approval for the new assignment remain.
               </p>
 
               {error && (
@@ -298,6 +308,9 @@ export function ReviewOnboardButton({
                         verified: {item.emailVerified ? "Yes" : "No (link will verify)"} · Consent:{" "}
                         {item.consentCurrent ? "Current" : "Missing/invalid"}
                       </div>
+                      {item.reuseVerified && <p>Verified account. No invitation will be sent. {item.unsignedContracts ? `${item.unsignedContracts} unsigned agreement(s) remain.` : "Ready for administrator review."}</p>}
+                      {item.blockers.includes("existing_email_unlinked_requires_binding") &&
+                        <p>Open Team → Recruitment in Workzone to review and link the employee first.</p>}
                       {item.blockers.length > 0 && (
                         <div className="text-xs text-red-600">
                           Blockers: {item.blockers.join(", ")}
@@ -346,7 +359,7 @@ export function ReviewOnboardButton({
                         Sending…
                       </>
                     ) : (
-                      preview.canIssueInvitation ? "Confirm & Send Onboarding Link" : "Preview only · Invitations paused"
+                      preview.items[0]?.reuseVerified ? "Confirm employee review" : preview.canIssueInvitation ? "Confirm & Send Onboarding Link" : "Preview only · Invitations paused"
                     )}
                   </button>
                 )}
