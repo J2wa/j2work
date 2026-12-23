@@ -138,7 +138,7 @@ function computeApplicantRow(row: Record<string, unknown>): RecruitmentApplicant
 
   const blockingOnboarding =
     onboardingStatus !== null &&
-    !["expired", "failed", "withdrawn", "cancelled"].includes(onboardingStatus);
+    !["expired", "failed", "withdrawn", "cancelled", "active_assigned"].includes(onboardingStatus);
 
   // Unverified email is informational/tracked as a gate; candidate proves mailbox
   // control via the single-use onboarding link without blocking invitation issuance.
@@ -457,6 +457,17 @@ export async function applyWorkzoneOnboardingEvent(rawInput: unknown) {
       args: [applicantId],
     });
     const existingSync = syncRes.rows[0];
+    // Do not let a delayed retry from a previous project replace the current review.
+    if (existingSync && String(existingSync.onboarding_id) !== onboardingId) {
+      const prior = await tx.execute({
+        sql: "SELECT 1 FROM careers_workzone_inbox_events WHERE applicant_id=? AND onboarding_id=? LIMIT 1",
+        args: [applicantId, onboardingId],
+      });
+      if (prior.rows.length) {
+        await tx.commit();
+        return { ok: true as const, status: "stale" as const };
+      }
+    }
     if (
       existingSync &&
       String(existingSync.onboarding_id) === onboardingId &&
@@ -484,9 +495,9 @@ export async function applyWorkzoneOnboardingEvent(rawInput: unknown) {
               workzone_user_id = COALESCE(excluded.workzone_user_id, careers_onboarding_sync.workzone_user_id),
               onboarding_status = excluded.onboarding_status,
               status_reason = excluded.status_reason,
-              target_project_id = COALESCE(excluded.target_project_id, careers_onboarding_sync.target_project_id),
-              target_project_name = COALESCE(excluded.target_project_name, careers_onboarding_sync.target_project_name),
-              target_project_role = COALESCE(excluded.target_project_role, careers_onboarding_sync.target_project_role),
+              target_project_id = CASE WHEN excluded.onboarding_id = careers_onboarding_sync.onboarding_id THEN COALESCE(excluded.target_project_id, careers_onboarding_sync.target_project_id) ELSE excluded.target_project_id END,
+              target_project_name = CASE WHEN excluded.onboarding_id = careers_onboarding_sync.onboarding_id THEN COALESCE(excluded.target_project_name, careers_onboarding_sync.target_project_name) ELSE excluded.target_project_name END,
+              target_project_role = CASE WHEN excluded.onboarding_id = careers_onboarding_sync.onboarding_id THEN COALESCE(excluded.target_project_role, careers_onboarding_sync.target_project_role) ELSE excluded.target_project_role END,
               last_sequence = excluded.last_sequence,
               updated_at = excluded.updated_at`,
       args: [

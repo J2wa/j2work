@@ -248,6 +248,7 @@ export function ApplicationActions({
         applicantId &&
         (status === "shortlisted" || Boolean(onboardingStatus)) && (
           <ReviewOnboardButton
+            shortlisted={status === "shortlisted"}
             applicantId={applicantId}
             applicantName={applicantName}
             applicationId={id}

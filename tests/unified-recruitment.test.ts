@@ -323,6 +323,20 @@ test("service auth, privacy filtering, email verification sync, hired gate, dedu
       .where(eq(applications.id, "application-ana-1"));
     assert.equal(appRow.status, "hired");
 
+    const followup = {
+      schemaVersion: "1.0", id: "evt_new_project", source: "aces-workzone",
+      type: "workzone.onboarding.ready_for_activation",
+      recordIds: { applicantId: "app-shortlisted", onboardingId: "ob-2", workzoneUserId: "wz-ana", projectId: "proj-2" },
+      sequence: 1, occurredAt: new Date().toISOString(),
+      payload: { onboardingState: "ready_for_activation", targetProjectName: "Second project" },
+    };
+    assert.equal((await applyWorkzoneOnboardingEvent(followup)).status, "applied");
+    assert.equal((await applyWorkzoneOnboardingEvent({
+      ...followup, id: "evt_delayed", sequence: 4,
+      recordIds: { ...followup.recordIds, onboardingId: "ob-1" },
+    })).status, "stale");
+    assert.equal((await getRecruitmentApplicant("app-shortlisted"))?.onboarding?.targetProjectName,"Second project");
+
     // Cross-origin calls to admin onboard proxy rejected with 403
     const crossOriginOnboard = await postAdminOnboardRoute(
       new NextRequest("http://localhost:3000/api/admin/recruitment/onboard", {
