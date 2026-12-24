@@ -8,6 +8,10 @@ import {
   describeWorkzoneReason,
   type WorkzoneAccountDetectionItem,
 } from "@/lib/workzone-account-status-shared";
+import {
+  OnboardingEmailPreviewPanel,
+  type OnboardingPreviewCandidate,
+} from "./onboarding-email-preview";
 
 type WorkzoneProject = {
   id: string;
@@ -16,22 +20,13 @@ type WorkzoneProject = {
   status: string;
 };
 
-type PreviewItem = {
-  applicantId: string;
-  fullName: string;
-  email: string;
-  eligible: boolean;
-  reuseVerified?: boolean;
-  unsignedContracts?: number;
-  resolution: string;
-  emailVerified: boolean;
-  consentCurrent: boolean;
-  blockers: string[];
-};
+type PreviewItem = OnboardingPreviewCandidate;
 
 type PreviewResponse = {
   previewHash: string;
   canIssueInvitation: boolean;
+  deliveryChannel?: string;
+  adminNote?: string | null;
   targetProjectId: string | null;
   targetProjectName: string | null;
   targetProjectRole: string;
@@ -61,6 +56,7 @@ export function ReviewExistingAccountModal({
   const [targetProjectRole, setTargetProjectRole] = useState<
     "Contributor" | "Lead" | "QA" | "Manager"
   >("Contributor");
+  const [adminNote, setAdminNote] = useState("");
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
 
   const effectiveApplicationId = applicationId ?? item.shortlistedApplicationId ?? null;
@@ -143,6 +139,7 @@ export function ReviewExistingAccountModal({
           targetProjectId,
           targetProjectRole,
           applicationMap: { [item.applicantId]: effectiveApplicationId },
+          ...(adminNote.trim() ? { adminNote: adminNote.trim() } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -171,13 +168,29 @@ export function ReviewExistingAccountModal({
           previewHash: preview.previewHash,
           confirmed: true,
           applicationMap: { [item.applicantId]: effectiveApplicationId },
+          ...(adminNote.trim() ? { adminNote: adminNote.trim() } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not save project assignment review.");
-      toast.success(
-        "Project assignment review saved for existing Workzone employee. No password reset or duplicate account created.",
-      );
+      const result = data.results?.[0];
+      if (result?.mailState === "failed") {
+        toast.warning(
+          `Action saved, but email notification failed (${result.mailError || "delivery_failed"}). Review the Workzone pipeline.`,
+        );
+      } else if (result?.status === "assigned_existing_employee") {
+        toast.success(
+          `Project assigned directly! Confirmation email status: ${result.mailState || "sent"}. Existing credentials and contracts preserved.`,
+        );
+      } else if (result?.status === "agreement_requested") {
+        toast.success(
+          `Agreement completion notice sent (${result.mailState || "sent"}). Project access remains locked until required agreements are signed.`,
+        );
+      } else {
+        toast.success(
+          "Project assignment review saved for existing Workzone employee. No password reset or duplicate account created.",
+        );
+      }
       await onUpdated();
       onClose();
     } catch (err) {
@@ -196,7 +209,7 @@ export function ReviewExistingAccountModal({
       }}
     >
       <div
-        className="email-modal wz-review-modal"
+        className="email-modal wz-review-modal wz-preview-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="wz-review-existing-title"
@@ -403,27 +416,50 @@ export function ReviewExistingAccountModal({
                     </label>
                   </div>
 
+                  <label className="field">
+                    Optional admin welcome note (plain text only)
+                    <textarea
+                      rows={2}
+                      maxLength={600}
+                      disabled={busy}
+                      value={adminNote}
+                      placeholder="Optional note. Do not include client-confidential names, rates, or unconfirmed start dates."
+                      onChange={(e) => {
+                        setAdminNote(e.target.value);
+                        setPreview(null);
+                      }}
+                    />
+                  </label>
+
                   {preview && (
-                    <div className="rounded border p-3 text-sm space-y-1">
-                      <strong>Assignment preview</strong>
-                      <p className="text-xs text-muted">
-                        {preview.eligibleCount} eligible · {preview.blockedCount} blocked
-                        {preview.targetProjectName
-                          ? ` · ${preview.targetProjectName} (${preview.targetProjectRole})`
-                          : ""}
-                      </p>
-                      {preview.items.map((p) => (
-                        <div key={p.applicantId} className="text-xs">
-                          {p.reuseVerified
-                            ? `Verified employee reused. No invitation email sent. ${p.unsignedContracts ? `${p.unsignedContracts} unsigned contract(s) remain.` : "Ready for administrator activation."}`
-                            : null}
-                          {p.blockers.length > 0 && (
-                            <div className="text-red-600">
-                              Blockers: {p.blockers.join(", ")}
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                    <div className="space-y-3">
+                      <div className="rounded border p-3 text-sm space-y-1">
+                        <strong>Assignment preview</strong>
+                        <p className="text-xs text-muted">
+                          {preview.eligibleCount} eligible · {preview.blockedCount} blocked
+                          {preview.targetProjectName
+                            ? ` · ${preview.targetProjectName} (${preview.targetProjectRole})`
+                            : ""}
+                        </p>
+                        {preview.items.map((p) => (
+                          <div key={p.applicantId} className="text-xs">
+                            {p.reuseVerified
+                              ? p.directAssignmentEligible
+                                ? "Eligible for direct assignment. Confirmation email sends only after assignment succeeds."
+                                : `Agreement required before activation${p.unsignedContracts ? ` (${p.unsignedContracts} unsigned contract(s) remain)` : ""}. An agreement-completion notice will be sent instead of granting active access.`
+                              : null}
+                            {p.blockers.length > 0 && (
+                              <div className="text-red-600">
+                                Blockers: {p.blockers.join(", ")}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      <OnboardingEmailPreviewPanel
+                        items={preview.items}
+                        deliveryChannel={preview.deliveryChannel}
+                      />
                     </div>
                   )}
 
@@ -435,7 +471,7 @@ export function ReviewExistingAccountModal({
                         disabled={busy || !targetProjectId}
                         onClick={() => void runAssignmentPreview()}
                       >
-                        {busy ? "Checking…" : "Preview assignment"}
+                        {busy ? "Building preview…" : "Preview assignment & email"}
                       </button>
                     ) : (
                       <button
@@ -444,7 +480,11 @@ export function ReviewExistingAccountModal({
                         disabled={busy || preview.eligibleCount === 0}
                         onClick={() => void confirmAssignmentReview()}
                       >
-                        {busy ? "Saving…" : "Confirm employee review"}
+                        {busy
+                          ? "Saving…"
+                          : preview.items[0]?.directAssignmentEligible
+                            ? "Confirm Assignment & Send Confirmation"
+                            : "Request Agreement & Send Notice"}
                       </button>
                     )}
                   </div>

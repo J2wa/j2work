@@ -29,6 +29,7 @@ export type AdminApplicationRow = {
   applicantId: string;
   name: string;
   email: string;
+  emailVerified?: boolean;
   phone: string;
   title: string;
   resumeUrl: string;
@@ -242,6 +243,13 @@ export function AdminApplicationsBoard({
                       <strong>{a.name}</strong>
                       <span>{a.email}</span>
                       {a.phone && <span>{a.phone}</span>}
+                      {a.emailVerified !== undefined && (
+                        <small
+                          className={`wz-email-verify-pill ${a.emailVerified ? "is-verified" : "is-unverified"}`}
+                        >
+                          {a.emailVerified ? "Email verified" : "Email unverified"}
+                        </small>
+                      )}
                     </td>
                     <td data-label="Job / resume">
                       <strong>{a.title}</strong>

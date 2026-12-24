@@ -3,6 +3,10 @@
 import { useState } from "react";
 import { LoaderCircle, ShieldCheck, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
+import {
+  OnboardingEmailPreviewPanel,
+  type OnboardingPreviewCandidate,
+} from "./onboarding-email-preview";
 
 type WorkzoneProject = {
   id: string;
@@ -11,28 +15,21 @@ type WorkzoneProject = {
   status: string;
 };
 
-type PreviewItem = {
-  applicantId: string;
-  fullName: string;
-  email: string;
-  eligible: boolean;
-  reuseVerified?: boolean;
-  unsignedContracts?: number;
-  resolution: "new_pending_account" | "existing_verified_link" | "conflict_ambiguous" | "blocked";
+type PreviewItem = OnboardingPreviewCandidate & {
   existingWorkzoneUserId: string | null;
-  emailVerified: boolean;
-  consentCurrent: boolean;
-  blockers: string[];
 };
 
 type PreviewResponse = {
   previewHash: string;
   canIssueInvitation: boolean;
+  deliveryChannel?: string;
+  adminNote?: string | null;
   targetProjectId: string | null;
   targetProjectName: string | null;
   targetProjectRole: string;
   eligibleCount: number;
   blockedCount: number;
+  skippedCount?: number;
   items: PreviewItem[];
 };
 
@@ -49,12 +46,34 @@ const ONBOARDING_LABELS: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
-const RESOLUTION_LABELS: Record<PreviewItem["resolution"], string> = {
+const RESOLUTION_LABELS: Record<string, string> = {
   new_pending_account: "New pending account",
   existing_verified_link: "Existing employee",
   conflict_ambiguous: "Blocked: ambiguous match",
   blocked: "Blocked",
 };
+
+const BLOCKER_LABELS: Record<string, string> = {
+  account_banned: "Account banned",
+  consent_withdrawn: "Consent withdrawn",
+  consent_missing_or_legacy: "Consent needs update",
+  ambiguous_identity: "Ambiguous identity — admin resolution required",
+  not_shortlisted: "Application not shortlisted",
+  duplicate_active_onboarding: "Onboarding already in progress",
+  pending_identity_link_approval: "Identity link approval pending",
+  linked_account_unavailable: "Linked account unavailable",
+  reserved_or_admin_email_conflict: "Reserved or admin email conflict",
+  existing_email_unlinked_requires_binding:
+    "Existing employee email — review and bind account first",
+  careers_record_unavailable: "Careers record unavailable",
+  select_additional_project: "Select a target project",
+  already_assigned_to_project: "Already assigned to this project",
+  application_already_activated: "Application already activated",
+};
+
+function formatOnboardingBlocker(code: string) {
+  return BLOCKER_LABELS[code] || code.replaceAll("_", " ");
+}
 
 export function ReviewOnboardButton({
   applicantId,
@@ -83,12 +102,14 @@ export function ReviewOnboardButton({
   const [targetProjectRole, setTargetProjectRole] = useState<
     "Contributor" | "Lead" | "QA" | "Manager"
   >("Contributor");
+  const [adminNote, setAdminNote] = useState("");
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function openModal() {
     setPreview(null);
+    setAdminNote("");
     setError("");
     setProjectsError("");
     setLoadingProjects(true);
@@ -121,6 +142,7 @@ export function ReviewOnboardButton({
           targetProjectId: targetProjectId || null,
           targetProjectRole,
           applicationMap: { [applicantId]: applicationId },
+          ...(adminNote.trim() ? { adminNote: adminNote.trim() } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -149,24 +171,48 @@ export function ReviewOnboardButton({
           previewHash: preview.previewHash,
           confirmed: true,
           applicationMap: { [applicantId]: applicationId },
+          ...(adminNote.trim() ? { adminNote: adminNote.trim() } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not start onboarding.");
-      if (data.results?.[0]?.status === "employee_review") {
-        toast.success("Employee review saved. Current access is unchanged. Complete any remaining requirements in Workzone.");
+      const result = data.results?.[0];
+      if (result?.status === "assigned_existing_employee") {
+        toast.success(
+          `Direct assignment confirmed for ${applicantName}. Confirmation email status: ${result.mailState || "sent"}.`,
+        );
         setOpen(false);
         setPreview(null);
         onDone?.();
         return;
       }
-      if (data.results?.[0]?.mailState !== "sent" && data.results?.[0]?.mailState !== "mock_sent") {
+      if (result?.status === "agreement_requested") {
+        toast.success(
+          `Agreement notice sent to ${applicantName}. Project access stays locked until the required agreement is signed.`,
+        );
+        setOpen(false);
         setPreview(null);
         onDone?.();
-        throw new Error("Invitation delivery was not confirmed. Check the Workzone pipeline before retrying.");
+        return;
+      }
+      if (result?.status === "employee_review") {
+        toast.success(
+          "Employee review saved. Current access is unchanged. Complete any remaining requirements in Workzone.",
+        );
+        setOpen(false);
+        setPreview(null);
+        onDone?.();
+        return;
+      }
+      if (result?.mailState !== "sent" && result?.mailState !== "mock_sent") {
+        setPreview(null);
+        onDone?.();
+        throw new Error(
+          `Email delivery failed (${result?.mailError || result?.mailState || "unconfirmed"}). Check the Workzone pipeline before retrying.`,
+        );
       }
       toast.success(
-        `Onboarding invitation prepared for ${applicantName}. Project access stays blocked until all gates pass.`,
+        `Onboarding invitation sent to ${applicantName} (${result.mailState}). Project access stays blocked until all gates pass.`,
       );
       setOpen(false);
       setPreview(null);
@@ -183,6 +229,14 @@ export function ReviewOnboardButton({
     !["expired", "failed", "withdrawn", "cancelled", "active_assigned"].includes(onboardingStatus);
   const blockedByExistingDetection =
     Boolean(workzoneStatus) && workzoneStatus !== "no_existing_account";
+  const firstPreviewItem = preview?.items[0];
+  const confirmLabel = firstPreviewItem?.reuseVerified
+    ? firstPreviewItem.directAssignmentEligible
+      ? "Confirm Assignment & Send Confirmation"
+      : "Request Agreement & Send Notice"
+    : preview?.canIssueInvitation
+      ? "Confirm & Send Onboarding Link"
+      : "Preview only · Invitations paused";
 
   return (
     <>
@@ -198,7 +252,8 @@ export function ReviewOnboardButton({
           className="button small"
           onClick={() => void openModal()}
         >
-          <UserPlus size={14} aria-hidden="true" /> {onboardingStatus === "active_assigned" ? "Review additional project" : "Review & Onboard"}
+          <UserPlus size={14} aria-hidden="true" />{" "}
+          {onboardingStatus === "active_assigned" ? "Review additional project" : "Review & Onboard"}
         </button>
       )}
 
@@ -211,7 +266,7 @@ export function ReviewOnboardButton({
           }}
         >
           <div
-            className="email-modal"
+            className="email-modal wz-preview-modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby={`onboard-title-${applicationId}`}
@@ -220,7 +275,7 @@ export function ReviewOnboardButton({
               <div>
                 <h2 id={`onboard-title-${applicationId}`}>Review &amp; Onboard</h2>
                 <p className="text-sm text-muted">
-                  {applicantName} · Review identity and remaining requirements
+                  {applicantName} · Review identity, gates, and rendered email before sending
                 </p>
               </div>
               <button
@@ -281,10 +336,25 @@ export function ReviewOnboardButton({
                 </label>
               </div>
 
+              <label className="field">
+                Optional admin welcome note (included in preview &amp; email; plain text only)
+                <textarea
+                  rows={2}
+                  maxLength={600}
+                  disabled={busy}
+                  value={adminNote}
+                  placeholder="Optional welcome message. Do not include client-confidential names, rates, or unconfirmed start dates."
+                  onChange={(e) => {
+                    setAdminNote(e.target.value);
+                    setPreview(null);
+                  }}
+                />
+              </label>
+
               <p className="text-xs text-muted">
                 <ShieldCheck size={13} className="inline mr-1" aria-hidden="true" />
-                Existing employees keep their current access, password and signed contracts.
-                Only missing requirements and approval for the new assignment remain.
+                Verified recipient email and single-use onboarding link cannot be overridden.
+                Existing employees keep their current access, password, and signed contracts.
               </p>
 
               {error && (
@@ -294,34 +364,46 @@ export function ReviewOnboardButton({
               )}
 
               {preview && (
-                <div className="rounded border p-3 text-sm space-y-2" aria-label="Onboarding preview">
-                  <strong>Preview proposed changes</strong>
-                  <p className="text-xs text-muted">
-                    {preview.eligibleCount} eligible · {preview.blockedCount} blocked
-                    {preview.targetProjectName
-                      ? ` · Target: ${preview.targetProjectName} (${preview.targetProjectRole})`
-                      : " · Account onboarding only"}
-                  </p>
-                  {preview.items.map((item) => (
-                    <div key={item.applicantId} className="border-t pt-2 space-y-1">
-                      <div>
-                        <strong>{item.fullName}</strong> ({item.email})
-                      </div>
-                      <div className="text-xs">
-                        Resolution: <strong>{RESOLUTION_LABELS[item.resolution]}</strong> · Email
-                        verified: {item.emailVerified ? "Yes" : "No (link will verify)"} · Consent:{" "}
-                        {item.consentCurrent ? "Current" : "Missing/invalid"}
-                      </div>
-                      {item.reuseVerified && <p>Verified account. No invitation will be sent. {item.unsignedContracts ? `${item.unsignedContracts} unsigned agreement(s) remain.` : "Ready for administrator review."}</p>}
-                      {item.blockers.includes("existing_email_unlinked_requires_binding") &&
-                        <p>Open Team → Recruitment in Workzone to review and link the employee first.</p>}
-                      {item.blockers.length > 0 && (
-                        <div className="text-xs text-red-600">
-                          Blockers: {item.blockers.join(", ")}
+                <div className="space-y-3" aria-label="Onboarding preview">
+                  <div className="rounded border p-3 text-sm space-y-2">
+                    <strong>Eligibility summary</strong>
+                    <p className="text-xs text-muted">
+                      {preview.eligibleCount} eligible · {preview.blockedCount} blocked
+                      {preview.targetProjectName
+                        ? ` · Target: ${preview.targetProjectName} (${preview.targetProjectRole})`
+                        : " · Account onboarding only"}
+                    </p>
+                    {preview.items.map((item) => (
+                      <div key={item.applicantId} className="border-t pt-2 space-y-1">
+                        <div>
+                          <strong>{item.fullName}</strong> ({item.email})
                         </div>
-                      )}
-                    </div>
-                  ))}
+                        <div className="text-xs">
+                          Resolution: <strong>{RESOLUTION_LABELS[item.resolution] || item.resolution}</strong> · Email
+                          verified: {item.emailVerified ? "Yes" : "No (single-use link will verify both systems)"} · Consent:{" "}
+                          {item.consentCurrent ? "Current" : "Missing/invalid"}
+                        </div>
+                        {item.reuseVerified && (
+                          <p className="text-xs">
+                            {item.directAssignmentEligible
+                              ? "Verified existing employee is eligible for direct assignment. Confirmation email sends only after assignment succeeds."
+                              : `Verified existing employee requires additional step(s) before activation${item.unsignedContracts ? ` (${item.unsignedContracts} unsigned agreement(s))` : ""}. An agreement-completion notice will be sent instead of confirming active access.`}
+                          </p>
+                        )}
+                        {item.blockers.length > 0 && (
+                          <div className="text-xs text-red-600">
+                            Blockers: {item.blockers.map(formatOnboardingBlocker).join(", ")}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  <OnboardingEmailPreviewPanel
+                    items={preview.items}
+                    deliveryChannel={preview.deliveryChannel}
+                    formatBlocker={formatOnboardingBlocker}
+                  />
                 </div>
               )}
 
@@ -344,10 +426,10 @@ export function ReviewOnboardButton({
                     {busy ? (
                       <>
                         <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />{" "}
-                        Checking…
+                        Building preview…
                       </>
                     ) : (
-                      "Preview changes"
+                      "Preview changes & email"
                     )}
                   </button>
                 ) : (
@@ -363,7 +445,7 @@ export function ReviewOnboardButton({
                         Sending…
                       </>
                     ) : (
-                      preview.items[0]?.reuseVerified ? "Confirm employee review" : preview.canIssueInvitation ? "Confirm & Send Onboarding Link" : "Preview only · Invitations paused"
+                      confirmLabel
                     )}
                   </button>
                 )}
@@ -397,6 +479,7 @@ export function BatchReviewOnboardModal({
   const [targetProjectRole, setTargetProjectRole] = useState<
     "Contributor" | "Lead" | "QA" | "Manager"
   >("Contributor");
+  const [adminNote, setAdminNote] = useState("");
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -442,6 +525,7 @@ export function BatchReviewOnboardModal({
           targetProjectId: targetProjectId || null,
           targetProjectRole,
           ...(Object.keys(applicationMap).length ? { applicationMap } : {}),
+          ...(adminNote.trim() ? { adminNote: adminNote.trim() } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -470,16 +554,26 @@ export function BatchReviewOnboardModal({
           previewHash: preview.previewHash,
           confirmed: true,
           ...(Object.keys(applicationMap).length ? { applicationMap } : {}),
+          ...(adminNote.trim() ? { adminNote: adminNote.trim() } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not start batch onboarding.");
       const invited = Number(data.invited ?? 0);
+      const assignedExisting = Number(data.assignedExisting ?? 0);
+      const agreementRequested = Number(data.agreementRequested ?? 0);
       const failed = Number(data.failed ?? 0);
+      const parts = [
+        invited > 0 ? `${invited} invitation(s) sent` : "",
+        assignedExisting > 0 ? `${assignedExisting} existing assigned` : "",
+        agreementRequested > 0 ? `${agreementRequested} agreement notice(s) sent` : "",
+        failed > 0 ? `${failed} failed delivery` : "",
+      ].filter(Boolean);
+      const summary = parts.join(" · ") || "Batch onboarding completed.";
       if (failed > 0) {
-        toast.warning(`${invited} invitation(s) sent · ${failed} failed delivery.`);
+        toast.warning(summary);
       } else {
-        toast.success(`${invited} onboarding invitation(s) prepared safely.`);
+        toast.success(summary);
       }
       onDone?.();
       onClose();
@@ -499,7 +593,7 @@ export function BatchReviewOnboardModal({
       }}
     >
       <div
-        className="email-modal wz-review-modal"
+        className="email-modal wz-preview-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="batch-onboard-title"
@@ -509,7 +603,7 @@ export function BatchReviewOnboardModal({
             <span className="eyebrow">Workzone Onboarding</span>
             <h2 id="batch-onboard-title">Review &amp; Onboard Selected ({batchList.length})</h2>
             <p className="text-sm text-muted">
-              Only applicants confirmed with no existing Workzone account are included.
+              Review each recipient&apos;s personalized email preview and any skipped accounts before confirming.
             </p>
           </div>
           <button
@@ -574,6 +668,21 @@ export function BatchReviewOnboardModal({
             </label>
           </div>
 
+          <label className="field">
+            Optional admin welcome note (applied to each eligible email; plain text only)
+            <textarea
+              rows={2}
+              maxLength={600}
+              disabled={busy}
+              value={adminNote}
+              placeholder="Optional welcome message. Do not include client-confidential names, rates, or unconfirmed start dates."
+              onChange={(e) => {
+                setAdminNote(e.target.value);
+                setPreview(null);
+              }}
+            />
+          </label>
+
           <div className="rounded border p-3 text-xs space-y-1 max-h-40 overflow-auto">
             {batchList.map((a) => (
               <div key={a.applicantId}>
@@ -589,27 +698,21 @@ export function BatchReviewOnboardModal({
           )}
 
           {preview && (
-            <div className="rounded border p-3 text-sm space-y-2" aria-label="Batch onboarding preview">
-              <strong>Preview proposed changes</strong>
-              <p className="text-xs text-muted">
-                {preview.eligibleCount} eligible · {preview.blockedCount} blocked
-                {preview.targetProjectName
-                  ? ` · Target: ${preview.targetProjectName} (${preview.targetProjectRole})`
-                  : " · Account onboarding only"}
-              </p>
-              <div className="max-h-56 overflow-auto space-y-2">
-                {preview.items.map((item) => (
-                  <div key={item.applicantId} className="border-t pt-2 text-xs space-y-1">
-                    <div>
-                      <strong>{item.fullName}</strong> ({item.email}) ·{" "}
-                      <strong>{RESOLUTION_LABELS[item.resolution]}</strong>
-                    </div>
-                    {item.blockers.length > 0 && (
-                      <div className="text-red-600">Blockers: {item.blockers.join(", ")}</div>
-                    )}
-                  </div>
-                ))}
+            <div className="space-y-3" aria-label="Batch onboarding preview">
+              <div className="rounded border p-3 text-sm space-y-2">
+                <strong>Batch eligibility summary</strong>
+                <p className="text-xs text-muted">
+                  {preview.eligibleCount} eligible · {preview.blockedCount} skipped/unresolved
+                  {preview.targetProjectName
+                    ? ` · Target: ${preview.targetProjectName} (${preview.targetProjectRole})`
+                    : " · Account onboarding only"}
+                </p>
               </div>
+              <OnboardingEmailPreviewPanel
+                items={preview.items}
+                deliveryChannel={preview.deliveryChannel}
+                formatBlocker={formatOnboardingBlocker}
+              />
             </div>
           )}
 
@@ -629,7 +732,7 @@ export function BatchReviewOnboardModal({
                 disabled={busy}
                 onClick={() => void runPreview()}
               >
-                {busy ? "Checking…" : "Preview batch changes"}
+                {busy ? "Building previews…" : "Preview batch & emails"}
               </button>
             ) : (
               <button

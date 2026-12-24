@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { adminAccess } from "@/lib/admin";
+import { applicantEmailConfiguration } from "@/lib/email";
 import { fail, sameOrigin, serviceError } from "@/lib/http";
+import { DEFAULT_RECRUITMENT_REPLY_TO } from "@/lib/onboarding-email-templates";
 import {
   featureDisabledResponse,
   isUnifiedRecruitmentEnabled,
@@ -18,6 +20,7 @@ const previewSchema = z.strictObject({
     .optional()
     .default("Contributor"),
   applicationMap: z.record(z.string(), z.string().max(120)).optional(),
+  adminNote: z.string().max(600).nullable().optional(),
 });
 
 const confirmSchema = z.strictObject({
@@ -31,6 +34,7 @@ const confirmSchema = z.strictObject({
   previewHash: z.string().regex(/^[a-f0-9]{64}$/),
   confirmed: z.literal(true),
   applicationMap: z.record(z.string(), z.string().max(120)).optional(),
+  adminNote: z.string().max(600).nullable().optional(),
 });
 
 const requestSchema = z.discriminatedUnion("action", [
@@ -64,6 +68,7 @@ export async function POST(request: NextRequest) {
             targetProjectId: body.targetProjectId ?? null,
             targetProjectRole: body.targetProjectRole,
             applicationMap: body.applicationMap,
+            ...(body.adminNote !== undefined ? { adminNote: body.adminNote } : {}),
           }
         : {
             applicantIds: body.applicantIds,
@@ -72,6 +77,7 @@ export async function POST(request: NextRequest) {
             previewHash: body.previewHash,
             confirmed: body.confirmed,
             applicationMap: body.applicationMap,
+            ...(body.adminNote !== undefined ? { adminNote: body.adminNote } : {}),
           };
 
     const proxied = await fetchWorkzoneRecruitmentProxy(
@@ -109,6 +115,8 @@ export async function POST(request: NextRequest) {
           ? {
               invited: summaryData.invited ?? 0,
               employeeReviews: summaryData.employeeReviews ?? 0,
+              assignedExisting: summaryData.assignedExisting ?? 0,
+              agreementRequested: summaryData.agreementRequested ?? 0,
               failed: summaryData.failed ?? 0,
             }
           : {}),
@@ -120,6 +128,31 @@ export async function POST(request: NextRequest) {
         { error: proxied.error },
         { status: proxied.status },
       );
+    }
+
+    // Enrich sender & reply-to metadata on read-only previews when Careers relay is configured.
+    if (body.action === "preview" && summaryData && Array.isArray(summaryData.items)) {
+      const mailConfig = applicantEmailConfiguration();
+      const replyTo =
+        process.env.CAREERS_RECRUITMENT_REPLY_TO?.trim() ||
+        process.env.CAREERS_ADMIN_EMAIL?.trim() ||
+        DEFAULT_RECRUITMENT_REPLY_TO;
+      const relayActive = summaryData.deliveryChannel === "careers_relay";
+      if (mailConfig?.from && relayActive) {
+        summaryData.items = summaryData.items.map((item) => {
+          if (!item || typeof item !== "object") return item;
+          const rec = item as Record<string, unknown>;
+          if (!rec.emailPreview || typeof rec.emailPreview !== "object") return item;
+          return {
+            ...rec,
+            emailPreview: {
+              ...(rec.emailPreview as Record<string, unknown>),
+              sender: mailConfig.from,
+              replyTo,
+            },
+          };
+        });
+      }
     }
 
     return NextResponse.json(proxied.data, {

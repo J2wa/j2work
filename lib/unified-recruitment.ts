@@ -452,6 +452,39 @@ export async function applyWorkzoneOnboardingEvent(rawInput: unknown) {
       return { ok: false as const, status: 404, code: "applicant_not_found" };
     }
 
+    const normalizedApplicantEmail = String(applicant.email).trim().toLowerCase();
+    const normalizedVerifiedEmail = (event.payload.verifiedEmail || "").trim().toLowerCase();
+
+    // Reject invalid/mismatched/ambiguous email verification events BEFORE mutating sync or applicant state.
+    if (event.type === "workzone.onboarding.email_verified") {
+      if (event.payload.emailVerifiedViaLink !== true) {
+        await tx.rollback();
+        return { ok: false as const, status: 409, code: "missing_link_proof" };
+      }
+      if (!normalizedVerifiedEmail || normalizedVerifiedEmail !== normalizedApplicantEmail) {
+        await tx.rollback();
+        return { ok: false as const, status: 409, code: "identity_email_mismatch" };
+      }
+      if (toBoolean(applicant.banned)) {
+        await tx.rollback();
+        return { ok: false as const, status: 409, code: "applicant_banned" };
+      }
+      const hasP5Profiles = await tx.execute({
+        sql: "SELECT 1 FROM sqlite_master WHERE type='table' AND name='p5_profiles' LIMIT 1",
+        args: [],
+      });
+      if (hasP5Profiles.rows.length > 0) {
+        const p5Row = await tx.execute({
+          sql: "SELECT ambiguous FROM p5_profiles WHERE applicant = ? LIMIT 1",
+          args: [applicantId],
+        });
+        if (p5Row.rows[0] && toBoolean(p5Row.rows[0].ambiguous)) {
+          await tx.rollback();
+          return { ok: false as const, status: 409, code: "ambiguous_identity" };
+        }
+      }
+    }
+
     const syncRes = await tx.execute({
       sql: "SELECT onboarding_id, last_sequence FROM careers_onboarding_sync WHERE applicant_id = ? LIMIT 1",
       args: [applicantId],
@@ -515,8 +548,7 @@ export async function applyWorkzoneOnboardingEvent(rawInput: unknown) {
     });
 
     let emailVerifiedSynced = false;
-    const normalizedApplicantEmail = String(applicant.email).trim().toLowerCase();
-    const normalizedVerifiedEmail = (event.payload.verifiedEmail || "").trim().toLowerCase();
+    let alreadyVerified = false;
     if (
       event.type === "workzone.onboarding.email_verified" &&
       event.payload.emailVerifiedViaLink === true &&
@@ -533,6 +565,21 @@ export async function applyWorkzoneOnboardingEvent(rawInput: unknown) {
                     updated_at = ?
                 WHERE id = ? AND email_verified = 0`,
           args: [nowMs, nextEligibilitySeq, nowMs, applicantId],
+        });
+        // Cancel any obsolete unconsumed Careers verification tokens/outbox rows so no duplicate verification is needed.
+        await tx.execute({
+          sql: `UPDATE email_verification_tokens
+                SET consumed_at = ?
+                WHERE applicant_id = ? AND consumed_at IS NULL`,
+          args: [nowMs, applicantId],
+        });
+        await tx.execute({
+          sql: `UPDATE mock_email_outbox
+                SET status = 'cancelled',
+                    cancelled_at = ?,
+                    cancel_reason = 'verified_via_workzone_onboarding_link'
+                WHERE applicant_id = ? AND kind = 'email_verification' AND status = 'queued'`,
+          args: [nowMs, applicantId],
         });
         await tx.execute({
           sql: `INSERT INTO careers_outbox_events
@@ -553,6 +600,8 @@ export async function applyWorkzoneOnboardingEvent(rawInput: unknown) {
           ],
         });
         emailVerifiedSynced = true;
+      } else {
+        alreadyVerified = true;
       }
     }
 
@@ -576,6 +625,7 @@ export async function applyWorkzoneOnboardingEvent(rawInput: unknown) {
       ok: true as const,
       status: "applied" as const,
       emailVerifiedSynced,
+      alreadyVerified,
       applicationMarkedHired,
       onboardingState: event.payload.onboardingState,
     };
