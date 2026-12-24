@@ -53,7 +53,7 @@ export const metadata: Metadata = {
     siteName: "ACES Careers",
     title: "ACES Careers — Open Roles & Specialist Opportunities",
     description:
-      "Join vetted clinicians, lawyers, engineers, linguists, and multimodal evaluators shaping reliable AI. Transparent PHP & USD rates.",
+      "Join vetted clinicians, lawyers, engineers, linguists, and multimodal evaluators shaping reliable AI. Explore open roles and specialist projects.",
     images: [
       {
         url: "/og-image.png",

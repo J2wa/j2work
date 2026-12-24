@@ -1,3 +1,4 @@
+import { HomeSectionLink } from "./home-section-link";
 import { PublicNavigation } from "./public-navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -61,7 +62,7 @@ export function EcosystemBar() {
           title="ACES Intelligence"
           aria-label="ACES Intelligence main website"
         >
-          ACES Intelligence
+          ACES<span className="eco-extra">&nbsp;Intelligence</span>
         </a>
         <div className="aces-eco-bar__tabs">
           <a
@@ -69,14 +70,14 @@ export function EcosystemBar() {
             href="https://business.acesintelligence.xyz"
             title="ACES Business — Booking systems, retail POS, payroll & wholesale B2B"
           >
-            ACES Business
+            <span className="eco-extra">ACES</span> Business
           </a>
           <a
             className="aces-eco-tab"
             href="https://agents.acesintelligence.xyz"
             title="ACES Agents — Dedicated AI employees for daily operations"
           >
-            ACES Agents
+            <span className="eco-extra">ACES</span> Agents
           </a>
           <Link
             className="aces-eco-tab is-current"
@@ -84,14 +85,14 @@ export function EcosystemBar() {
             aria-current="page"
           >
             <span className="aces-eco-tab__dot" aria-hidden="true" />
-            ACES Careers
+            <span className="eco-extra">ACES</span> Careers
           </Link>
           <a
             className="aces-eco-tab"
             href="https://news.acesintelligence.xyz"
             title="ACES News — Editorials, founder's notes & AI research"
           >
-            ACES News
+            <span className="eco-extra">ACES</span> News
           </a>
         </div>
       </div>
@@ -156,7 +157,7 @@ export function Footer() {
                   <Link href="/careers">Open roles</Link>
                 </li>
                 <li>
-                  <Link href="/#specialist-pool">Specialist talent pool</Link>
+                  <HomeSectionLink section="specialist-pool">Specialist talent pool</HomeSectionLink>
                 </li>
                 <li>
                   <Link href="/signup">Create profile</Link>

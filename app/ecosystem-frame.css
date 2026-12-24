@@ -168,10 +168,12 @@
   .site-header :is(.brand-lockup__unit, .brand-careers) { grid-column: 2; }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 760px) {
+  .aces-eco-bar .eco-extra { display: none; }
   .aces-eco-bar__inner {
     flex-wrap: nowrap;
-    gap: 10px;
+    gap: 6px;
+    padding-block: 2px;
     min-height: 40px;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -180,6 +182,14 @@
   .aces-eco-bar__inner::-webkit-scrollbar { display: none; }
   .aces-eco-bar__tabs {
     flex-wrap: nowrap;
-    flex-shrink: 0;
+    gap: 0;
+    flex: 1;
+    justify-content: space-between;
   }
+  .aces-eco-bar .aces-eco-tab { padding-inline: clamp(4px, 1.8vw, 14px); }
+}
+@media (max-width: 365px) {
+  .aces-eco-bar__inner { padding-inline: 10px; }
+  .aces-eco-bar .aces-eco-tab { padding-inline: 4px; }
+  .aces-eco-tab__dot { display: none; }
 }
