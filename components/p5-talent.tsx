@@ -516,7 +516,7 @@ export function Talent({
                     m.shortlistedApplicationId && (
                       <div className="mt-2">
                         <ReviewOnboardButton
-                          shortlisted
+                          canStart
                           applicantId={m.id}
                           applicantName={m.name || shortId(m.id)}
                           applicationId={m.shortlistedApplicationId}

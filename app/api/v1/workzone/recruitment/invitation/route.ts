@@ -129,29 +129,18 @@ export async function POST(req: NextRequest) {
       if (!recipientName) recipientName = "Pilot Candidate";
     } else {
       const candidate = await getRecruitmentApplicant(b.applicantId);
+      const application = candidate?.applications.find(app => app.applicationId === b.applicationId);
       if (
-        !candidate ||
-        candidate.banned ||
-        candidate.ambiguousIdentity ||
-        candidate.applications.find((app) => app.applicationId === b.applicationId)?.onboardingConsent !== "current" ||
-        candidate.consent.state === "withdrawn" ||
+        !candidate || !application || candidate.banned || candidate.ambiguousIdentity ||
         candidate.email.trim().toLowerCase() !== to
-      ) {
-        return reply(409);
-      }
-      if (b.templateType === "existing_employee_assignment") {
-        const validApp = candidate.applications.some(
-          (a) =>
-            a.applicationId === b.applicationId &&
-            (a.status === "shortlisted" || a.status === "hired"),
-        );
-        if (!validApp || !b.targetProjectName?.trim()) return reply(409);
-      } else {
-        const validApp = candidate.applications.some(
-          (a) => a.applicationId === b.applicationId && a.status === "shortlisted",
-        );
-        if (!validApp) return reply(409);
-      }
+      ) return reply(409);
+
+      const assignment = b.templateType === "existing_employee_assignment";
+      if (assignment && !b.targetProjectName?.trim()) return reply(409);
+      if (!application.portalApplication && (
+        application.onboardingConsent !== "current" || candidate.consent.state === "withdrawn" ||
+        (application.status !== "shortlisted" && !(assignment && application.status === "hired"))
+      )) return reply(409);
       // Authoritatively use Careers DB name in live mode.
       recipientName = candidate.fullName;
     }

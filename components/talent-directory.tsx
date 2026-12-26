@@ -158,7 +158,7 @@ export function TalentDirectory({
     const safeKeys = new Set(selectOnboardableWithoutAccount(detectionItems).map((i) => i.key));
     return (data?.rows ?? []).filter((r) => safeKeys.has(r.id));
   }, [unifiedRecruitmentEnabled, wzLookupAvailable, detectionItems, data?.rows]);
-  const onboardableShortlisted = useMemo(
+  const onboardableApplicants = useMemo(
     () => noAccountRows.filter((r) => Boolean(r.shortlistedApplicationId)),
     [noAccountRows],
   );
@@ -227,12 +227,12 @@ export function TalentDirectory({
           lookupError={wzLookupError}
           checkedAt={wzCheckedAt}
           onBatchRefresh={() => void runWorkzoneCheck("batch", data.rows)}
-          noAccountCount={onboardableShortlisted.length}
+          noAccountCount={onboardableApplicants.length}
           selectedCount={wzOnboardSelected.length}
-          onSelectNoAccount={() => setWzOnboardSelected(onboardableShortlisted.map((r) => r.id))}
+          onSelectNoAccount={() => setWzOnboardSelected(onboardableApplicants.map((r) => r.id))}
           onClearSelection={() => setWzOnboardSelected([])}
           onBatchOnboard={() => setBatchOnboardOpen(true)}
-          selectButtonLabel={`Select without existing account (${onboardableShortlisted.length})`}
+          selectButtonLabel={`Select without existing account (${onboardableApplicants.length})`}
         />
       )}
       {error && <p role="alert" className="error-box">{error}</p>}
@@ -319,7 +319,7 @@ export function TalentDirectory({
                     r.shortlistedApplicationId && (
                       <div className="mt-2">
                         <ReviewOnboardButton
-                          shortlisted
+                          canStart
                           applicantId={r.id}
                           applicantName={r.name}
                           applicationId={r.shortlistedApplicationId}
@@ -357,7 +357,7 @@ export function TalentDirectory({
 
     {batchOnboardOpen && (
       <BatchReviewOnboardModal
-        applicants={onboardableShortlisted
+        applicants={onboardableApplicants
           .filter((r) => wzOnboardSelected.includes(r.id))
           .map((r) => ({
             applicantId: r.id,

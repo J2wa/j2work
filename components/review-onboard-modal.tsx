@@ -16,6 +16,7 @@ type WorkzoneProject = {
 };
 
 type PreviewItem = OnboardingPreviewCandidate & {
+  portalApplication?: boolean;
   existingWorkzoneUserId: string | null;
 };
 
@@ -113,7 +114,7 @@ function ConsentHelp({ items, busy, refresh }: {
 export function ReviewOnboardButton({
   applicantId,
   applicantName,
-  shortlisted,
+  canStart,
   applicationId,
   onboardingStatus,
   onboardingProjectName,
@@ -122,7 +123,7 @@ export function ReviewOnboardButton({
 }: {
   applicantId: string;
   applicantName: string;
-  shortlisted: boolean;
+  canStart: boolean;
   applicationId: string;
   onboardingStatus?: string | null;
   onboardingProjectName?: string | null;
@@ -281,7 +282,7 @@ export function ReviewOnboardButton({
           {onboardingProjectName ? ` · ${onboardingProjectName}` : ""}
         </small>
       )}
-      {shortlisted && !activeOnboarding && !blockedByExistingDetection && (
+      {canStart && !activeOnboarding && !blockedByExistingDetection && (
         <button
           type="button"
           className="button small"
@@ -415,8 +416,10 @@ export function ReviewOnboardButton({
                         </div>
                         <div className="text-xs">
                           Resolution: <strong>{RESOLUTION_LABELS[item.resolution] || item.resolution}</strong> · Email
-                          verified: {item.emailVerified ? "Yes" : "No (single-use link will verify both systems)"} · Consent:{" "}
-                          {item.consentCurrent ? "Current" : item.blockers.includes("consent_withdrawn") ? "Withdrawn" : "Awaiting approval"}
+                          verified: {item.emailVerified ? "Yes" : "No (single-use link will verify both systems)"} ·{" "}
+                          {item.portalApplication
+                            ? "Careers application · No additional approval needed"
+                            : item.consentCurrent ? "Consent current" : item.blockers.includes("consent_withdrawn") ? "Consent withdrawn" : "Awaiting approval"}
                         </div>
                         {item.reuseVerified && (
                           <p className="text-xs">

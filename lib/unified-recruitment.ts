@@ -37,6 +37,7 @@ export interface RecruitmentApplicantItem {
   emailVerifiedAt: string | null;
   banned: boolean;
   consent: ReturnType<typeof resolveConsentState>;
+  portalApplication: boolean;
   onboardingConsent: OnboardingConsent;
   availability: {
     timeZone: string | null;
@@ -63,6 +64,7 @@ export interface RecruitmentApplicantItem {
 }
 
 export interface RecruitmentApplicationSummary {
+  portalApplication: boolean;
   onboardingConsent: OnboardingConsent;
   applicationId: string;
   jobId: string;
@@ -128,16 +130,17 @@ function computeApplicantRow(row: Record<string, unknown>): RecruitmentApplicant
       ? (row.onboarding_status as OnboardingState)
       : null;
 
+  const portalApplication = row.intake_source === "portal" && Boolean(row.application_id)
+    && VALID_APP_STATUSES.has(applicationStatus ?? "");
   const onboardingConsent = resolveOnboardingConsent(consent, row);
   const blockers: string[] = [];
   if (banned) blockers.push("account_banned");
-  if (onboardingConsent === "withdrawn") {
-    blockers.push("consent_withdrawn");
-  } else if (onboardingConsent !== "current") {
-    blockers.push("consent_missing_or_legacy");
+  if (!portalApplication) {
+    if (onboardingConsent === "withdrawn") blockers.push("consent_withdrawn");
+    else if (onboardingConsent !== "current") blockers.push("consent_missing_or_legacy");
+    if (applicationStatus !== "shortlisted") blockers.push("not_shortlisted");
   }
   if (ambiguousIdentity) blockers.push("ambiguous_identity");
-  if (applicationStatus !== "shortlisted") blockers.push("not_shortlisted");
   if (!emailVerified) blockers.push("email_unverified_needs_proof");
 
   const blockingOnboarding =
@@ -161,6 +164,7 @@ function computeApplicantRow(row: Record<string, unknown>): RecruitmentApplicant
     emailVerifiedAt: toIso(row.email_verified_at),
     banned,
     consent,
+    portalApplication,
     onboardingConsent,
     availability: {
       timeZone: typeof row.time_zone === "string" && row.time_zone.trim() ? row.time_zone.trim() : null,
@@ -214,6 +218,7 @@ const BASE_APPLICANT_SELECT = `
     a.availability_confirmed_at,
     a.created_at,
     oc.decision AS onboarding_decision, oc.notice_version AS onboarding_version,
+    app.intake_source,
     app.id AS application_id,
     app.status AS application_status,
     app.submitted_at AS submitted_at,
@@ -234,7 +239,8 @@ const BASE_APPLICANT_SELECT = `
     ON app.id = (
       SELECT x.id FROM applications x
       WHERE x.applicant_id = a.id
-      ORDER BY CASE WHEN x.status = 'shortlisted' THEN 0 ELSE 1 END, x.submitted_at DESC, x.id DESC
+      ORDER BY CASE WHEN x.intake_source = 'portal' THEN 0 ELSE 1 END,
+               CASE WHEN x.status = 'shortlisted' THEN 0 ELSE 1 END, x.submitted_at DESC, x.id DESC
       LIMIT 1
     )
   ${latestConsentJoin("app")}
@@ -359,7 +365,7 @@ export async function getRecruitmentApplicant(
         args: [applicantId],
       },
       {
-        sql: `SELECT x.id AS application_id, x.job_id, j.title AS job_title, x.status, x.submitted_at,
+        sql: `SELECT x.id AS application_id, x.intake_source, x.job_id, j.title AS job_title, x.status, x.submitted_at,
                      oc.decision AS onboarding_decision, oc.notice_version AS onboarding_version
               FROM applications x
               ${latestConsentJoin("x")}
@@ -378,6 +384,7 @@ export async function getRecruitmentApplicant(
   return {
     ...applicant,
     applications: appsRes.rows.map((r) => ({
+      portalApplication: r.intake_source === "portal" && VALID_APP_STATUSES.has(String(r.status)),
       onboardingConsent: resolveOnboardingConsent(applicant.consent, r),
       applicationId: String(r.application_id),
       jobId: String(r.job_id),
@@ -625,7 +632,8 @@ export async function applyWorkzoneOnboardingEvent(rawInput: unknown) {
       const updateApp = await tx.execute({
         sql: `UPDATE applications
               SET status = 'hired'
-              WHERE id = ? AND applicant_id = ? AND status = 'shortlisted'`,
+              WHERE id = ? AND applicant_id = ? AND status <> 'hired'
+                AND (intake_source = 'portal' OR status = 'shortlisted')`,
         args: [applicationId, applicantId],
       });
       applicationMarkedHired = updateApp.rowsAffected > 0;
