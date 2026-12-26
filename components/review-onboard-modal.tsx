@@ -56,7 +56,7 @@ const RESOLUTION_LABELS: Record<string, string> = {
 const BLOCKER_LABELS: Record<string, string> = {
   account_banned: "Account banned",
   consent_withdrawn: "Consent withdrawn",
-  consent_missing_or_legacy: "Consent needs update",
+  consent_missing_or_legacy: "Waiting for applicant approval",
   ambiguous_identity: "Ambiguous identity — admin resolution required",
   not_shortlisted: "Application not shortlisted",
   duplicate_active_onboarding: "Onboarding already in progress",
@@ -73,6 +73,41 @@ const BLOCKER_LABELS: Record<string, string> = {
 
 function formatOnboardingBlocker(code: string) {
   return BLOCKER_LABELS[code] || code.replaceAll("_", " ");
+}
+
+function ConsentHelp({ items, busy, refresh }: {
+  items: PreviewItem[];
+  busy: boolean;
+  refresh: () => Promise<void>;
+}) {
+  const missing = items.some(item => item.blockers.includes("consent_missing_or_legacy"));
+  const withdrawn = items.some(item => item.blockers.includes("consent_withdrawn"));
+  if (!missing && !withdrawn) return null;
+  const link = "https://careers.acesintelligence.xyz/login?next=%2Fcareers%2Fapplications";
+  return (
+    <div className="space-y-2 rounded border p-3 text-sm">
+      {missing && (
+        <>
+          <p>Applicants awaiting approval can sign in to Careers, open My applications and choose
+            <strong> Approve onboarding</strong> under the shortlisted role. This leaves future job emails unchanged.</p>
+          <input className="w-full min-w-0" aria-label="Applicant sign-in link" readOnly value={link}
+            onFocus={event => event.target.select()} />
+          <button type="button" className="button small secondary" onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(link);
+              toast.success("Applicant link copied. No email sent.");
+            } catch {
+              toast.error("Select and copy the link above.");
+            }
+          }}>Copy applicant link</button>
+        </>
+      )}
+      {withdrawn && <p>Withdrawn consent blocks onboarding. Only the applicant can change their decision.</p>}
+      <button type="button" disabled={busy} className="button small secondary" onClick={() => void refresh()}>
+        Recheck eligibility
+      </button>
+    </div>
+  );
 }
 
 export function ReviewOnboardButton({
@@ -381,7 +416,7 @@ export function ReviewOnboardButton({
                         <div className="text-xs">
                           Resolution: <strong>{RESOLUTION_LABELS[item.resolution] || item.resolution}</strong> · Email
                           verified: {item.emailVerified ? "Yes" : "No (single-use link will verify both systems)"} · Consent:{" "}
-                          {item.consentCurrent ? "Current" : "Missing/invalid"}
+                          {item.consentCurrent ? "Current" : item.blockers.includes("consent_withdrawn") ? "Withdrawn" : "Awaiting approval"}
                         </div>
                         {item.reuseVerified && (
                           <p className="text-xs">
@@ -399,6 +434,7 @@ export function ReviewOnboardButton({
                     ))}
                   </div>
 
+                  <ConsentHelp items={preview.items} busy={busy} refresh={runPreview} />
                   <OnboardingEmailPreviewPanel
                     items={preview.items}
                     deliveryChannel={preview.deliveryChannel}
@@ -708,6 +744,7 @@ export function BatchReviewOnboardModal({
                     : " · Account onboarding only"}
                 </p>
               </div>
+              <ConsentHelp items={preview.items} busy={busy} refresh={runPreview} />
               <OnboardingEmailPreviewPanel
                 items={preview.items}
                 deliveryChannel={preview.deliveryChannel}

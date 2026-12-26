@@ -7,6 +7,7 @@ import {
   parseStringListJson,
   resolveConsentState,
 } from "./consent";
+import { latestConsentJoin, resolveOnboardingConsent, type OnboardingConsent } from "./application-consent";
 import { parsePeerOrigin } from "./service-origins";
 
 export const ONBOARDING_STATES = [
@@ -36,6 +37,7 @@ export interface RecruitmentApplicantItem {
   emailVerifiedAt: string | null;
   banned: boolean;
   consent: ReturnType<typeof resolveConsentState>;
+  onboardingConsent: OnboardingConsent;
   availability: {
     timeZone: string | null;
     availableHoursPerWeek: number | null;
@@ -61,6 +63,7 @@ export interface RecruitmentApplicantItem {
 }
 
 export interface RecruitmentApplicationSummary {
+  onboardingConsent: OnboardingConsent;
   applicationId: string;
   jobId: string;
   jobTitle: string;
@@ -125,11 +128,12 @@ function computeApplicantRow(row: Record<string, unknown>): RecruitmentApplicant
       ? (row.onboarding_status as OnboardingState)
       : null;
 
+  const onboardingConsent = resolveOnboardingConsent(consent, row);
   const blockers: string[] = [];
   if (banned) blockers.push("account_banned");
-  if (consent.state === "withdrawn") {
+  if (onboardingConsent === "withdrawn") {
     blockers.push("consent_withdrawn");
-  } else if (!consent.current) {
+  } else if (onboardingConsent !== "current") {
     blockers.push("consent_missing_or_legacy");
   }
   if (ambiguousIdentity) blockers.push("ambiguous_identity");
@@ -157,6 +161,7 @@ function computeApplicantRow(row: Record<string, unknown>): RecruitmentApplicant
     emailVerifiedAt: toIso(row.email_verified_at),
     banned,
     consent,
+    onboardingConsent,
     availability: {
       timeZone: typeof row.time_zone === "string" && row.time_zone.trim() ? row.time_zone.trim() : null,
       availableHoursPerWeek:
@@ -208,6 +213,7 @@ const BASE_APPLICANT_SELECT = `
     a.available_hours_per_week,
     a.availability_confirmed_at,
     a.created_at,
+    oc.decision AS onboarding_decision, oc.notice_version AS onboarding_version,
     app.id AS application_id,
     app.status AS application_status,
     app.submitted_at AS submitted_at,
@@ -231,6 +237,7 @@ const BASE_APPLICANT_SELECT = `
       ORDER BY CASE WHEN x.status = 'shortlisted' THEN 0 ELSE 1 END, x.submitted_at DESC, x.id DESC
       LIMIT 1
     )
+  ${latestConsentJoin("app")}
   LEFT JOIN jobs j ON j.id = app.job_id
   LEFT JOIN p5_profiles p ON p.applicant = a.id
   LEFT JOIN careers_onboarding_sync s ON s.applicant_id = a.id
@@ -352,8 +359,10 @@ export async function getRecruitmentApplicant(
         args: [applicantId],
       },
       {
-        sql: `SELECT x.id AS application_id, x.job_id, j.title AS job_title, x.status, x.submitted_at
+        sql: `SELECT x.id AS application_id, x.job_id, j.title AS job_title, x.status, x.submitted_at,
+                     oc.decision AS onboarding_decision, oc.notice_version AS onboarding_version
               FROM applications x
+              ${latestConsentJoin("x")}
               JOIN jobs j ON j.id = x.job_id
               WHERE x.applicant_id = ?
               ORDER BY x.submitted_at DESC, x.id DESC`,
@@ -365,9 +374,11 @@ export async function getRecruitmentApplicant(
   const row = applicantRes.rows[0] as Record<string, unknown> | undefined;
   if (!row) return null;
 
+  const applicant = computeApplicantRow(row);
   return {
-    ...computeApplicantRow(row),
+    ...applicant,
     applications: appsRes.rows.map((r) => ({
+      onboardingConsent: resolveOnboardingConsent(applicant.consent, r),
       applicationId: String(r.application_id),
       jobId: String(r.job_id),
       jobTitle: String(r.job_title),

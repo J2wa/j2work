@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
         !candidate ||
         candidate.banned ||
         candidate.ambiguousIdentity ||
-        !candidate.consent.current ||
+        candidate.applications.find((app) => app.applicationId === b.applicationId)?.onboardingConsent !== "current" ||
         candidate.consent.state === "withdrawn" ||
         candidate.email.trim().toLowerCase() !== to
       ) {
