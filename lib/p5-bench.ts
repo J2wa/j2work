@@ -70,7 +70,7 @@ export async function recruiter(actor: string) {
   )[0];
 }
 const current = `SELECT p.*, a.full_name AS applicant_name, a.email AS applicant_email,
-  (SELECT x.id FROM applications x WHERE x.applicant_id=a.id AND x.status='shortlisted' ORDER BY x.submitted_at DESC, x.id DESC LIMIT 1) AS shortlisted_application_id
+  (SELECT x.id FROM applications x WHERE x.applicant_id=a.id AND (x.intake_source='portal' OR x.status='shortlisted') ORDER BY CASE WHEN x.intake_source='portal' THEN 0 ELSE 1 END, x.submitted_at DESC, x.id DESC LIMIT 1) AS shortlisted_application_id
  FROM p5_profiles p JOIN applicants a ON a.id=p.applicant
  JOIN talent_source ts ON ts.id=a.id
  WHERE ts.reason='ready' AND p.ambiguous=0 AND p.confirmed>=ts.confirmed

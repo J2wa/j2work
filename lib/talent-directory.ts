@@ -56,8 +56,8 @@ async function directory(cmd: Extract<Command,{op:"directory"}>) {
               count(*) FILTER(WHERE reason='ready') ready
             FROM talent_directory WHERE ${filter}`, args },
     { sql: `SELECT d.*, (${inviteable}) allowed,
-              (SELECT x.id FROM applications x WHERE x.applicant_id=d.id AND x.status='shortlisted'
-               ORDER BY x.submitted_at DESC, x.id DESC LIMIT 1) AS shortlisted_application_id
+              (SELECT x.id FROM applications x WHERE x.applicant_id=d.id AND (x.intake_source='portal' OR x.status='shortlisted')
+               ORDER BY CASE WHEN x.intake_source='portal' THEN 0 ELSE 1 END, x.submitted_at DESC, x.id DESC LIMIT 1) AS shortlisted_application_id
           FROM talent_directory d
           WHERE ${filter} ${cmd.pending ? "AND "+pending : ""}
           ORDER BY created_at DESC,id LIMIT 20 OFFSET ?`,
