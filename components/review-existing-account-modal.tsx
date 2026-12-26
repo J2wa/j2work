@@ -63,7 +63,7 @@ export function ReviewExistingAccountModal({
   const wz = item.workzoneAccount;
   const canLink =
     item.status === "existing_requires_binding" &&
-    Boolean(wz?.linkReviewEligible && item.applicantId && item.emailVerified && item.consentCurrent && !item.banned);
+    Boolean(wz?.linkReviewEligible && item.applicantId && item.emailVerified && (effectiveApplicationId || item.consentCurrent) && !item.banned);
   const canAssignAdditionalProject =
     item.status === "existing_active_account" &&
     item.verifiedBinding &&
@@ -336,7 +336,7 @@ export function ReviewExistingAccountModal({
               ) : (
                 <p className="text-sm text-muted">
                   Identity binding cannot be approved automatically yet. Ensure the candidate has a
-                  Careers account with a verified email, current talent-pool consent, no active
+                  Careers account with a verified email, a matching application, no active
                   onboarding conflict, and is not banned or already linked to another record.
                 </p>
               )}
@@ -493,7 +493,7 @@ export function ReviewExistingAccountModal({
 
               {!canAssignAdditionalProject && !wz.onboardingId && (
                 <p className="text-sm text-muted">
-                  Shortlist an application for this employee to initiate an additional project
+                  Open this employee’s Careers application to initiate an additional project
                   assignment review without sending a new account invitation.
                 </p>
               )}

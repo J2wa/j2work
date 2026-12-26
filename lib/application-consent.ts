@@ -37,7 +37,7 @@ export async function recordApplicationConsent(
       SELECT x.id, a.id, ?, ?, ?
       FROM applications x JOIN applicants a ON a.id = x.applicant_id
       WHERE x.id = ? AND a.id = ? AND a.role = 'user' AND a.banned = 0
-        AND x.status = 'shortlisted'
+        AND x.intake_source = 'email_resolved' AND x.status = 'shortlisted'
         AND (? = 'withdrawn' OR coalesce(a.talent_pool_consent_status, '') <> 'withdrawn')`,
     args: [decision, version, Date.now(), applicationId, applicantId, decision],
   });

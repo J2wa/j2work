@@ -43,12 +43,13 @@ export default function Page() {
           </p>
           <h2>Workzone onboarding</h2>
           <p>
-            For a shortlisted role, you can authorize ACES to use your name,
-            email and application details to contact you and set up access in
-            Workzone for that application. We record your decision, the notice
-            version and the time. You can withdraw permission in My applications
-            while onboarding is pending. This choice does not subscribe you to
-            future opportunity emails or remove existing Workzone access.
+            When you apply through Careers, ACES recruitment administrators can
+            use your name, email and application details to invite you to Workzone
+            and assign you to a project. You do not need to join the talent pool or
+            approve a separate onboarding request. Future opportunity emails remain
+            optional. For applications received by email, we may ask you to approve
+            onboarding in My applications. You can withdraw that approval there
+            while onboarding is pending.
           </p>
           <h2>Storage and access</h2>
           <p>

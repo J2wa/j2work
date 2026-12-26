@@ -18,7 +18,6 @@ import {
 } from "./workzone-account-ui";
 import {
   countWorkzoneStatuses,
-  selectOnboardableWithoutAccount,
   type WorkzoneAccountDetectionItem,
   type WorkzoneAccountStatus,
 } from "@/lib/workzone-account-status-shared";
@@ -26,6 +25,7 @@ import type { applicationStatuses } from "@/lib/validation";
 
 export type AdminApplicationRow = {
   id: string;
+  portalApplication: boolean;
   applicantId: string;
   name: string;
   email: string;
@@ -43,6 +43,11 @@ export type AdminApplicationRow = {
   onboardingProjectName: string | null;
   emails: SentApplicantEmail[];
 };
+
+function canReview(item: WorkzoneAccountDetectionItem | undefined) {
+  return (item?.status === "no_existing_account" && item.canOnboardNew) ||
+    (item?.status === "existing_active_account" && item.verifiedBinding);
+}
 
 export function AdminApplicationsBoard({
   rows,
@@ -102,7 +107,7 @@ export function AdminApplicationsBoard({
           setSelectedIds((prev) =>
             prev.filter((appId) => {
               const found = res.items.find((i) => i.key === appId);
-              return found ? found.status === "no_existing_account" && found.canOnboardNew : true;
+              return found ? canReview(found) : true;
             }),
           );
         }
@@ -146,13 +151,10 @@ export function AdminApplicationsBoard({
 
   const onboardableRows = useMemo(() => {
     if (!unifiedRecruitmentEnabled || !lookupAvailable) return [];
-    const safeKeys = new Set(
-      selectOnboardableWithoutAccount(detectionItems).map((i) => i.key),
-    );
-    return rows.filter(
+    return visibleRows.filter(
       (r) =>
-        r.status === "shortlisted" &&
-        safeKeys.has(r.id) &&
+        (r.portalApplication || r.status === "shortlisted") &&
+        canReview(detectionByKey[r.id]) &&
         !(
           r.onboardingStatus &&
           !["expired", "failed", "withdrawn", "cancelled", "active_assigned"].includes(
@@ -160,7 +162,12 @@ export function AdminApplicationsBoard({
           )
         ),
     );
-  }, [unifiedRecruitmentEnabled, lookupAvailable, detectionItems, rows]);
+  }, [unifiedRecruitmentEnabled, lookupAvailable, detectionByKey, visibleRows]);
+
+  // The backend accepts one application per person in a batch.
+  const batchRows = useMemo(() => onboardableRows.filter((row, index) =>
+    onboardableRows.findIndex(other => other.applicantId === row.applicantId) === index
+  ), [onboardableRows]);
 
   const selectedApplicants = useMemo(() => {
     const selectedSet = new Set(selectedIds);
@@ -179,10 +186,12 @@ export function AdminApplicationsBoard({
     return list;
   }, [selectedIds, onboardableRows]);
 
-  function toggleRow(appId: string, checked: boolean) {
-    setSelectedIds((prev) =>
-      checked ? [...new Set([...prev, appId])] : prev.filter((id) => id !== appId),
-    );
+  function toggleRow(row: AdminApplicationRow, checked: boolean) {
+    setSelectedIds((prev) => {
+      if (!checked) return prev.filter(id => id !== row.id);
+      const others = prev.filter(id => rows.find(r => r.id === id)?.applicantId !== row.applicantId);
+      return [...others, row.id];
+    });
   }
 
   return (
@@ -191,18 +200,18 @@ export function AdminApplicationsBoard({
         <WorkzoneStatusFilterBar
           counts={counts}
           activeFilter={statusFilter}
-          onFilterChange={setStatusFilter}
+          onFilterChange={(filter) => { setSelectedIds([]); setStatusFilter(filter); }}
           checking={checking}
           lookupAvailable={lookupAvailable}
           lookupError={lookupError}
           checkedAt={checkedAt}
           onBatchRefresh={() => void runCheck("batch", rows)}
-          noAccountCount={onboardableRows.length}
+          noAccountCount={batchRows.length}
           selectedCount={selectedApplicants.length}
-          onSelectNoAccount={() => setSelectedIds(onboardableRows.map((r) => r.id))}
+          onSelectNoAccount={() => setSelectedIds(batchRows.map((r) => r.id))}
           onClearSelection={() => setSelectedIds([])}
           onBatchOnboard={() => setBatchModalOpen(true)}
-          selectButtonLabel={`Select shortlisted without account (${onboardableRows.length})`}
+          selectButtonLabel={`Select applicants (${batchRows.length})`}
         />
       )}
 
@@ -235,7 +244,7 @@ export function AdminApplicationsBoard({
                           aria-label={`Select ${a.name} for onboarding`}
                           checked={isSelected}
                           disabled={!isEligibleForSelect || checking}
-                          onChange={(e) => toggleRow(a.id, e.target.checked)}
+                          onChange={(e) => toggleRow(a, e.target.checked)}
                         />
                       </td>
                     )}
@@ -284,13 +293,13 @@ export function AdminApplicationsBoard({
                             setReviewItem({ item, applicationId: a.id })
                           }
                         />
-                        {a.status === "shortlisted" &&
+                        {(a.portalApplication || a.status === "shortlisted") &&
                           detection?.status === "no_existing_account" &&
                           detection.canOnboardNew &&
                           lookupAvailable && (
                             <div className="mt-2">
                               <ReviewOnboardButton
-                                shortlisted
+                                canStart
                                 applicantId={a.applicantId}
                                 applicantName={a.name}
                                 applicationId={a.id}

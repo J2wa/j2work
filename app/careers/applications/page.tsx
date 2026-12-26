@@ -24,6 +24,7 @@ export default async function Page() {
       title: jobs.title,
       department: jobs.department,
       status: applications.status,
+      intakeSource: applications.intakeSource,
       date: applications.submittedAt,
       note: applications.coverNote,
     })
@@ -33,7 +34,7 @@ export default async function Page() {
     .orderBy(desc(applications.submittedAt));
   const [emailsByApplication, record] = await Promise.all([
     sentApplicantEmailsByApplication(rows.map(({ id }) => id)),
-    isUnifiedRecruitmentEnabled() && rows.some(a => a.status === "shortlisted")
+    isUnifiedRecruitmentEnabled() && rows.some(a => a.intakeSource !== "portal" && a.status === "shortlisted")
       ? getRecruitmentApplicant(applicant.id) : null,
   ]);
   const permissions = new Map(record?.applications.map(a => [a.applicationId, a.onboardingConsent] as const));
@@ -94,7 +95,7 @@ export default async function Page() {
                     <p className="whitespace-pre-wrap">{a.note}</p>
                   </details>
                 ) : null}
-                {a.status === "shortlisted" && record && permissions.has(a.id) && (
+                {a.intakeSource !== "portal" && a.status === "shortlisted" && record && permissions.has(a.id) && (
                   <ApplicationConsent
                     key={permissions.get(a.id)}
                     applicationId={a.id}
