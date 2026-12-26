@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { ArrowUpRight, Files } from "lucide-react";
+import { ApplicationConsent } from "@/components/application-consent";
+import { isUnifiedRecruitmentEnabled } from "@/lib/p3-flags";
+import { getRecruitmentApplicant } from "@/lib/unified-recruitment";
 import { requireApplicant } from "@/lib/auth";
 import { formatRoleLabel } from "@/lib/role-display";
 import { db } from "@/lib/db";
@@ -28,9 +31,12 @@ export default async function Page() {
     .innerJoin(jobs, eq(jobs.id, applications.jobId))
     .where(eq(applications.applicantId, applicant.id))
     .orderBy(desc(applications.submittedAt));
-  const emailsByApplication = await sentApplicantEmailsByApplication(
-    rows.map(({ id }) => id),
-  );
+  const [emailsByApplication, record] = await Promise.all([
+    sentApplicantEmailsByApplication(rows.map(({ id }) => id)),
+    isUnifiedRecruitmentEnabled() && rows.some(a => a.status === "shortlisted")
+      ? getRecruitmentApplicant(applicant.id) : null,
+  ]);
+  const permissions = new Map(record?.applications.map(a => [a.applicationId, a.onboardingConsent] as const));
 
   return (
     <>
@@ -88,6 +94,14 @@ export default async function Page() {
                     <p className="whitespace-pre-wrap">{a.note}</p>
                   </details>
                 ) : null}
+                {a.status === "shortlisted" && record && permissions.has(a.id) && (
+                  <ApplicationConsent
+                    key={permissions.get(a.id)}
+                    applicationId={a.id}
+                    status={permissions.get(a.id)!}
+                    withdrawn={record.consent.state === "withdrawn"}
+                  />
+                )}
                 <ApplicantEmailHistory emails={emailsByApplication.get(a.id)} />
               </div>
               <div className="flex items-center gap-4">

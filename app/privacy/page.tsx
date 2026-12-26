@@ -41,6 +41,15 @@ export default function Page() {
             portfolio link or availability notes you share to assess your fit
             for upcoming projects and contact you about them.
           </p>
+          <h2>Workzone onboarding</h2>
+          <p>
+            For a shortlisted role, you can authorize ACES to use your name,
+            email and application details to contact you and set up access in
+            Workzone for that application. We record your decision, the notice
+            version and the time. You can withdraw permission in My applications
+            while onboarding is pending. This choice does not subscribe you to
+            future opportunity emails or remove existing Workzone access.
+          </p>
           <h2>Storage and access</h2>
           <p>
             The portal uses Turso for account and application records, and

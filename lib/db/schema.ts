@@ -177,6 +177,22 @@ export const applications = sqliteTable(
     index("application_job_idx").on(t.jobId),
   ],
 );
+export const applicationOnboardingConsent = sqliteTable(
+  "application_onboarding_consent",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    applicationId: text("application_id").notNull().references(() => applications.id, { onDelete: "cascade" }),
+    applicantId: text("applicant_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    decision: text("decision", { enum: ["approved", "withdrawn"] }).notNull(),
+    noticeVersion: text("notice_version").notNull(),
+    decidedAt: time("decided_at").notNull(),
+  },
+  (t) => [
+    index("application_onboarding_latest").on(t.applicationId, t.applicantId, t.id),
+    check("application_onboarding_decision", sql`${t.decision} IN ('approved','withdrawn')`),
+  ],
+);
+
 export const uploads = sqliteTable("resume_uploads", {
   id: text("id").primaryKey(),
   applicantId: text("applicant_id")
