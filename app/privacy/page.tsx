@@ -54,7 +54,7 @@ export default function Page() {
           <h2>Storage and access</h2>
           <p>
             The portal uses Turso for account and application records, and
-            private Vercel Blob storage for resumes. Resume downloads require
+            private Supabase Storage for new resumes. Earlier files may remain in private storage with Vercel. Resume downloads require
             authenticated access. Hosting and storage providers process
             information to operate the service.
           </p>

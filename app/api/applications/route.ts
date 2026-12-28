@@ -1,3 +1,4 @@
+import { legacyResumeAvailable } from "@/lib/careers-storage";
 import { after, NextRequest } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { getSession } from "@/lib/auth";
@@ -19,6 +20,9 @@ export async function POST(request: NextRequest) {
     if (!session) return fail("Please sign in.", 401);
     const parsed = applicationSchema.safeParse(await request.json());
     if (!parsed.success) return fail(parsed.error.issues[0].message);
+    const previous = session.user.resumeUrl;
+    const recovered = previous?.startsWith("https://") &&
+      await legacyResumeAvailable(previous, session.user.id);
     const result = await db().transaction(async (tx) => {
       const applicant = await tx.query.user.findFirst({
         where: eq(user.id, session.user.id),
@@ -26,6 +30,12 @@ export async function POST(request: NextRequest) {
       if (!applicant?.resumeUrl)
         return {
           error: "Complete your profile and upload a resume first.",
+          status: 422,
+        };
+      if (applicant.resumeUrl.startsWith("https://") &&
+          (!recovered || applicant.resumeUrl !== previous))
+        return {
+          error: "Your earlier resume is unavailable. Upload it again in My profile, then retry your application.",
           status: 422,
         };
       const job = await tx.query.jobs.findFirst({

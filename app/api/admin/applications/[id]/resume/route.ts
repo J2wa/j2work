@@ -1,4 +1,4 @@
-import { get } from "@vercel/blob";
+import { readResume } from "@/lib/careers-storage";
 import { NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 import { adminAccess } from "@/lib/admin";
@@ -19,13 +19,15 @@ export async function GET(
     });
     if (!application) return fail("Application not found.", 404);
     // Use the immutable resume stored with the application.
-    const result = await get(application.resumeUrl, { access: "private" });
-    if (!result || result.statusCode !== 200)
-      return fail("Resume not found.", 404);
+    const result = await readResume(
+      application.resumeUrl,
+      application.applicantId,
+    );
+    if (!result) return fail("Resume not found.", 404);
     const ext = submittedResumeExtension(application.resumeUrl);
     const inline =
       ext === "pdf" && request.nextUrl.searchParams.get("preview") === "1";
-    return new Response(result.stream, {
+    return new Response(result.body, {
       headers: {
         "Content-Type": inline ? "application/pdf" : "application/octet-stream",
         "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="resume.${ext}"`,

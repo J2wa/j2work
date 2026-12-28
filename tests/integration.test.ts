@@ -1,3 +1,4 @@
+import { storageFixture } from "./storage-fixture";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -18,6 +19,7 @@ test(
     const url = `file:${join(directory, "test.db")}`;
     const client = createClient({ url });
     await migrate(drizzle(client), { migrationsFolder: "./drizzle" });
+    const storage = await storageFixture();
     const child = spawn(
       process.execPath,
       [
@@ -31,6 +33,7 @@ test(
       {
         env: {
           ...process.env,
+          ...storage.env,
           TURSO_DATABASE_URL: url,
           BETTER_AUTH_SECRET: randomBytes(48).toString("hex"),
           BETTER_AUTH_URL: origin,
@@ -101,7 +104,7 @@ test(
       );
       const unauth = await fetch(origin + "/careers");
       assert.equal(unauth.status, 200, "Active jobs are publicly browsable");
-      assert.match(await unauth.text(), /No open roles right now/);
+      assert.match(await unauth.text(), /no open roles right now/i);
       const privatePage = await fetch(origin + "/careers/applications", {
         redirect: "manual",
       });
@@ -205,16 +208,48 @@ test(
         cookie,
       );
       assert.equal(before.status, 422);
-      // The test fixture simulates a previously verified upload. Storage itself is
-      // separately checked by unit tests; no external storage is accessed here.
-      await client.execute({
-        sql: "UPDATE applicants SET resume_url=?,resume_name=? WHERE id=?",
-        args: [
-          "https://fixture.private.blob.vercel-storage.com/resume.pdf",
-          "resume.pdf",
-          id,
-        ],
+      const uploadRoute = "/api/resume/upload";
+      const complete = (pathname: string, who = cookie) =>
+        post("/api/resume/complete", { pathname }, who);
+      const begin = async (text: string, filename = "RESUME.pdf") => {
+        const response = await post(uploadRoute, { filename, size: text.length }, cookie);
+        assert.equal(response.status, 200);
+        const { pathname, url, contentType } = await response.json();
+        assert.ok(pathname.startsWith("resumes/" + id + "/"));
+        assert.equal(contentType, "application/pdf");
+        assert.equal((await fetch(url, { method: "PUT", body: text, headers: { "Content-Type": contentType } })).status, 200);
+        return pathname;
+      };
+      assert.equal((await post(uploadRoute, {})).status, 401);
+      assert.equal((await post(uploadRoute, {}, cookie, "https://example.test")).status, 403);
+      assert.equal((await post(uploadRoute, {filename:"wrong.html",size:123}, cookie)).status, 400);
+      assert.equal((await post(uploadRoute, {filename:"big.pdf",size:5242881}, cookie)).status, 400);
+      const invalidFile = await begin("invalid content");
+      assert.equal((await complete(invalidFile)).status, 400);
+      assert.equal(storage.files.has(invalidFile), false);
+      const original = "%PDF-1.7 original";
+      const saved = await begin(original);
+      assert.equal((await complete(saved)).status, 200);
+      assert.equal((await complete(saved)).status, 200);
+      assert.equal((await client.execute("SELECT id FROM resume_versions")).rows.length, 1);
+      const preview = async (url: string) => {
+        const file = await fetch(url + "?preview=1", {headers:{Cookie:cookie}});
+        assert.equal(file.status, 200);
+        assert.equal(file.headers.get("content-type"), "application/pdf");
+        assert.equal(file.headers.get("cache-control"), "private, no-store");
+        return file.text();
+      };
+      assert.equal(await preview(origin + "/api/resume/download"), original);
+      const legacy = "https://fixture.example/" + saved;
+      const setReference = (value: string) => client.execute({
+        sql: "UPDATE applicants SET resume_url=? WHERE id=?", args: [value, id],
       });
+      await setReference(legacy);
+      assert.equal(await preview(origin + "/api/resume/download"), original);
+      await setReference(legacy.replace(id, "someoneelse"));
+      assert.equal((await fetch(origin + "/api/resume/download", {headers:{Cookie:cookie}})).status,404);
+      assert.equal((await post("/api/applications", {jobId:"test-job"}, cookie)).status,422);
+      await setReference(saved);
       await client.execute({
         sql: "INSERT INTO jobs (id,title,department,role_type,work_setting,location,remote,summary,description,requirements,is_active,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
         args: [
@@ -265,6 +300,10 @@ test(
       );
       assert.equal(records.rows.length, 1);
       assert.equal(records.rows[0].applicant_id, id);
+      assert.equal(records.rows[0].resume_url, saved);
+      const updated = "%PDF-1.7 replacement";
+      assert.equal((await complete(await begin(updated))).status, 200);
+      assert.equal(await preview(origin + "/api/resume/download"), updated);
       const profile = await fetch(origin + "/api/profile", {
         method: "PATCH",
         headers: {
@@ -364,6 +403,7 @@ test(
         ).status,
         404,
       );
+      assert.equal((await complete(saved, secondCookie)).status, 404);
       const duplicate = await post("/api/auth/sign-up/email", {
         ...input,
         email: input.email.toUpperCase(),
@@ -478,6 +518,18 @@ test(
       const adminApplicationsHtml = await adminApplications.text();
       assert.ok(adminApplicationsHtml.includes(`/api/admin/applications/${applicationId}/resume?preview=1`));
       assert.doesNotMatch(adminApplicationsHtml, /fixture\.private\.blob\.vercel-storage\.com/);
+      assert.ok(!adminApplicationsHtml.includes(saved));
+      assert.equal(await preview(submittedResumeUrl), original);
+      const image = new FormData();
+      const png = Uint8Array.from([137,80,78,71,13,10,26,10]);
+      image.append("image", new Blob([png], {type:"image/png"}), "image.png");
+      const createdImage = await fetch(origin + "/api/admin/job-images", {
+        method:"POST", headers:{Cookie:cookie, Origin:origin}, body:image,
+      });
+      assert.equal(createdImage.status, 201);
+      const publicImage = await fetch(origin + (await createdImage.json()).url);
+      assert.equal(publicImage.headers.get("content-type"), "image/png");
+      assert.deepEqual(new Uint8Array(await publicImage.arrayBuffer()), png);
       const invalidImage = new FormData();
       invalidImage.append(
         "image",
@@ -1107,6 +1159,7 @@ test(
         if (child.exitCode !== null) resolve(null);
         else child.once("exit", resolve);
       });
+      storage.close();
       client.close();
       await rm(directory, { recursive: true, force: true });
     }

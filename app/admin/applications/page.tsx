@@ -97,7 +97,6 @@ export default async function Page({
     emailVerified: Boolean(a.emailVerified),
     phone: a.phone,
     title: a.title,
-    resumeUrl: a.resumeUrl,
     resumeExt: submittedResumeExtension(a.resumeUrl),
     submittedAtLabel: a.submittedAt.toLocaleString("en-PH", {
       dateStyle: "medium",

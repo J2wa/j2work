@@ -1,4 +1,4 @@
-import { put } from "@vercel/blob";
+import { createUploadUrl } from "./careers-storage";
 
 export const MAX_JOB_HEADER_BYTES = 2 * 1024 * 1024;
 
@@ -20,10 +20,14 @@ export async function storeJobHeader(
   ext: NonNullable<ReturnType<typeof sniffImageExt>>,
 ) {
   const name = `${crypto.randomUUID()}.${ext}`;
-  await put(`job-headers/${name}`, Buffer.from(bytes), {
-    access: "private",
-    addRandomSuffix: false,
-    contentType: ext === "jpg" ? "image/jpeg" : `image/${ext}`,
+  const url = await createUploadUrl("job-headers/" + name);
+  const response = await fetch(url, {
+    method: "PUT",
+    body: Buffer.from(bytes),
+    headers: { "Content-Type": ext === "jpg" ? "image/jpeg" : "image/" + ext },
+    redirect: "error",
+    signal: AbortSignal.timeout(30000),
   });
+  if (!response.ok) throw new Error("Header upload failed");
   return `/api/job-images/${name}`;
 }

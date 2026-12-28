@@ -1,3 +1,4 @@
+import { storageConfigured } from "@/lib/careers-storage";
 import { NextRequest } from "next/server";
 import { adminAccess } from "@/lib/admin";
 import {
@@ -22,7 +23,7 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) return fail(parsed.error.issues[0].message);
     if (!(await allowAi(access.user.id, "image")))
       return fail("Image generation limit reached. Try again later.", 429);
-    if (!process.env.BLOB_READ_WRITE_TOKEN?.trim())
+    if (!storageConfigured())
       return fail("Header image storage is unavailable.", 503);
 
     const { bytes, ext } = await generateHeaderImage(parsed.data);

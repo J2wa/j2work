@@ -1,6 +1,6 @@
 # ACES Careers
 
-Applicant and recruitment portal for ACES Intelligence. Next.js App Router, React, Tailwind CSS, Turso/libSQL, Drizzle ORM, Better Auth, and private Vercel Blob storage.
+Applicant and recruitment portal for ACES Intelligence. Next.js App Router, React, Tailwind CSS, Turso/libSQL, Drizzle ORM, Better Auth, and private Supabase Storage.
 
 Production: https://careers.acesintelligence.xyz · Repository: https://github.com/J2wa/j2work
 
@@ -26,13 +26,13 @@ npm run db:migrate
 npm run dev
 ```
 
-Use `TURSO_DATABASE_URL=file:./careers.db` for local SQLite. Production on Vercel requires a remote Turso database. Uploads and resume downloads require the private Blob store. Do not commit `.env.local` or credentials.
+Use `TURSO_DATABASE_URL=file:./careers.db` for local SQLite. Production on Vercel requires a remote Turso database. Uploads and resume downloads require the private Supabase buckets. Do not commit `.env.local` or credentials.
 
 Verified installed versions: Next.js 16.4.5, React 19.3.1, Tailwind 4.3.4, Better Auth **1.7.16**, Drizzle ORM **0.45.4**, Resend **6.37.0**. The admin plugin configuration and schema were checked against the installed Better Auth implementation. `npm ci` installs the reviewed lockfile.
 
 ## Production deployment and configuration
 
-Vercel project: `aces-careers` in the `aces-intelligence` team. Preserve the existing project, domain, database, authentication secret and Blob connection.
+Vercel project: `aces-careers` in the `aces-intelligence` team. Preserve the existing project, domain, database, authentication secret and storage configuration.
 
 | Variable                | Purpose                                                                                                 |
 | ----------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -40,17 +40,26 @@ Vercel project: `aces-careers` in the `aces-intelligence` team. Preserve the exi
 | `TURSO_AUTH_TOKEN`      | Token for that database                                                                                 |
 | `BETTER_AUTH_SECRET`    | Existing secret; at least 32 random characters for a new environment                                    |
 | `BETTER_AUTH_URL`       | `https://careers.acesintelligence.xyz` in production; exact local origin in development                 |
-| `BLOB_READ_WRITE_TOKEN` | Existing **private** resumes Blob store token                                                           |
+| `CAREERS_STORAGE_URL` | Full HTTPS endpoint of the careers-storage Supabase Edge Function |
+| `CAREERS_STORAGE_KEY` | Random 32-byte key encoded as hex, server only |
 | `RESEND_API_KEY`        | Server-only Resend API key                                                                              |
 | `RESEND_FROM_EMAIL`     | Plain verified sender address, e.g. `careers@acesintelligence.xyz`                                      |
 | `CAREERS_ADMIN_EMAIL`   | Recruitment recipient; defaults to `careers@acesintelligence.xyz`                                       |
 | `CAREERS_SITE_URL`      | Absolute HTTPS portal origin used for email links; production is `https://careers.acesintelligence.xyz` |
 
-Use separate preview/test databases and Blob stores. Never point tests at production. Preview notification settings must target a controlled test inbox; omit `RESEND_API_KEY` if a preview must not send email.
+Use separate preview/test databases and storage buckets. Never point tests at production. Preview notification settings must target a controlled test inbox; omit `RESEND_API_KEY` if a preview must not send email.
 
 `npm run build` retains the existing workflow: apply tracked Drizzle migrations when a database URL exists, then build Next.js. Missing database configuration leaves public pages available with an explicit setup notice. Failed migrations fail the build. Next.js `after()` runs the email attempt after the application response on Vercel; the durable queue remains available for manual retry if execution is interrupted. No cron, extra worker or separate integration is required.
 
 Before merging/deploying, review the migration, run the checks below, verify the mobile layouts in a real browser and verify the email sender. A build with no database URL **does not** migrate production. Production environment variables must be configured through Vercel; do not overwrite existing secrets.
+
+## Private file storage
+
+Create private buckets with no anonymous or authenticated storage policies. Use `careers-resumes` for PDFs and DOCX files (5 MiB) and `careers-headers` for JPEG, PNG and WebP images (2 MiB). Restrict allowed MIME types and file size at the bucket level.
+
+Deploy `supabase/functions/careers-storage/index.js` with the placeholder `SERVER_KEY_SHA256` replaced in the deployment copy by the SHA-256 hex digest of the exact ASCII key, without a trailing newline. Disable platform JWT verification for this function only. It validates the Careers server key on every request before using the Supabase-managed service credential. The unconfigured template rejects all requests. Keep the key out of Git and browser code.
+
+The server assigns each upload a fresh object path. The browser receives a signed upload URL without overwrite permission. Within 15 minutes the same signed-in applicant must finalize the upload so the server can check its bytes and record its version. Downloads stream through authenticated routes. To recover older files, copy them privately under their original paths, including the `resumes/` and `job-headers/` prefixes, in the respective buckets. Existing absolute references are resolved by path only. Never replace a historical application with a newer profile file.
 
 ## Database migration
 
@@ -87,7 +96,7 @@ The script matches an existing email case-insensitively, refuses missing/ambiguo
 ## Recruitment management
 
 - **Overview:** total applications, awaiting review (`submitted`), shortlisted, hired and active job counts.
-- **Applications:** search applicant name/email or job title; filter status; 25 records per page. Download links require an administrator session and serve the submitted private resume as an attachment. Raw Blob URLs are not sent to the admin table.
+- **Applications:** search applicant name/email or job title; filter status; 25 records per page. Download links require an administrator session and serve the submitted private resume as an attachment. Private object references are not sent to the admin table.
 - Statuses: `submitted`, `reviewing`, `shortlisted`, `hired`, `not_selected`.
 - **Jobs:** create/edit the existing job fields; activate to publish; deactivate to close. Deactivation preserves application history. There is no job-delete action.
 - Optional `npm run db:seed` creates three **inactive** templates; activating genuine vacancies is an explicit admin action.
@@ -96,7 +105,7 @@ The script matches an existing email case-insensitively, refuses missing/ambiguo
 
 Set a server-only `GEMINI_API_KEY` in `.env.local` or in the `aces-careers` Vercel project's environment. Vercel needs a new deployment to pick up the variable. Optionally set `GEMINI_TEXT_MODEL` or `GEMINI_IMAGE_MODEL` to override the defaults (`gemini-flash-latest` and `gemini-nano-banana-2.1`).
 
-In **Admin → Jobs**, create or edit a job and open **Draft with Gemini**. Paste the role details, work instructions and qualifications, then select **Polish listing**. Review the suggested copy and use it in the form if it fits. For artwork, select **Generate header image** to create a realistic photograph of someone doing the work. The generator uses the job title, description and work notes. Enter a scene if you want to emphasize a specific task. Image generation needs access to the Gemini image model and the existing private Vercel Blob store. Use **Save job** to persist the listing.
+In **Admin → Jobs**, create or edit a job and open **Draft with Gemini**. Paste the role details, work instructions and qualifications, then select **Polish listing**. Review the suggested copy and use it in the form if it fits. For artwork, select **Generate header image** to create a realistic photograph of someone doing the work. The generator uses the job title, description and work notes. Enter a scene if you want to emphasize a specific task. Image generation needs access to the Gemini image model and the private Supabase header bucket. Use **Save job** to persist the listing.
 
 Gemini tries another compatible model after quota errors, timeouts, connection failures, unavailable models, server errors, or invalid output. Listing and applicant email drafts fall back to Gemini 3.5 Flash-Lite and 3.1 Flash-Lite. Header images fall back to Nano Banana 2 Lite and Nano Banana 2. A model override is tried first. All attempts use the same API key, so a project-wide quota or billing restriction can still prevent generation.
 
@@ -137,7 +146,7 @@ npm run test:integration
 
 - Unit/database tests cover input validation, email HTML escaping, Manila dates, missing credentials, concurrent delivery, frozen-payload retries, expiry, additive migration safety and idempotent admin promotion.
 - HTTP integration tests start a production Next.js server on port 3198 against a temporary database. They cover signup/login/logout, public browsing, resume gating, forged roles, admin 401/403, status changes, jobs, closed details/history, duplicate applications/queue entries, cross-origin writes, search and role demotion.
-- Test emails use a fake sender; **no real email is sent**. Resume fixtures do not validate external Blob connectivity. Real sender verification, inbox delivery and private-Blob downloads require configured services.
+- Test emails use a fake sender; **no real email is sent**. Resume fixtures do not validate external storage connectivity. Real sender verification, inbox delivery and private file downloads require configured services.
 - For streamed Next.js responses, a not-found page may use HTTP 200 after response headers are committed. Tests assert that inactive jobs render the not-found screen and disclose no role details; the application API returns 404 for inactive jobs.
 
 See [implementation notes](docs/recruitment-release.md) for the file list and verification limits.
@@ -148,4 +157,4 @@ Admins can enter optional PHP and USD hourly rates when creating or editing jobs
 
 Job headers accept an optional public HTTPS image URL in the admin form. They appear on cards and detail pages; empty or failed images are hidden. No upload service or image proxy is added.
 
-Header images can now be uploaded directly from Admin → Jobs (JPG/PNG/WebP, maximum 2 MiB). Uploads require an administrator and same-origin request, with byte-signature validation and upload limits. Existing private Blob storage is reused; only the separate job-headers namespace is publicly streamed. Removing/replacing a header updates the job when saved; original stored files are retained. No database migration is needed for this update.
+Header images can now be uploaded directly from Admin → Jobs (JPG/PNG/WebP, maximum 2 MiB). Uploads require an administrator and same-origin request, with byte-signature validation and upload limits. Only the separate job-headers namespace is publicly streamed. Removing/replacing a header updates the job when saved; original stored files are retained. No database migration is needed for this update.

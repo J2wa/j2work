@@ -23,7 +23,7 @@ export default async function Page({
       <p className="panel-intro">
         Save your resume to finish your profile and apply for roles.
       </p>
-      <ResumeForm userId={session.user.id} onboarding next={next} />
+      <ResumeForm onboarding next={next} />
     </AuthShell>
   );
 }
