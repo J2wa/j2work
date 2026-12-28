@@ -46,3 +46,7 @@ export function allowEmailVerificationRequest(userId: string) {
 export function allowRecruiterAction(actorId: string) {
   return allowHourly("recruiter-action", actorId, 60);
 }
+
+export function allowPasswordResetEmail(userId: string) {
+  return allowHourly("careers-recovery", userId, 5);
+}
