@@ -109,7 +109,7 @@ export function SignupForm({
         }
       }
       setStage("Uploading your resume…");
-      await uploadResume(file, id, setProgress);
+      await uploadResume(file, setProgress);
       setStage("Opening your portal…");
       toast.success("Your profile is ready. Welcome to ACES!");
       router.push(next ?? "/careers");

@@ -412,7 +412,7 @@ export function ProfileForm({
             A new resume will be used for future applications. Previous
             applications keep the version you submitted.
           </p>
-          <ResumeForm userId={profile.id} />
+          <ResumeForm />
         </div>
       </div>
     </div>
@@ -420,11 +420,9 @@ export function ProfileForm({
 }
 
 export function ResumeForm({
-  userId,
   onboarding = false,
   next,
 }: {
-  userId: string;
   onboarding?: boolean;
   next?: string;
 }) {
@@ -442,7 +440,7 @@ export function ResumeForm({
     setBusy(true);
     setError("");
     try {
-      await uploadResume(file, userId, setProgress);
+      await uploadResume(file, setProgress);
       toast.success("Your resume is saved.");
       if (onboarding) router.push(next ?? "/careers");
       router.refresh();

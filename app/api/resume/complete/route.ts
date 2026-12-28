@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { get, del } from "@vercel/blob";
+import { readResume, discardInvalidResume } from "@/lib/careers-storage";
 import { NextRequest } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -28,22 +28,16 @@ export async function POST(request: NextRequest) {
     if (record.completedAt) return Response.json({ ok: true });
     if (record.expiresAt < new Date())
       return fail("Upload expired. Please select your resume again.");
-    const result = await get(record.pathname, {
-      access: "private",
-      useCache: false,
-    });
-    if (!result || result.statusCode !== 200)
-      return fail("Upload has not finished. Please retry.");
-    if (result.blob.size > MAX_RESUME_SIZE) {
-      await result.stream.cancel();
-      await del(record.pathname);
+    const result = await readResume(record.pathname, session.user.id);
+    if (!result) return fail("Upload has not finished. Please retry.");
+    if (Number(result.headers.get("content-length")) > MAX_RESUME_SIZE) {
+      await result.body?.cancel();
+      await discardInvalidResume(record.pathname);
       return fail("Resume must be 5 MB or smaller.");
     }
-    const bytes = new Uint8Array(
-      await new Response(result.stream).arrayBuffer(),
-    );
+    const bytes = new Uint8Array(await result.arrayBuffer());
     if (!validResumeBytes(bytes, record.filename)) {
-      await del(record.pathname);
+      await discardInvalidResume(record.pathname);
       return fail(
         "This file is not a valid PDF or DOCX. Please choose another resume.",
       );
@@ -58,7 +52,7 @@ export async function POST(request: NextRequest) {
       await tx.insert(resumeVersions).values({
         id: `rv_${crypto.randomUUID()}`,
         applicantId: session.user.id,
-        resumeUrl: result.blob.url,
+        resumeUrl: record.pathname,
         resumeName: record.filename,
         sha256,
         source: "profile_upload",
@@ -67,7 +61,7 @@ export async function POST(request: NextRequest) {
       await tx
         .update(user)
         .set({
-          resumeUrl: result.blob.url,
+          resumeUrl: record.pathname,
           resumeName: record.filename,
           updatedAt: now,
         })

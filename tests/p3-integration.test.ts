@@ -247,7 +247,7 @@ test(
       await client.execute({
         sql: "UPDATE applicants SET resume_url=?, resume_name=? WHERE id=?",
         args: [
-          "https://fixture.private.blob.vercel-storage.com/c1-resume-v1.pdf",
+          `resumes/${c1.id}/00000000-0000-4000-8000-000000000001.pdf`,
           "c1-resume-v1.pdf",
           c1.id,
         ],
@@ -266,7 +266,7 @@ test(
       await client.execute({
         sql: "UPDATE applicants SET resume_url=?, resume_name=? WHERE id=?",
         args: [
-          "https://fixture.private.blob.vercel-storage.com/c1-resume-v2.pdf",
+          `resumes/${c1.id}/00000000-0000-4000-8000-000000000002.pdf`,
           "c1-resume-v2.pdf",
           c1.id,
         ],

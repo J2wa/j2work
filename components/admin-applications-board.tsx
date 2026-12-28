@@ -32,7 +32,6 @@ export type AdminApplicationRow = {
   emailVerified?: boolean;
   phone: string;
   title: string;
-  resumeUrl: string;
   resumeExt: string;
   submittedAtLabel: string;
   status: (typeof applicationStatuses)[number];
