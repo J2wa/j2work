@@ -1,3 +1,4 @@
+import { SiteAnalytics } from "@/components/site-analytics";
 import type { Metadata } from "next";
 import Script from "next/script";
 import {
@@ -91,7 +92,7 @@ export default function RootLayout({
         <MotionEngine />
         <Toaster position="bottom-right" richColors closeButton />
         <Script src="/aces-logo.js" strategy="afterInteractive" />
-        <Script src="https://cdn.vercel-insights.com/v1/script.js" strategy="afterInteractive" />
+        <SiteAnalytics />
       </body>
     </html>
   );

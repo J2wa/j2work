@@ -72,6 +72,12 @@ export function LoginForm({ next }: { next?: string }) {
           error={errors.password}
           required
         />
+        <Link
+          href={withReturnPath("/forgot-password", next)}
+          className="text-link justify-self-end -my-3 underline underline-offset-4"
+        >
+          Forgot password?
+        </Link>
         {errors.form ? (
           <div className="error-box" role="alert">
             {errors.form}

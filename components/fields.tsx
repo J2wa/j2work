@@ -35,13 +35,15 @@ export function Field({
 }
 export function PasswordField({
   error,
+  label = "Password",
+  hint = "At least 12 characters. A memorable phrase works well.",
   ...props
-}: React.InputHTMLAttributes<HTMLInputElement> & { error?: string }) {
+}: React.InputHTMLAttributes<HTMLInputElement> & { error?: string; label?: string; hint?: string }) {
   const [shown, setShown] = useState(false);
   const id = useId();
   return (
     <div className="field">
-      <label htmlFor={id}>Password</label>
+      <label htmlFor={id}>{label}</label>
       <div className="password-wrap">
         <input
           id={id}
@@ -52,14 +54,14 @@ export function PasswordField({
         />
         <button
           type="button"
-          aria-label={shown ? "Hide password" : "Show password"}
+          aria-label={(shown ? "Hide " : "Show ") + label.toLowerCase()}
           onClick={() => setShown(!shown)}
         >
           {shown ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
       </div>
       <p id={id + "-help"} className={error ? "field-error" : "field-help"}>
-        {error || "At least 12 characters. A memorable phrase works well."}
+        {error || hint}
       </p>
     </div>
   );

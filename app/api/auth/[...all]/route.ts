@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { recoveryConfig } from "@/lib/password-recovery";
 import { auth } from "@/lib/auth";
 import { signupSchema, loginSchema } from "@/lib/validation";
 import { serializeInterestedRoles } from "@/lib/role-catalog";
@@ -20,6 +21,14 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const path = request.nextUrl.pathname;
+    if (
+      path.endsWith("/request-password-reset") ||
+      path.endsWith("/reset-password")
+    ) {
+      if (!sameOrigin(request)) return fail("Invalid origin.", 403);
+      if (path.endsWith("/request-password-reset") && !recoveryConfig())
+        return fail("Password recovery is temporarily unavailable.", 503);
+    }
     if (path.startsWith("/api/auth/admin/") && !sameOrigin(request))
       return fail("Invalid origin.", 403);
     if (path.endsWith("/update-user"))

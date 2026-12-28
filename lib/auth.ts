@@ -9,6 +9,13 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import * as schema from "./db/schema";
+import {
+  hashResetIdentifier,
+  onPasswordReset,
+  resetMinutes,
+  sendResetPassword,
+} from "./password-recovery";
+
 let instance: ReturnType<typeof createAuth> | undefined;
 function createAuth() {
   if (!process.env.BETTER_AUTH_SECRET)
@@ -18,7 +25,17 @@ function createAuth() {
     baseURL: process.env.BETTER_AUTH_URL,
     secret: process.env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(db(), { provider: "sqlite", schema }),
+    verification: {
+      storeIdentifier: {
+        default: "plain",
+        overrides: { "reset-password:": { hash: hashResetIdentifier } },
+      },
+    },
     emailAndPassword: {
+      sendResetPassword,
+      onPasswordReset,
+      resetPasswordTokenExpiresIn: resetMinutes * 60,
+      revokeSessionsOnPasswordReset: true,
       enabled: true,
       minPasswordLength: 12,
       maxPasswordLength: 128,
@@ -35,6 +52,8 @@ function createAuth() {
       window: 60,
       max: 30,
       customRules: {
+        "/request-password-reset": { window: 60, max: 3 },
+        "/reset-password": { window: 60, max: 8 },
         "/sign-in/email": { window: 60, max: 5 },
         "/sign-up/email": { window: 60, max: 3 },
       },
