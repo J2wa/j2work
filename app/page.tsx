@@ -86,7 +86,7 @@ const steps = [
     icon: UserRoundPlus,
     title: "Create profile",
     description:
-      "Set your work preferences, availability, and upload your resume once.",
+      "Choose your interests and availability. Add a résumé if your project needs one.",
   },
   {
     icon: Send,
@@ -129,7 +129,7 @@ const faqs = [
   },
   {
     q: "What is the difference between Open Roles, the Specialist Pool, and Calibration?",
-    a: "Open Roles are active openings you can apply to immediately with a full account and resume. The quick Specialist Pool form lets domain experts register interest without creating an account first. Domain Calibration is a 15-minute rubric assessment inside your account that unlocks higher specialist tiers.",
+    a: "Open Roles are active openings you can apply to immediately with an account. Each role lists its own requirements. The quick Specialist Pool form lets domain experts register interest without creating an account first. Domain Calibration is a 15-minute rubric assessment inside your account that unlocks higher specialist tiers.",
   },
   {
     q: "How is my resume and personal information protected?",
@@ -170,9 +170,8 @@ export default async function Home() {
                 <a href="#open-roles" className="button">
                   Explore open roles <ArrowDown size={17} aria-hidden="true" />
                 </a>
-                <a href="#specialist-pool" className="button secondary">
-                  Join specialist pool
-                </a>
+                <Link href={session?"/careers/expertise":"/signup?intent=talent-pool"} className="button secondary">Join the talent pool</Link>
+                <a href="#specialist-pool" className="text-link">Quick specialist registration</a>
               </div>
               <ul className={styles.proofStrip} aria-label="ACES Careers highlights">
                 <li>

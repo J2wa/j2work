@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ApplicationActions } from "./admin-applications";
 import { ApplicantEmailHistory } from "./applicant-email-history";
 import type { SentApplicantEmail } from "@/lib/applicant-email-history";
+import { Answers } from "./intake-fields";
 import { ResumePreview } from "./resume-preview";
 import {
   BatchReviewOnboardModal,
@@ -33,6 +34,7 @@ export type AdminApplicationRow = {
   phone: string;
   title: string;
   resumeExt: string;
+  snapshot?:import("@/lib/intake").Snapshot|null;
   submittedAtLabel: string;
   status: (typeof applicationStatuses)[number];
   note: string;
@@ -261,6 +263,8 @@ export function AdminApplicationsBoard({
                     </td>
                     <td data-label="Job / resume">
                       <strong>{a.title}</strong>
+                      {a.snapshot&&<details className="ac-intake"><summary>Submitted answers</summary><Answers snapshot={a.snapshot}/></details>}
+                      {a.resumeExt?<>
                       <a
                         className="text-link mt-2"
                         href={`/api/admin/applications/${a.id}/resume`}
@@ -273,6 +277,7 @@ export function AdminApplicationsBoard({
                           downloadUrl={`/api/admin/applications/${a.id}/resume`}
                         />
                       </div>
+                      </>:<small>No résumé attached</small>}
                       {a.note && (
                         <details className="mt-3">
                           <summary>Cover note</summary>

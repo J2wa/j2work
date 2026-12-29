@@ -17,7 +17,7 @@ export async function GET(
     const application = await db().query.applications.findFirst({
       where: eq(applications.id, id),
     });
-    if (!application) return fail("Application not found.", 404);
+    if (!application?.resumeUrl) return fail("Application not found.", 404);
     // Use the immutable resume stored with the application.
     const result = await readResume(
       application.resumeUrl,

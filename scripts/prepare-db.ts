@@ -16,7 +16,9 @@ if (process.env.TURSO_DATABASE_URL) {
     "SELECT name FROM sqlite_master WHERE name IN ('careers_onboarding_sync','careers_workzone_inbox_events','idx_careers_onboarding_status','idx_careers_wz_inbox_applicant')"
   );
   if (objects.rows.length !== 4) throw new Error("Careers migration 0014 is incomplete");
-  console.log("Database migrations applied. Careers migration 0014 verified.");
+  // Fail the build before serving a form against an incomplete schema.
+  await db().$client.execute("SELECT j.intake_form, a.submitted_answers FROM jobs j, applications a, talent_cards, intake_templates, recruitment_actions, recruitment_searches LIMIT 0");
+  console.log("Database migrations applied. Careers migrations 0014 and 0016 verified.");
   if (process.env.VERCEL_ENV === "production" && process.env.P5_WORKFORCE_ENABLED === "1") {
     // Verify the directory migration without logging individual applicant information.
     const result = await db().$client.execute(

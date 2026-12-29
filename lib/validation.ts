@@ -1,3 +1,4 @@
+import { formSchema, submissionSchema } from "./intake";
 import { z } from "zod";
 import {
   CREDENTIAL_LEVELS,
@@ -90,6 +91,7 @@ export const loginSchema = z.object({
 
 export const applicationSchema = z.object({
   jobId: z.string().min(1).max(80),
+  submission: submissionSchema.optional(),
   coverNote: z.string().trim().max(3000).default(""),
 });
 
@@ -211,6 +213,7 @@ export const jobSchema = z
     requirements: z.string().trim().min(1).max(10000),
     isUrgent: z.boolean().default(false),
     isActive: z.boolean(),
+    intakeForm: formSchema.nullable().optional(),
   })
   .strict()
   .superRefine((data, ctx) => {

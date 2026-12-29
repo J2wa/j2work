@@ -22,7 +22,7 @@ import { user } from "@/lib/db/schema";
 export const metadata = { title: "My profile" };
 
 export default async function Page() {
-  const applicant = await requireApplicant();
+  const applicant = await requireApplicant(false);
   const [freshApplicant, activeJobs, specialistProfile] = await Promise.all([
     db().query.user.findFirst({ where: eq(user.id, applicant.id) }),
     db().select({ title: jobs.title }).from(jobs).where(eq(jobs.isActive, true)),
@@ -79,6 +79,7 @@ export default async function Page() {
           </Link>
         </div>
       )}
+      <div className="panel mb-6"><h2>Expertise and recommendations</h2><p>Manage specialties, language proficiency, equipment, certificates and work samples.</p><Link className="text-link" href="/careers/expertise">Edit expertise and see matches →</Link></div>
       <ProfileForm
         availableRoles={activeJobs.map((j) => j.title)}
         emailVerificationEnabled={isEmailVerificationEnabled()}

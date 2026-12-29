@@ -31,6 +31,7 @@ export default async function Page() {
             applications. Authentication records support account access;
             passwords are stored as hashes.
           </p>
+          <p>Depending on the role, you can share specialties, languages, availability, devices, work sample links, credentials and screening answers. Only share materials you have permission to disclose. Drafts stay in the current tab and are discarded on sign-out. Applications keep a copy of the submitted answers. Authorized recruiters can review them, verify qualifications and shortlist candidates. Opting in to future opportunities enables matching and invitations in the portal.</p>
           <h2>How we use it</h2>
           <p>
             Your profile, resume, and cover notes support recruitment and

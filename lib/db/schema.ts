@@ -132,6 +132,7 @@ export const jobs = sqliteTable(
     hourlyRateUsdMaxCents: integer("hourly_rate_usd_max_cents"),
     summary: text("summary").notNull(),
     description: text("description").notNull(),
+    intakeForm: text("intake_form",{mode:"json"}).$type<import("../intake").FormSpec>(),
     requirements: text("requirements").notNull(),
     isUrgent: integer("is_urgent", { mode: "boolean" }).notNull().default(false),
     isActive: integer("is_active", { mode: "boolean" })
@@ -158,6 +159,7 @@ export const applications = sqliteTable(
     })
       .notNull()
       .default("submitted"),
+    submittedAnswers: text("submitted_answers",{mode:"json"}).$type<import("../intake").Snapshot>(),
     coverNote: text("cover_note").notNull().default(""),
     resumeUrl: text("resume_url").notNull(),
     resumeVersionId: text("resume_version_id"),

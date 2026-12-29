@@ -1,3 +1,4 @@
+import {requirements,expired} from "@/lib/intake";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -126,7 +127,7 @@ export default async function Page({
     title: job.title,
     description: `${job.description}\n\nRequirements:\n${job.requirements}`,
     datePosted: job.createdAt.toISOString().slice(0, 10),
-    validThrough: new Date(job.createdAt.getTime() + 90 * 86400 * 1000)
+    validThrough: job.intakeForm?.deadline||new Date(job.createdAt.getTime() + 90 * 86400 * 1000)
       .toISOString()
       .slice(0, 10),
     employmentType: mapEmploymentType(job.workSetting),
@@ -243,13 +244,16 @@ export default async function Page({
           <div className="workplace-next-step mt-6">
             <strong>What happens after you apply</strong>
             <ol className="list-decimal pl-5 mt-2 space-y-1 text-sm">
-              <li>Recruitment reviews your profile and submitted resume version.</li>
+              <li>Recruitment reviews your profile and submitted materials.</li>
               <li>Shortlisted candidates may be invited to Domain Calibration and credential verification.</li>
               <li>Approved hires receive an ACES Workplace onboarding email to sign agreements and start paid work.</li>
             </ol>
           </div>
         </article>
-        {applicant?.resumeUrl ? (
+        {job.intakeForm ? <aside className="apply-panel ac-intake">
+        <h2>Before you apply</h2><ul>{requirements(job.intakeForm).map(x=><li key={x}>{x}</li>)}</ul>
+        {expired(job.intakeForm)?<p>Applications closed</p>:<ApplyButton adaptive jobId={id} title={job.title} signedIn={!!applicant} applied={!!application} resumeReady={!!applicant?.resumeUrl}/>}
+        </aside> : applicant?.resumeUrl ? (
           <ApplyForm
             jobId={id}
             applied={Boolean(application)}

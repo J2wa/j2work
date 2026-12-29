@@ -3,7 +3,7 @@ import { requireApplicant } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { calibrationAttempts, specialistProfiles } from "@/lib/db/schema";
 import {
-  CALIBRATION_EXAMS,
+  CALIBRATION_EXAMS,isCalibrationDomain,
   QUALITY_TIER_LABELS,
   SHIFT_LABELS,
 } from "@/lib/calibration-catalog";
@@ -12,7 +12,8 @@ import { SetupNotice } from "@/components/setup-notice";
 
 export const metadata = { title: "Specialist Calibration" };
 
-export default async function Page() {
+export default async function Page({searchParams}:{searchParams:Promise<{domain?:string}>}) {
+  const domain=(await searchParams).domain;
   if (!process.env.TURSO_DATABASE_URL) return <SetupNotice />;
   const applicant = await requireApplicant(false);
 
@@ -82,6 +83,7 @@ export default async function Page() {
       </div>
 
       <CalibrationWorkspace
+        requestedDomain={domain&&isCalibrationDomain(domain)?domain:undefined}
         initialProfile={initialProfile}
         initialAttempts={initialAttempts}
       />

@@ -102,7 +102,7 @@ export function RoleRow({
         >
           View details <ArrowUpRight size={16} aria-hidden="true" />
         </Link>
-        <ApplyButton
+        <ApplyButton adaptive={!!job.intakeForm}
           jobId={job.id}
           title={job.title}
           applied={applied}

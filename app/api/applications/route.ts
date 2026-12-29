@@ -1,3 +1,4 @@
+import { clean, validateSubmission, type Snapshot } from "@/lib/intake";
 import { legacyResumeAvailable } from "@/lib/careers-storage";
 import { after, NextRequest } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
@@ -5,6 +6,7 @@ import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   applications,
+  calibrationAttempts,
   jobs,
   user,
   applicationEmails,
@@ -21,26 +23,65 @@ export async function POST(request: NextRequest) {
     const parsed = applicationSchema.safeParse(await request.json());
     if (!parsed.success) return fail(parsed.error.issues[0].message);
     const previous = session.user.resumeUrl;
-    const recovered = previous?.startsWith("https://") &&
-      await legacyResumeAvailable(previous, session.user.id);
+    const recovered =
+      (!parsed.data.submission || parsed.data.submission.attach) &&
+      previous?.startsWith("https://") &&
+      (await legacyResumeAvailable(previous, session.user.id));
     const result = await db().transaction(async (tx) => {
       const applicant = await tx.query.user.findFirst({
         where: eq(user.id, session.user.id),
       });
-      if (!applicant?.resumeUrl)
-        return {
-          error: "Complete your profile and upload a resume first.",
-          status: 422,
-        };
-      if (applicant.resumeUrl.startsWith("https://") &&
-          (!recovered || applicant.resumeUrl !== previous))
-        return {
-          error: "Your earlier resume is unavailable. Upload it again in My profile, then retry your application.",
-          status: 422,
-        };
       const job = await tx.query.jobs.findFirst({
         where: and(eq(jobs.id, parsed.data.jobId), eq(jobs.isActive, true)),
       });
+      if (!applicant || applicant.banned)
+        return { error: "Unavailable account.", status: 403 };
+      const form = job?.intakeForm;
+      const input = parsed.data.submission;
+      let snapshot: Snapshot | null = null;
+      if (form) {
+        if (!input)
+          return { error: "Open the project form to apply.", status: 422 };
+        const issue = validateSubmission(form, input);
+        if (issue) return { error: issue, status: 422 };
+        if (form.assessment) {
+          const passed = await tx.query.calibrationAttempts.findFirst({
+            where: and(
+              eq(calibrationAttempts.applicantId, applicant.id),
+              eq(calibrationAttempts.domain, form.assessment),
+              eq(calibrationAttempts.status, "passed"),
+            ),
+          });
+          if (!passed)
+            return {
+              error: "Pass the required calibration before applying.",
+              status: 422,
+            };
+        }
+        snapshot = {
+          form,
+          details: clean(input.details, form),
+          answers: input.answers,
+          confirmed: input.confirmed,
+        };
+      } else if (input)
+        return {
+          error: "This form changed. Please reopen the role.",
+          status: 422,
+        };
+      const attach = !form || !!input?.attach;
+      if (attach && !applicant.resumeUrl)
+        return { error: "Upload a resume first.", status: 422 };
+      const resumeUrl = attach ? applicant.resumeUrl || "" : "";
+      if (
+        resumeUrl.startsWith("https://") &&
+        (!recovered || resumeUrl !== previous)
+      )
+        return {
+          error:
+            "Your earlier resume is unavailable. Upload it again in My profile, then retry your application.",
+          status: 422,
+        };
       if (!job)
         return {
           error: "This role is no longer accepting applications.",
@@ -49,27 +90,32 @@ export async function POST(request: NextRequest) {
       // Reuse or create an immutable resume version record matching the
       // applicant's currently saved resume URL so separate applications retain
       // distinct submitted resume versions.
-      const existingVersion = await tx
-        .select({ id: resumeVersions.id, resumeName: resumeVersions.resumeName })
-        .from(resumeVersions)
-        .where(
-          and(
-            eq(resumeVersions.applicantId, applicant.id),
-            eq(resumeVersions.resumeUrl, applicant.resumeUrl),
-          ),
-        )
-        .orderBy(desc(resumeVersions.createdAt))
-        .limit(1);
+      const existingVersion = !resumeUrl
+        ? []
+        : await tx
+            .select({
+              id: resumeVersions.id,
+              resumeName: resumeVersions.resumeName,
+            })
+            .from(resumeVersions)
+            .where(
+              and(
+                eq(resumeVersions.applicantId, applicant.id),
+                eq(resumeVersions.resumeUrl, resumeUrl),
+              ),
+            )
+            .orderBy(desc(resumeVersions.createdAt))
+            .limit(1);
 
       let resumeVersionId = existingVersion[0]?.id;
       const snapshotResumeName =
         existingVersion[0]?.resumeName ?? applicant.resumeName ?? "resume.pdf";
-      if (!resumeVersionId) {
+      if (resumeUrl && !resumeVersionId) {
         resumeVersionId = `rv_${crypto.randomUUID()}`;
         await tx.insert(resumeVersions).values({
           id: resumeVersionId,
           applicantId: applicant.id,
-          resumeUrl: applicant.resumeUrl,
+          resumeUrl,
           resumeName: snapshotResumeName,
           source: "profile_upload",
           createdAt: new Date(),
@@ -83,9 +129,10 @@ export async function POST(request: NextRequest) {
           applicantId: applicant.id,
           jobId: job.id,
           coverNote: parsed.data.coverNote,
-          resumeUrl: applicant.resumeUrl,
+          resumeUrl,
           resumeVersionId,
-          resumeName: snapshotResumeName,
+          submittedAnswers: snapshot,
+          resumeName: resumeUrl ? snapshotResumeName : null,
           intakeSource: "portal",
         })
         .onConflictDoNothing({

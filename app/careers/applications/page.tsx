@@ -15,7 +15,7 @@ import { ApplicantEmailHistory } from "@/components/applicant-email-history";
 export const metadata = { title: "My applications" };
 
 export default async function Page() {
-  const applicant = await requireApplicant();
+  const applicant = await requireApplicant(false);
   const rows = await db()
     .select({
       id: applications.id,

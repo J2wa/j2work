@@ -56,6 +56,7 @@ export default async function Page({
         phone: user.phone,
         title: jobs.title,
         resumeUrl: applications.resumeUrl,
+        snapshot:applications.submittedAnswers,
         submittedAt: applications.submittedAt,
         status: applications.status,
         intakeSource: applications.intakeSource,
@@ -97,7 +98,8 @@ export default async function Page({
     emailVerified: Boolean(a.emailVerified),
     phone: a.phone,
     title: a.title,
-    resumeExt: submittedResumeExtension(a.resumeUrl),
+    resumeExt: a.resumeUrl?submittedResumeExtension(a.resumeUrl):"",
+    snapshot:a.snapshot,
     submittedAtLabel: a.submittedAt.toLocaleString("en-PH", {
       dateStyle: "medium",
       timeStyle: "short",
