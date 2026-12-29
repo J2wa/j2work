@@ -16,6 +16,7 @@ import {
   normalizeApplicantEmailBody,
 } from "@/lib/email-template";
 import { ReviewOnboardButton } from "./review-onboard-modal";
+import { useDialogA11y } from "@/lib/use-dialog-a11y";
 
 export function ApplicationActions({
   id,
@@ -60,6 +61,9 @@ export function ApplicationActions({
   const [aiNotes, setAiNotes] = useState("");
   const [draftingAi, setDraftingAi] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
+  const emailDialogRef = useDialogA11y(composerOpen, () => setComposerOpen(false), {
+    disabled: sendingEmail,
+  });
   const [composerError, setComposerError] = useState("");
   const sendRequest = useRef<{ details: string; id: string } | null>(null);
 
@@ -327,6 +331,8 @@ export function ApplicationActions({
           }}
         >
           <div
+            ref={emailDialogRef}
+            tabIndex={-1}
             className="email-modal"
             role="dialog"
             aria-modal="true"

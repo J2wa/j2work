@@ -12,6 +12,7 @@ import {
   OnboardingEmailPreviewPanel,
   type OnboardingPreviewCandidate,
 } from "./onboarding-email-preview";
+import { useDialogA11y } from "@/lib/use-dialog-a11y";
 
 type WorkzoneProject = {
   id: string;
@@ -58,6 +59,7 @@ export function ReviewExistingAccountModal({
   >("Contributor");
   const [adminNote, setAdminNote] = useState("");
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
+  const dialogRef = useDialogA11y(true, onClose, { disabled: busy });
 
   const effectiveApplicationId = applicationId ?? item.shortlistedApplicationId ?? null;
   const wz = item.workzoneAccount;
@@ -209,6 +211,8 @@ export function ReviewExistingAccountModal({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="email-modal wz-review-modal wz-preview-modal"
         role="dialog"
         aria-modal="true"

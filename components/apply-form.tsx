@@ -52,7 +52,7 @@ export function ApplyForm({
     <aside className="apply-panel">
       {done ? (
         <>
-          <CheckCircle2 size={32} className="text-success" />
+          <CheckCircle2 size={32} className="text-success" aria-hidden="true" />
           <h2>Application submitted</h2>
           <p>
             Your application has been submitted. You can follow its status in
@@ -67,7 +67,7 @@ export function ApplyForm({
           <h2>Apply for this role</h2>
           <p>Apply with your saved profile and resume.</p>
           <div className="saved-resume">
-            <FileText size={20} />
+            <FileText size={20} aria-hidden="true" />
             <span>{resumeName}</span>
             <Link href="/careers/profile">Edit</Link>
           </div>
@@ -96,7 +96,7 @@ export function ApplyForm({
               <button className="button w-full" disabled={busy}>
                 {busy ? (
                   <>
-                    <LoaderCircle size={17} className="animate-spin" />{" "}
+                    <LoaderCircle size={17} className="animate-spin" aria-hidden="true" />{" "}
                     Submitting…
                   </>
                 ) : (

@@ -109,9 +109,9 @@ export default async function Page() {
             : "Email setup is incomplete. Configure RESEND_API_KEY, RESEND_FROM_EMAIL and CAREERS_SITE_URL in Vercel. Applications are saved and notifications remain queued until email is configured."}
         </p>
         <p className="mt-3 text-muted">
-          This release emails the recruitment team for new applications.
-          Applicants can track status in their account; applicant confirmation
-          and status emails are not enabled.
+          Recruiters can draft and send applicant emails directly from
+          Applications, with sent history visible inside each applicant&apos;s
+          portal. Password recovery emails also use this Resend configuration.
         </p>
         <Link className="text-link mt-5" href="/admin/applications">
           Review applications <ArrowRight size={16} aria-hidden="true" />

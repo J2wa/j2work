@@ -318,20 +318,20 @@ export function Talent({
       }
       setMessage(
         data.receiptId
-          ? (body.op === "decline" ? "Declined" : "Signed") +
-              " · Receipt " +
-              data.receiptId
+          ? `${body.op === "decline" ? "Offer declined" : "Offer signed"} — receipt ID: ${data.receiptId}`
           : data.state
-            ? data.state + " " + (data.id || "")
+            ? `Employee link status: ${String(data.state).replace(/_/g, " ")}`
             : data.offers
-              ? "Current offers · " + data.offers.length
+              ? data.offers.length === 0
+                ? "No active project offers right now."
+                : `You have ${data.offers.length} active project ${data.offers.length === 1 ? "offer" : "offers"}.`
               : data.matches
-                ? "Available people · " + data.matches.length
+                ? `${data.matches.length} matching ${data.matches.length === 1 ? "specialist" : "specialists"} available.`
                 : body.op === "withdraw"
-                  ? "Withdrawn from talent pool"
+                  ? "Withdrawn from talent pool."
                   : body.op === "vet"
-                    ? `Vetting updated to ${String(body.vetting)}`
-                    : "Saved",
+                    ? `Vetting updated to ${String(body.vetting)}.`
+                    : "Changes saved.",
       );
     } catch (e) {
       // Preserve currently displayed offers/matches on transient errors.
@@ -701,9 +701,27 @@ export function Talent({
               e.currentTarget.reset();
             }}
           >
+            <div>
+              <h2 className="text-base font-bold">Link an existing ACES Workplace account</h2>
+              <ol className="list-decimal pl-5 mt-2 space-y-1 text-sm text-muted">
+                <li>
+                  Sign in to{" "}
+                  <a
+                    className="text-link"
+                    href="https://workplace.acesintelligence.xyz"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    ACES Workplace
+                  </a>{" "}
+                  and generate a one-time Careers link code from your profile.
+                </li>
+                <li>Paste that code below to submit an employee link request for verification.</li>
+              </ol>
+            </div>
             <label className="field">
-              <span>One-time code from your own Workzone account</span>
-              <input name="code" type="password" required />
+              <span>One-time code from ACES Workplace</span>
+              <input name="code" type="password" autoComplete="one-time-code" required />
             </label>
             <button className="button secondary" disabled={busy}>
               Request employee link

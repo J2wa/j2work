@@ -23,6 +23,8 @@ export async function OpenRoles({ home = false }: { home?: boolean }) {
         hourlyRatePhpMaxCents: true,
         hourlyRateUsdCents: true,
         hourlyRateUsdMaxCents: true,
+        headerImageUrl: true,
+        createdAt: true,
       },
       where: eq(jobs.isActive, true),
       orderBy: [desc(jobs.isUrgent), desc(jobs.createdAt)],

@@ -17,12 +17,10 @@ import type { Job } from "@/lib/db/schema";
 import { formatLocation, formatRoleLabel } from "@/lib/role-display";
 import { ApplyButton } from "./apply-button";
 import { RoleHourlyRates } from "./hourly-rates";
+import { JobHeaderImage } from "./job-header-image";
 import styles from "./job-board.module.css";
 
-export type ListedJob = Omit<
-  Job,
-  "headerImageUrl" | "description" | "requirements" | "isActive" | "createdAt"
->;
+export type ListedJob = Omit<Job, "description" | "requirements" | "isActive">;
 
 function DepartmentIcon({ department }: { department: string }) {
   const props = { size: 21, "aria-hidden": true };
@@ -42,18 +40,25 @@ export function RoleRow({
   applied,
   signedIn,
   resumeReady,
+  showThumbnail = false,
 }: {
   job: ListedJob;
   heading: "h2" | "h3";
   applied: boolean;
   signedIn: boolean;
   resumeReady: boolean;
+  showThumbnail?: boolean;
 }) {
   const roleType = formatRoleLabel(job.roleType);
   const workSetting = formatRoleLabel(job.workSetting);
   const href = `/careers/jobs/${job.id}`;
   return (
     <li className={styles.card}>
+      {showThumbnail && job.headerImageUrl ? (
+        <Link href={href} className={styles.thumb} aria-hidden="true" tabIndex={-1}>
+          <JobHeaderImage url={job.headerImageUrl} />
+        </Link>
+      ) : null}
       <div className={styles.details}>
         <div className={styles.department}>
           <span className={styles.icon}>

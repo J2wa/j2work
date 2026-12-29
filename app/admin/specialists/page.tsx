@@ -88,7 +88,7 @@ export default async function Page({
               Dates shown in Manila time
             </p>
           </div>
-          <div className="bench-view-tabs" role="tablist">
+          <nav className="bench-view-tabs" aria-label="Specialist views">
             <Link href="/admin/specialists" className="button small secondary">
               Calibrated Bench ({summary.totalProfiles})
             </Link>
@@ -99,7 +99,7 @@ export default async function Page({
             >
               Public Talent Pool ({poolTotal})
             </Link>
-          </div>
+          </nav>
         </div>
 
         <form className="admin-filters" action="/admin/specialists">
@@ -237,7 +237,7 @@ export default async function Page({
             specialists by practice and shift.
           </p>
         </div>
-        <div className="bench-view-tabs" role="tablist">
+        <nav className="bench-view-tabs" aria-label="Specialist views">
           <Link
             href="/admin/specialists"
             className="button small"
@@ -251,7 +251,7 @@ export default async function Page({
           >
             Public Talent Pool ({poolTotal})
           </Link>
-        </div>
+        </nav>
       </div>
 
       {/* Overview Stats */}

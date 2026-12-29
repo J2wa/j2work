@@ -7,7 +7,7 @@ export function HomeSectionLink({
   className,
   children,
 }: {
-  section: "specialist-pool" | "how-to-apply";
+  section: "specialist-pool" | "how-to-apply" | "calibration-tracks" | "careers-faq";
   className?: string;
   children: ReactNode;
 }) {

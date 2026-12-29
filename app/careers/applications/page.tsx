@@ -34,10 +34,19 @@ export default async function Page() {
     .orderBy(desc(applications.submittedAt));
   const [emailsByApplication, record] = await Promise.all([
     sentApplicantEmailsByApplication(rows.map(({ id }) => id)),
-    isUnifiedRecruitmentEnabled() && rows.some(a => a.intakeSource !== "portal" && a.status === "shortlisted")
-      ? getRecruitmentApplicant(applicant.id) : null,
+    isUnifiedRecruitmentEnabled() && rows.length > 0
+      ? getRecruitmentApplicant(applicant.id)
+      : null,
   ]);
   const permissions = new Map(record?.applications.map(a => [a.applicationId, a.onboardingConsent] as const));
+  const onboarding = record?.onboarding ?? null;
+  const onboardingLabels: Record<string, string> = {
+    onboarding_invited: "Invitation sent — check your email for your onboarding link",
+    account_activated: "Account activated — finish onboarding steps inside ACES Workplace",
+    contract_pending: "Agreement pending — sign your contract inside ACES Workplace",
+    active_assigned: "Active — assigned to your project in ACES Workplace",
+    awaiting_activation: "Awaiting final activation from the ACES team",
+  };
 
   return (
     <>
@@ -45,7 +54,7 @@ export default async function Page() {
         <div>
           <span className="eyebrow">Applicant Portal</span>
           <h1>My applications</h1>
-          <p>Track your application statuses and emails from the recruitment team.</p>
+          <p>Track your application statuses, ACES Workplace onboarding, and emails from the recruitment team.</p>
         </div>
         <Link href="/careers" className="button secondary">
           Open roles <ArrowUpRight size={17} aria-hidden="true" />
@@ -102,6 +111,33 @@ export default async function Page() {
                     status={permissions.get(a.id)!}
                     withdrawn={record.consent.state === "withdrawn"}
                   />
+                )}
+                {(a.status === "shortlisted" ||
+                  a.status === "hired" ||
+                  (onboarding && record?.applicationId === a.id)) && (
+                  <div className="workplace-next-step">
+                    <strong>ACES Workplace next step:</strong>{" "}
+                    {onboarding && onboardingLabels[onboarding.status]
+                      ? onboardingLabels[onboarding.status]
+                      : a.status === "hired"
+                        ? "You are hired — open ACES Workplace to complete onboarding and access your project."
+                        : "You are shortlisted. Watch your email for an ACES Workplace onboarding invitation if selected for assignment."}
+                    {onboarding?.targetProjectName ? (
+                      <div className="text-xs text-muted mt-1">
+                        Project: {onboarding.targetProjectName}
+                        {onboarding.targetProjectRole ? ` · ${onboarding.targetProjectRole}` : ""}
+                      </div>
+                    ) : null}
+                    <div>
+                      <a
+                        href="https://workplace.acesintelligence.xyz"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Open ACES Workplace <ArrowUpRight size={14} aria-hidden="true" />
+                      </a>
+                    </div>
+                  </div>
                 )}
                 <ApplicantEmailHistory emails={emailsByApplication.get(a.id)} />
               </div>

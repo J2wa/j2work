@@ -46,6 +46,7 @@ export function PublicNavigation({
         className={`public-nav site-nav${open ? " is-open" : ""}`}
         onClick={(event) => { if (event.target instanceof Element && event.target.closest("a")) setOpen(false); }}>
         <Link className="company-link" href="/careers">Open roles</Link>
+        <HomeSectionLink className="company-link" section="calibration-tracks">Calibration</HomeSectionLink>
         <HomeSectionLink className="company-link" section="specialist-pool">Specialist pool</HomeSectionLink>
         <HomeSectionLink className="company-link" section="how-to-apply">How to apply</HomeSectionLink>
         {accountRole ? (

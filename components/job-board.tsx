@@ -1,7 +1,7 @@
 "use client";
 
 import { HomeSectionLink } from "./home-section-link";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import {
   ArrowRight,
   ChevronDown,
@@ -14,6 +14,15 @@ import {
 import { formatLocation, formatRoleLabel } from "@/lib/role-display";
 import { RoleRow, type ListedJob } from "./role-row";
 import styles from "./job-board.module.css";
+
+type SortMode = "featured" | "newest" | "rate";
+
+function maxRateScore(j: ListedJob): number {
+  const usd = j.hourlyRateUsdMaxCents ?? j.hourlyRateUsdCents ?? 0;
+  const php = j.hourlyRatePhpMaxCents ?? j.hourlyRatePhpCents ?? 0;
+  // Normalize roughly to USD-equivalent cents only for sorting order across mixed currencies.
+  return usd > 0 ? usd : Math.round(php / 56);
+}
 
 export function JobBoard({
   jobs,
@@ -32,28 +41,86 @@ export function JobBoard({
   const [department, setDepartment] = useState("");
   const [role, setRole] = useState("");
   const [setting, setSetting] = useState("");
+  const [sort, setSort] = useState<SortMode>("featured");
   const [list, setList] = useState(!home);
   const [expanded, setExpanded] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const nextQ = params.get("q") ?? "";
+    const nextDept = params.get("department") ?? "";
+    const nextRole = params.get("role") ?? "";
+    const nextSetting = params.get("setting") ?? "";
+    const nextSort = params.get("sort");
+    const nextView = params.get("view");
+    const timer = window.setTimeout(() => {
+      if (nextQ) setQuery(nextQ);
+      if (nextDept) setDepartment(nextDept);
+      if (nextRole) setRole(nextRole);
+      if (nextSetting) setSetting(nextSetting);
+      if (nextSort === "newest" || nextSort === "rate" || nextSort === "featured") {
+        setSort(nextSort);
+      }
+      if (nextView === "grid") setList(false);
+      else if (nextView === "list") setList(true);
+      setHydrated(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated || home) return;
+    const params = new URLSearchParams(window.location.search);
+    const entries: Array<[string, string]> = [
+      ["q", query.trim()],
+      ["department", department],
+      ["role", role],
+      ["setting", setting],
+      ["sort", sort === "featured" ? "" : sort],
+      ["view", list ? "" : "grid"],
+    ];
+    for (const [k, v] of entries) {
+      if (v) params.set(k, v);
+      else params.delete(k);
+    }
+    const qs = params.toString();
+    const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+    window.history.replaceState(null, "", nextUrl);
+  }, [hydrated, home, query, department, role, setting, sort, list]);
+
   const search = useDeferredValue(query.trim().toLowerCase());
-  const filtered = jobs.filter(
-    (j) =>
-      (!search ||
-        [
-          j.title,
-          j.summary,
-          j.department,
-          formatLocation(j.location, j.remote),
-          formatRoleLabel(j.roleType),
-          formatRoleLabel(j.workSetting),
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(search)) &&
-      (!department || j.department === department) &&
-      (!role || j.roleType === role) &&
-      (!setting || j.workSetting === setting),
-  );
+  const filtered = jobs
+    .filter(
+      (j) =>
+        (!search ||
+          [
+            j.title,
+            j.summary,
+            j.department,
+            formatLocation(j.location, j.remote),
+            formatRoleLabel(j.roleType),
+            formatRoleLabel(j.workSetting),
+          ]
+            .join(" ")
+            .toLowerCase()
+            .includes(search)) &&
+        (!department || j.department === department) &&
+        (!role || j.roleType === role) &&
+        (!setting || j.workSetting === setting),
+    )
+    .sort((a, b) => {
+      if (sort === "newest") {
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      }
+      if (sort === "rate") {
+        return maxRateScore(b) - maxRateScore(a);
+      }
+      if (a.isUrgent !== b.isUrgent) return Number(b.isUrgent) - Number(a.isUrgent);
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+
   const filters = [
     {
       key: "department",
@@ -77,7 +144,7 @@ export function JobBoard({
       change: setSetting,
     },
   ] as const;
-  const active = filters.filter((f) => f.value).length;
+  const active = filters.filter((f) => f.value).length + (sort !== "featured" ? 1 : 0);
   const hasFilters = Boolean(query.trim() || active);
   const visible =
     home && !expanded && !hasFilters ? filtered.slice(0, 6) : filtered;
@@ -87,6 +154,7 @@ export function JobBoard({
     setDepartment("");
     setRole("");
     setSetting("");
+    setSort("featured");
     document.getElementById("job-search")?.focus();
   }
 
@@ -116,7 +184,7 @@ export function JobBoard({
               aria-pressed={!list}
               onClick={() => setList(false)}
             >
-              <LayoutGrid size={18} />
+              <LayoutGrid size={18} aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -124,7 +192,7 @@ export function JobBoard({
               aria-pressed={list}
               onClick={() => setList(true)}
             >
-              <List size={20} />
+              <List size={20} aria-hidden="true" />
             </button>
           </div>
         )}
@@ -177,6 +245,19 @@ export function JobBoard({
                 <ChevronDown size={16} aria-hidden="true" />
               </label>
             ))}
+            <label key="sort">
+              <span className="sr-only">Sort roles</span>
+              <select
+                id="role-sort"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortMode)}
+              >
+                <option value="featured">Featured &amp; urgent</option>
+                <option value="newest">Newest first</option>
+                <option value="rate">Highest hourly rate</option>
+              </select>
+              <ChevronDown size={16} aria-hidden="true" />
+            </label>
           </div>
         </div>
       )}
@@ -200,6 +281,7 @@ export function JobBoard({
               applied={appliedIds.includes(job.id)}
               signedIn={signedIn}
               resumeReady={resumeReady}
+              showThumbnail={!list}
             />
           ))}
         </ul>

@@ -5,11 +5,20 @@ import {
   ArrowDown,
   ArrowRight,
   AudioLines,
+  Award,
+  BriefcaseBusiness,
+  CheckCircle2,
+  Clock,
+  Globe,
   Languages,
-  ScanLine,
-  UserRoundPlus,
-  Send,
   ListChecks,
+  Lock,
+  ScanLine,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  UserRoundPlus,
+  Wallet,
 } from "lucide-react";
 import { PublicHeader, Footer } from "@/components/brand";
 import { OpenRoles } from "@/components/open-roles";
@@ -17,6 +26,12 @@ import { RoleRowsSkeleton } from "@/components/role-rows-skeleton";
 import { SessionRefresh } from "@/components/session-refresh";
 import { SpecialistPoolForm } from "@/components/specialist-pool-form";
 import { getSession } from "@/lib/auth";
+import {
+  CALIBRATION_DOMAINS,
+  QUALITY_TIERS,
+  QUALITY_TIER_LABELS,
+  getPublicCalibrationExam,
+} from "@/lib/calibration-catalog";
 import { pilot } from "@/lib/p5-local";
 import styles from "./roles-footer.module.css";
 
@@ -32,30 +47,106 @@ const specialistDomainsPreview = [
   "Linguistics & Editorial",
 ];
 
+const domainCredentials: Record<string, string> = {
+  medical_clinical: "PRC MDs, RNs, PTs & RPhs",
+  legal_compliance: "Bar-admitted attorneys & legal analysts",
+  vlm_multimodal: "Multimodal QA leads, CPAs & analysts",
+  speech_vla: "Linguists, native Taglish speakers & VLA annotators",
+};
+
+const evpCards = [
+  {
+    icon: Sparkles,
+    title: "Real practitioner work",
+    description:
+      "Evaluate frontier AI outputs with domain judgment and written rationales under the ACES Lens Method—never repetitive clickwork.",
+  },
+  {
+    icon: Wallet,
+    title: "Clear hourly pay",
+    description:
+      "PHP and USD hourly ranges are shown directly on open roles, with structured payout tracking and contractor or full-time options.",
+  },
+  {
+    icon: Clock,
+    title: "Flexible global shifts",
+    description:
+      "Pick schedules that match your life—Manila Overnight, US Overlap (PH evening), or asynchronous flexible project windows.",
+  },
+  {
+    icon: Lock,
+    title: "Privacy-first & NDA-ready",
+    description:
+      "Resumes stay in private encrypted storage with explicit versioned consent. Client work is governed by strict NDAs.",
+  },
+];
+
 const steps = [
   {
     icon: UserRoundPlus,
-    title: "Create your profile",
+    title: "Create profile",
     description:
-      "Choose the work you’re interested in, set your availability and upload your resume.",
+      "Set your work preferences, availability, and upload your resume once.",
   },
   {
     icon: Send,
-    title: "Apply for a role",
+    title: "Apply or calibrate",
     description:
-      "Review the requirements and apply with your saved resume in one click.",
+      "Apply to open roles in one click and optionally complete a Domain Calibration track.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Review & verify",
+    description:
+      "Our team reviews your experience, verifies credentials, and prepares NDA readiness.",
   },
   {
     icon: ListChecks,
-    title: "Track your applications",
+    title: "Workplace invite",
     description:
-      "Check your application status and follow the next steps in your ACES portal.",
+      "Shortlisted hires receive an ACES Workplace onboarding link to activate and sign agreements.",
+  },
+  {
+    icon: BriefcaseBusiness,
+    title: "Start paid work",
+    description:
+      "Claim tasks, log time, review guidelines, and track payouts inside ACES Workplace.",
+  },
+];
+
+const faqs = [
+  {
+    q: "Who can apply and where can I work from?",
+    a: "Most ACES roles are 100% remote. We collaborate with specialists based across the Philippines and worldwide depending on language, timezone, and credential requirements listed on each role.",
+  },
+  {
+    q: "What equipment and internet setup do I need?",
+    a: "A reliable laptop or desktop computer, a modern browser, a stable internet connection, and headphones for speech or audio projects. Specialized capture projects list phone or camera requirements upfront.",
+  },
+  {
+    q: "How do pay rates, schedules, and payouts work?",
+    a: "Open roles display PHP or USD hourly ranges when available, and projects use either task-based, video-hour, or working-hour pay. Shift windows include Manila Overnight, US Overlap, and Flexible schedules. Once onboarded, approved work and payout details are tracked inside ACES Workplace.",
+  },
+  {
+    q: "What is the difference between Open Roles, the Specialist Pool, and Calibration?",
+    a: "Open Roles are active openings you can apply to immediately with a full account and resume. The quick Specialist Pool form lets domain experts register interest without creating an account first. Domain Calibration is a 15-minute rubric assessment inside your account that unlocks higher specialist tiers.",
+  },
+  {
+    q: "How is my resume and personal information protected?",
+    a: "Your resume is stored in private storage accessible only to authorized ACES recruitment staff. Talent-pool matching requires explicit, versioned consent that you can withdraw at any time without affecting active job applications.",
+  },
+  {
+    q: "What happens after I am shortlisted or hired?",
+    a: "When approved for a project, you will receive an onboarding email inviting you to ACES Workplace (workplace.acesintelligence.xyz) to activate your account, sign your agreement electronically, add payout details, and access assigned projects.",
   },
 ];
 
 export default async function Home() {
   const session = process.env.TURSO_DATABASE_URL ? await getSession() : null;
   const admin = session?.user.role === "admin";
+  const calibrationTracks = CALIBRATION_DOMAINS.map((domain) =>
+    getPublicCalibrationExam(domain),
+  );
   return (
     <>
       {session && <SessionRefresh />}
@@ -83,6 +174,20 @@ export default async function Home() {
                   Join specialist pool
                 </a>
               </div>
+              <ul className={styles.proofStrip} aria-label="ACES Careers highlights">
+                <li>
+                  <Globe size={15} aria-hidden="true" /> 100% remote &amp; flexible
+                </li>
+                <li>
+                  <Wallet size={15} aria-hidden="true" /> PHP &amp; USD hourly rates
+                </li>
+                <li>
+                  <Award size={15} aria-hidden="true" /> 4 calibration tracks
+                </li>
+                <li>
+                  <CheckCircle2 size={15} aria-hidden="true" /> Direct ACES Workplace onboarding
+                </li>
+              </ul>
             </div>
             <div className={styles.network} aria-hidden="true">
               {/* Orthographic projection centered on Asia using Natural Earth land outlines. */}
@@ -106,6 +211,7 @@ export default async function Home() {
             </div>
           </div>
         </section>
+
         <section
           className={`shell ${styles.roles}`}
           aria-labelledby="open-roles"
@@ -115,7 +221,7 @@ export default async function Home() {
               fallback={
                 <>
                   <h2 id="open-roles">Open roles</h2>
-                  <RoleRowsSkeleton />
+                  <RoleRowsSkeleton variant="grid" />
                 </>
               }
             >
@@ -144,6 +250,109 @@ export default async function Home() {
               </Link>
             </div>
           )}
+        </section>
+
+        {/* Why ACES / EVP & Pay Transparency */}
+        <section
+          id="why-aces"
+          className={`${styles.band} ${styles.bandAlt}`}
+          aria-labelledby="why-aces-heading"
+        >
+          <div className="shell">
+            <div className={styles.bandHead}>
+              <div>
+                <span className={styles.kicker}>Why ACES</span>
+                <h2 id="why-aces-heading">Built for experts who care about quality.</h2>
+              </div>
+              <p>
+                Whether you are a clinician, attorney, linguist, engineer, or QA
+                specialist, our workflows respect your judgment and compensate
+                rigorous review clearly.
+              </p>
+            </div>
+            <div className={styles.evpGrid}>
+              {evpCards.map(({ icon: Icon, title, description }) => (
+                <article className={styles.evpCard} key={title}>
+                  <Icon size={22} aria-hidden="true" />
+                  <h3>{title}</h3>
+                  <p>{description}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Public Domain Calibration Spotlights */}
+        <section
+          id="calibration-tracks"
+          className={styles.band}
+          aria-labelledby="calibration-heading"
+        >
+          <div className="shell">
+            <div className={styles.bandHead}>
+              <div>
+                <span className={styles.kicker}>Domain calibration</span>
+                <h2 id="calibration-heading">Preview the specialist tracks.</h2>
+              </div>
+              <p>
+                Take a short scenario-based rubric assessment inside your
+                account to qualify faster for specialist pods and higher tiers.
+              </p>
+            </div>
+            <div className={styles.tierStrip} aria-label="Specialist tier progression">
+              <strong>Tier progression:</strong>
+              {QUALITY_TIERS.map((tier, idx) => (
+                <span key={tier} className="inline-flex items-center gap-2">
+                  <span className={styles.tierPill}>
+                    {QUALITY_TIER_LABELS[tier]}
+                  </span>
+                  {idx < QUALITY_TIERS.length - 1 ? (
+                    <ArrowRight size={13} aria-hidden="true" />
+                  ) : null}
+                </span>
+              ))}
+            </div>
+            <div className={styles.trackGrid}>
+              {calibrationTracks.map((exam) => {
+                const preview = exam.questions[0];
+                const snippet = preview
+                  ? preview.scenario.replace(/\s+/g, " ").slice(0, 175) +
+                    (preview.scenario.length > 175 ? "…" : "")
+                  : "";
+                return (
+                  <article className={styles.trackCard} key={exam.domain}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className={styles.trackMeta}>
+                        {exam.practiceCode} · ~{exam.estimatedMinutes} min
+                      </span>
+                      <span className="status-badge">Pass ≥{exam.passingScore}%</span>
+                    </div>
+                    <h3>{exam.title}</h3>
+                    <p>{exam.summary}</p>
+                    <p className="text-sm text-muted">
+                      <strong>Target profiles:</strong>{" "}
+                      {domainCredentials[exam.domain]}
+                    </p>
+                    {preview ? (
+                      <div className={styles.sampleBox}>
+                        <small>Sample scenario · {preview.tag}</small>
+                        {snippet}
+                      </div>
+                    ) : null}
+                    <Link
+                      className="text-link"
+                      href={session ? "/calibration" : "/signup?next=/calibration"}
+                    >
+                      {session
+                        ? "Start calibration track"
+                        : "Create profile to calibrate"}{" "}
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </Link>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
         </section>
 
         {/* Domain Specialist Talent Pool */}
@@ -188,6 +397,17 @@ export default async function Home() {
                   </dd>
                 </div>
               </dl>
+
+              <p className={styles.poolClarifier}>
+                Want 1-click applications, calibration tiering, and live status
+                tracking right away?{" "}
+                <Link href={session ? "/careers/profile" : "/signup"}>
+                  {session
+                    ? "Open your applicant profile"
+                    : "Create a full applicant profile"}
+                </Link>{" "}
+                instead of submitting quick interest only.
+              </p>
             </div>
 
             <div>
@@ -201,7 +421,7 @@ export default async function Home() {
           aria-labelledby="how-to-apply"
         >
           <div className="section-header">
-            <h2 id="how-to-apply">How to apply</h2>
+            <h2 id="how-to-apply">From application to ACES Workplace</h2>
             <Link
               href={session ? "/careers/profile" : "/signup"}
               className="button small"
@@ -213,7 +433,7 @@ export default async function Home() {
           <ol>
             {steps.map(({ icon: Icon, title, description }, index) => (
               <li key={title}>
-                <Icon size={23} aria-hidden="true" />
+                <Icon size={22} aria-hidden="true" />
                 <h3>
                   {index + 1}. {title}
                 </h3>
@@ -221,6 +441,34 @@ export default async function Home() {
               </li>
             ))}
           </ol>
+        </section>
+
+        {/* Applicant FAQ */}
+        <section
+          id="careers-faq"
+          className={`${styles.band} ${styles.bandAlt}`}
+          aria-labelledby="careers-faq-heading"
+        >
+          <div className="shell">
+            <div className={styles.bandHead}>
+              <div>
+                <span className={styles.kicker}>FAQ</span>
+                <h2 id="careers-faq-heading">Questions candidates ask.</h2>
+              </div>
+              <p>
+                Straight answers about eligibility, schedules, pay, privacy, and
+                onboarding into ACES Workplace.
+              </p>
+            </div>
+            <div className={styles.faqList}>
+              {faqs.map(({ q, a }) => (
+                <details className={styles.faqItem} key={q}>
+                  <summary>{q}</summary>
+                  <p>{a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
         </section>
       </main>
       <Footer />

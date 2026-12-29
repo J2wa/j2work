@@ -1,6 +1,5 @@
 import { HomeSectionLink } from "./home-section-link";
 import { PublicNavigation } from "./public-navigation";
-import Image from "next/image";
 import Link from "next/link";
 
 const BODY_PATH =
@@ -89,6 +88,13 @@ export function EcosystemBar() {
           </Link>
           <a
             className="aces-eco-tab"
+            href="https://workplace.acesintelligence.xyz"
+            title="ACES Workplace — Team task tracking, QA & payroll portal"
+          >
+            <span className="eco-extra">ACES</span> Workplace
+          </a>
+          <a
+            className="aces-eco-tab"
             href="https://news.acesintelligence.xyz"
             title="ACES News — Editorials, founder's notes & AI research"
           >
@@ -107,13 +113,12 @@ export function Brand({ light = false }: { light?: boolean }) {
       className={`brand ${light ? "brand-light" : ""}`}
       aria-label="ACES Careers home"
     >
-      <Image
+      <AcesLogoMark
+        size={44}
+        theme={light ? "dark" : "light"}
+        wordmark="hide"
+        animate="none"
         className="brand-logo"
-        src={light ? "/aces-logo-white.svg" : "/aces-logo.svg"}
-        alt=""
-        width={38}
-        height={32}
-        unoptimized
       />
       <span>
         <strong>ACES</strong>
@@ -157,7 +162,13 @@ export function Footer() {
                   <Link href="/careers">Open roles</Link>
                 </li>
                 <li>
+                  <HomeSectionLink section="calibration-tracks">Domain calibration</HomeSectionLink>
+                </li>
+                <li>
                   <HomeSectionLink section="specialist-pool">Specialist talent pool</HomeSectionLink>
+                </li>
+                <li>
+                  <HomeSectionLink section="careers-faq">Applicant FAQ</HomeSectionLink>
                 </li>
                 <li>
                   <Link href="/signup">Create profile</Link>
@@ -181,6 +192,11 @@ export function Footer() {
                 <li>
                   <a href="https://acesintelligence.xyz/ecosystem">
                     ACES Ecosystem
+                  </a>
+                </li>
+                <li>
+                  <a href="https://workplace.acesintelligence.xyz">
+                    ACES Workplace
                   </a>
                 </li>
                 <li>

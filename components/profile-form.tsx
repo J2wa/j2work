@@ -54,6 +54,7 @@ export function ProfileForm({
   const [busy, setBusy] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [showVerifyInput, setShowVerifyInput] = useState(false);
+  const [deliveryMode, setDeliveryMode] = useState<"live" | "mock" | null>(null);
   const [verifyToken, setVerifyToken] = useState("");
   const [confirmingToken, setConfirmingToken] = useState(false);
   const [error, setError] = useState("");
@@ -91,9 +92,11 @@ export function ProfileForm({
         setV((prev) => ({ ...prev, emailVerified: true }));
         toast.success("Your email is already verified.");
       } else if (data.deliveryMode === "live") {
+        setDeliveryMode("live");
         setShowVerifyInput(true);
         toast.success("Verification email sent. Open the link in your inbox or paste the token below.");
       } else {
+        setDeliveryMode("mock");
         setShowVerifyInput(true);
         toast.success("Verification request created (mock delivery). Enter your token below.");
       }
@@ -236,10 +239,14 @@ export function ProfileForm({
         {emailVerificationEnabled && !v.emailVerified && showVerifyInput ? (
           <div className="panel grid gap-3" role="region" aria-label="Confirm email verification">
             <Field
-              label="Verification token (from mock delivery)"
+              label={
+                deliveryMode === "mock"
+                  ? "Verification token (from mock delivery)"
+                  : "Verification code from your email"
+              }
               value={verifyToken}
               onChange={(e) => setVerifyToken(e.target.value)}
-              placeholder="Paste verification token"
+              placeholder="Paste verification code"
               autoComplete="off"
             />
             <div className="flex flex-wrap gap-3">
@@ -374,7 +381,7 @@ export function ProfileForm({
           </span>
         </label>
         {wasOptedIn && !v.talentPoolOptIn ? (
-          <p role="status" className="field-help" style={{ color: "#b45309", background: "#fffbeb", padding: "8px 10px", borderRadius: 8 }}>
+          <p role="status" className="field-help consent-warning-note">
             Saving with Future talent pool unchecked will record consent
             withdrawal, suppress future matching, and cancel any queued pool
             outreach. Your individual job applications remain active.
@@ -388,11 +395,11 @@ export function ProfileForm({
         <button className="button accent" disabled={busy}>
           {busy ? (
             <>
-              <LoaderCircle className="animate-spin" size={17} /> Saving…
+              <LoaderCircle className="animate-spin" size={17} aria-hidden="true" /> Saving…
             </>
           ) : (
             <>
-              Save changes <Check size={17} />
+              Save changes <Check size={17} aria-hidden="true" />
             </>
           )}
         </button>
@@ -401,10 +408,10 @@ export function ProfileForm({
         <div className="profile-panel">
           <h2>Your resume</h2>
           <div className="saved-resume">
-            <FileText size={22} />
+            <FileText size={22} aria-hidden="true" />
             <span>{profile.resumeName || "Saved resume"}</span>
             <a href="/api/resume/download" aria-label="Download your resume">
-              <Download size={18} />
+              <Download size={18} aria-hidden="true" />
             </a>
           </div>
           <ResumePreview name={profile.resumeName} />

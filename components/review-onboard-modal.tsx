@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { LoaderCircle, ShieldCheck, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
+import { useDialogA11y } from "@/lib/use-dialog-a11y";
 import {
   OnboardingEmailPreviewPanel,
   type OnboardingPreviewCandidate,
@@ -142,6 +143,7 @@ export function ReviewOnboardButton({
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const dialogRef = useDialogA11y(open, () => setOpen(false), { disabled: busy });
 
   async function openModal() {
     setPreview(null);
@@ -302,6 +304,8 @@ export function ReviewOnboardButton({
           }}
         >
           <div
+            ref={dialogRef}
+            tabIndex={-1}
             className="email-modal wz-preview-modal"
             role="dialog"
             aria-modal="true"
@@ -522,8 +526,9 @@ export function BatchReviewOnboardModal({
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const batchDialogRef = useDialogA11y(true, onClose, { disabled: busy });
 
-  async function ensureProjects() {
+  const ensureProjects = useCallback(async () => {
     if (projectsLoaded || loadingProjects) return;
     setLoadingProjects(true);
     setProjectsError("");
@@ -532,15 +537,22 @@ export function BatchReviewOnboardModal({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not load Workzone projects.");
       setProjects(Array.isArray(data.projects) ? data.projects : []);
-      setProjectsLoaded(true);
     } catch (err) {
       setProjectsError(
         err instanceof Error ? err.message : "Could not load Workzone projects.",
       );
     } finally {
+      setProjectsLoaded(true);
       setLoadingProjects(false);
     }
-  }
+  }, [projectsLoaded, loadingProjects]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void ensureProjects();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [ensureProjects]);
 
   const batchList = applicants.slice(0, 25);
   const applicantIds = batchList.map((a) => a.applicantId);
@@ -632,6 +644,8 @@ export function BatchReviewOnboardModal({
       }}
     >
       <div
+        ref={batchDialogRef}
+        tabIndex={-1}
         className="email-modal wz-preview-modal"
         role="dialog"
         aria-modal="true"

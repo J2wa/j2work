@@ -1650,23 +1650,108 @@ input[type="checkbox"] {
   background: currentColor;
 }
 
-.status-badge.reviewing {
+.status-badge.reviewing,
+.status-badge[data-status="reviewing"],
+.status-badge[data-status="pending"],
+.status-badge[data-status="needs_review"] {
   background: var(--warning-bg);
   color: var(--warning);
   border-color: var(--warning-border);
 }
 
-.status-badge.not_selected {
+.status-badge.not_selected,
+.status-badge[data-status="not_selected"],
+.status-badge[data-status="withdrawn"] {
   background: var(--surface-subtle);
   color: var(--muted);
   border-color: var(--line);
 }
 
+.status-badge.failed,
+.status-badge[data-status="failed"],
+.status-badge[data-status="rejected"] {
+  background: var(--error-bg, #fff5f6);
+  color: var(--error, #b42318);
+  border-color: var(--error-border, #f0b4be);
+}
+
 .status-badge.hired,
-.status-badge.shortlisted {
+.status-badge.shortlisted,
+.status-badge[data-status="hired"],
+.status-badge[data-status="shortlisted"],
+.status-badge[data-status="verified"],
+.status-badge[data-status="passed"] {
   background: var(--success-bg);
   color: var(--success);
   border-color: var(--success-border);
+}
+
+.consent-warning-note {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+}
+
+.workplace-next-step {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  border: 1px solid #cddff8;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.workplace-next-step strong {
+  color: var(--primary-hover);
+}
+
+.workplace-next-step a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.role-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.role-skeleton-card {
+  display: grid;
+  gap: 12px;
+  padding: 22px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.page-loading-shell {
+  display: grid;
+  gap: 14px;
+  max-width: 680px;
+  padding: 36px 0;
+}
+
+@media (max-width: 1040px) {
+  .role-skeleton-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 660px) {
+  .role-skeleton-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ==========================================================================

@@ -3,13 +3,13 @@
   --aces-frame-width: 1240px;
   --aces-gutter: clamp(20px, 4vw, 40px);
   --aces-header-height: 76px;
-  --aces-header-logo: 50px;
-  --aces-footer-logo: 148px;
+  --aces-header-logo: 44px;
+  --aces-footer-logo: 44px;
   --aces-brand-type: 14px;
   --aces-nav-type: 14px;
   --aces-control-height: 44px;
   --aces-footer-space: 72px;
-  --aces-ui-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --aces-ui-font: var(--font-body), system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 .aces-bar, .site-header__inner, .site-header .header-row, .auth-header,
@@ -80,7 +80,8 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
 }
 .site-footer .footer-cols { gap: 32px; }
-.site-footer .brand-lockup__text, .site-footer .brand > span:has(strong) { display: none; }
+.site-footer .brand-lockup__text { display: none; }
+.site-footer .brand-light { align-items: center; gap: 10px; }
 .aces-footer-top p, .site-footer .footer-top p {
   margin: 18px 0 0;
   max-width: 30ch;
@@ -149,7 +150,7 @@
   :root {
     --aces-gutter: 18px;
     --aces-header-logo: 44px;
-    --aces-footer-logo: 128px;
+    --aces-footer-logo: 40px;
     --aces-brand-type: 13px;
     --aces-footer-space: 56px;
   }

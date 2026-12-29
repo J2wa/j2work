@@ -6,7 +6,17 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/admin", "/applicant", "/api"],
+        disallow: [
+          "/admin",
+          "/api",
+          "/careers/applications",
+          "/careers/profile",
+          "/onboarding",
+          "/calibration",
+          "/talent",
+          "/forgot-password",
+          "/reset-password",
+        ],
       },
     ],
     sitemap: "https://careers.acesintelligence.xyz/sitemap.xml",

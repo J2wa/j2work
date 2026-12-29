@@ -129,10 +129,11 @@ export function SpecialistPoolForm() {
                 value={values.fullName}
                 onChange={(e) => update("fullName", e.target.value)}
                 aria-invalid={Boolean(errors.fullName)}
+                aria-describedby={errors.fullName ? "sp-name-error" : undefined}
                 required
               />
               {errors.fullName ? (
-                <p className="field-error">{errors.fullName}</p>
+                <p id="sp-name-error" className="field-error">{errors.fullName}</p>
               ) : null}
             </div>
 
@@ -146,10 +147,11 @@ export function SpecialistPoolForm() {
                 value={values.email}
                 onChange={(e) => update("email", e.target.value)}
                 aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "sp-email-error" : undefined}
                 required
               />
               {errors.email ? (
-                <p className="field-error">{errors.email}</p>
+                <p id="sp-email-error" className="field-error">{errors.email}</p>
               ) : null}
             </div>
           </div>
@@ -162,6 +164,7 @@ export function SpecialistPoolForm() {
                 value={values.primaryDomain}
                 onChange={(e) => update("primaryDomain", e.target.value)}
                 aria-invalid={Boolean(errors.primaryDomain)}
+                aria-describedby={errors.primaryDomain ? "sp-domain-error" : undefined}
                 required
               >
                 <option value="">Select your field…</option>
@@ -172,7 +175,7 @@ export function SpecialistPoolForm() {
                 ))}
               </select>
               {errors.primaryDomain ? (
-                <p className="field-error">{errors.primaryDomain}</p>
+                <p id="sp-domain-error" className="field-error">{errors.primaryDomain}</p>
               ) : null}
             </div>
 
@@ -183,6 +186,7 @@ export function SpecialistPoolForm() {
                 value={values.highestCredential}
                 onChange={(e) => update("highestCredential", e.target.value)}
                 aria-invalid={Boolean(errors.highestCredential)}
+                aria-describedby={errors.highestCredential ? "sp-credential-error" : undefined}
                 required
               >
                 <option value="">Select credential…</option>
@@ -193,7 +197,7 @@ export function SpecialistPoolForm() {
                 ))}
               </select>
               {errors.highestCredential ? (
-                <p className="field-error">{errors.highestCredential}</p>
+                <p id="sp-credential-error" className="field-error">{errors.highestCredential}</p>
               ) : null}
             </div>
           </div>
@@ -209,10 +213,11 @@ export function SpecialistPoolForm() {
                 value={values.specialtyDetails}
                 onChange={(e) => update("specialtyDetails", e.target.value)}
                 aria-invalid={Boolean(errors.specialtyDetails)}
+                aria-describedby={errors.specialtyDetails ? "sp-specialty-error" : undefined}
                 required
               />
               {errors.specialtyDetails ? (
-                <p className="field-error">{errors.specialtyDetails}</p>
+                <p id="sp-specialty-error" className="field-error">{errors.specialtyDetails}</p>
               ) : null}
             </div>
 
@@ -223,6 +228,7 @@ export function SpecialistPoolForm() {
                 value={values.yearsExperience}
                 onChange={(e) => update("yearsExperience", e.target.value)}
                 aria-invalid={Boolean(errors.yearsExperience)}
+                aria-describedby={errors.yearsExperience ? "sp-years-error" : undefined}
                 required
               >
                 <option value="">Years in field…</option>
@@ -233,7 +239,7 @@ export function SpecialistPoolForm() {
                 ))}
               </select>
               {errors.yearsExperience ? (
-                <p className="field-error">{errors.yearsExperience}</p>
+                <p id="sp-years-error" className="field-error">{errors.yearsExperience}</p>
               ) : null}
             </div>
           </div>
@@ -273,9 +279,10 @@ export function SpecialistPoolForm() {
               value={values.portfolioUrl}
               onChange={(e) => update("portfolioUrl", e.target.value)}
               aria-invalid={Boolean(errors.portfolioUrl)}
+              aria-describedby={errors.portfolioUrl ? "sp-portfolio-error" : undefined}
             />
             {errors.portfolioUrl ? (
-              <p className="field-error">{errors.portfolioUrl}</p>
+              <p id="sp-portfolio-error" className="field-error">{errors.portfolioUrl}</p>
             ) : null}
           </div>
 

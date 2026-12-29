@@ -6,6 +6,7 @@ import {
   BriefcaseBusiness,
   Files,
   UserRound,
+  Users,
 } from "lucide-react";
 import { SignOutButton } from "./sign-out-button";
 export function PortalNav({ talentEnabled = false }: { talentEnabled?: boolean }) {
@@ -24,7 +25,7 @@ export function PortalNav({ talentEnabled = false }: { talentEnabled?: boolean }
     },
     { href: "/careers/profile", label: "My profile", icon: UserRound },
     ...(talentEnabled
-      ? [{ href: "/talent", label: "Talent pool", icon: Award }]
+      ? [{ href: "/talent", label: "Talent pool", icon: Users }]
       : []),
   ];
   return (
@@ -42,7 +43,7 @@ export function PortalNav({ talentEnabled = false }: { talentEnabled?: boolean }
               className={active ? "active" : ""}
               aria-current={active ? "page" : undefined}
             >
-              <Icon size={17} />
+              <Icon size={17} aria-hidden="true" />
               {label}
             </Link>
           );

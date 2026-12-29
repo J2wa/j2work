@@ -143,7 +143,7 @@ export function SignupForm({
       </p>
       <div className="form-steps">
         <span className={step === 1 ? "active" : "done"}>
-          <b>{step > 1 ? <Check size={12} /> : 1}</b>Your details
+          <b>{step > 1 ? <Check size={12} aria-hidden="true" /> : 1}</b>Your details
         </span>
         <span className={step === 2 ? "active" : ""}>
           <b>2</b>Roles, preferences &amp; resume
@@ -305,7 +305,7 @@ export function SignupForm({
           >
             {busy ? (
               <>
-                <LoaderCircle size={18} className="animate-spin" /> Please wait
+                <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> Please wait
               </>
             ) : step === 1 ? (
               <>Continue</>
@@ -317,7 +317,7 @@ export function SignupForm({
           </button>
         </div>
         <p className="privacy-note">
-          <ShieldCheck size={15} /> Your information is handled with care.{" "}
+          <ShieldCheck size={15} aria-hidden="true" /> Your information is handled with care.{" "}
           <Link href="/privacy">Privacy notice</Link>
         </p>
       </form>

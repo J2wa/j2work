@@ -1,4 +1,7 @@
 import { PublicHeader, Footer } from "@/components/brand";
+import { getSession } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Applicant privacy",
@@ -6,10 +9,11 @@ export const metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-export default function Page() {
+export default async function Page() {
+  const session = process.env.TURSO_DATABASE_URL ? await getSession() : null;
   return (
     <>
-      <PublicHeader />
+      <PublicHeader accountRole={session?.user.role} />
       <main id="main" className="shell privacy-page">
         <article className="privacy-card">
           <span className="eyebrow">
