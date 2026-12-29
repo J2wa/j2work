@@ -1,4 +1,5 @@
 "use client";
+import { FormBuilder, type Template } from "./form-builder";
 import { JobHeaderImage } from "@/components/job-header-image";
 import { AiDraftPanel } from "./ai-draft-panel";
 import { HourlyRates } from "./hourly-rates";
@@ -31,7 +32,13 @@ const empty: Input = {
   hourlyRateUsdMaxCents: null,
 };
 
-export function JobManagement({ jobs }: { jobs: Job[] }) {
+export function JobManagement({
+  jobs,
+  templates,
+}: {
+  jobs: Job[];
+  templates: Template[];
+}) {
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState<Input>(empty);
   const [show, setShow] = useState(false);
@@ -305,6 +312,12 @@ export function JobManagement({ jobs }: { jobs: Job[] }) {
               />
             </label>
           ))}
+          <FormBuilder
+            key={formVersion}
+            initial={templates}
+            value={form.intakeForm}
+            change={(intakeForm) => setForm((f) => ({ ...f, intakeForm }))}
+          />
           <label className="checkbox-card">
             <input
               type="checkbox"
@@ -405,6 +418,7 @@ export function JobManagement({ jobs }: { jobs: Job[] }) {
                       summary: job.summary,
                       description: job.description,
                       requirements: job.requirements,
+                      intakeForm: job.intakeForm,
                       isUrgent: job.isUrgent,
                       isActive: job.isActive,
                     }),

@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { Check, LoaderCircle, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Field, PasswordField, ResumePicker } from "./fields";
-import { RoleChecklist } from "./role-checklist";
+import { PathPicker } from "./intake-fields";
+import { type FormSpec, type Pathway, pathways } from "@/lib/intake";
 import { signupSchema, settings, resumeError } from "@/lib/validation";
 import { serializeInterestedRoles } from "@/lib/role-catalog";
 import { authClient } from "@/lib/auth-client";
@@ -16,16 +17,21 @@ import { formatRoleLabel } from "@/lib/role-display";
 import { CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/consent-constants";
 
 export function SignupForm({
+  job,
   next,
-  availableRoles = [],
+
   talentPoolIntent = false,
 }: {
+  job?: { id: string; title: string; intakeForm: FormSpec | null };
   next?: string;
-  availableRoles?: string[];
+
   talentPoolIntent?: boolean;
 }) {
   const router = useRouter();
-  const [step, setStep] = useState(1);
+  const [paths, choose] = useState<Pathway[]>(
+    job?.intakeForm ? [job.intakeForm.path] : [],
+  );
+  const [step, setStep] = useState(job ? 1 : 0);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState("");
@@ -51,7 +57,15 @@ export function SignupForm({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErrors({});
-    const result = signupSchema.safeParse(values);
+    if (step === 0) {
+      setStep(1);
+      window.scrollTo(0, 0);
+      return;
+    }
+    const result = signupSchema.safeParse({
+      ...values,
+      interestedRoles: job ? [job.title] : paths.map((p) => pathways[p][0]),
+    });
     const issues: Record<string, string> = {};
     if (!result.success)
       for (const i of result.error.issues)
@@ -67,15 +81,17 @@ export function SignupForm({
         return;
       }
       setStep(2);
+      window.scrollTo(0, 0);
       return;
     }
-    const fileError = resumeError(file);
+    const fileError =
+      file || (job && !job.intakeForm) ? resumeError(file) : null;
     if (fileError) issues.resume = fileError;
     if (Object.keys(issues).length) {
       setErrors(issues);
       return;
     }
-    if (!result.success || !file) return;
+    if (!result.success) return;
     setBusy(true);
     try {
       let id = accountId;
@@ -93,7 +109,7 @@ export function SignupForm({
         id = response.data.user.id;
         setAccountId(id);
         if (result.data.talentPoolOptIn) {
-          await fetch("/api/profile", {
+          const consentResult = await fetch("/api/profile", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -106,13 +122,24 @@ export function SignupForm({
               privacyNoticeVersion: CURRENT_PRIVACY_NOTICE_VERSION,
             }),
           }).catch(() => undefined);
+          if (!consentResult?.ok)
+            toast.error(
+              "Talent pool preferences were not saved. Review them in My profile.",
+            );
         }
       }
-      setStage("Uploading your resume…");
-      await uploadResume(file, setProgress);
+      if (file) {
+        setStage("Uploading your resume…");
+        await uploadResume(file, setProgress);
+      }
       setStage("Opening your portal…");
       toast.success("Your profile is ready. Welcome to ACES!");
-      router.push(next ?? "/careers");
+      router.push(
+        next ??
+          (paths.length
+            ? "/careers/expertise?paths=" + paths.join(",")
+            : "/careers"),
+      );
       router.refresh();
     } catch (error) {
       const message =
@@ -128,30 +155,42 @@ export function SignupForm({
 
   return (
     <>
-      <h1>{talentPoolIntent ? "Join the ACES Talent Pool" : "Create profile"}</h1>
+      <h1>
+        {talentPoolIntent ? "Join the ACES Talent Pool" : "Create profile"}
+      </h1>
       {talentPoolIntent ? (
         <p className="panel-intro">
           ACES Careers is our single applicant intake. Create your profile
           below; talent-pool matching is optional and recorded under privacy
           notice <code>{CURRENT_PRIVACY_NOTICE_VERSION}</code> only if you
-          explicitly opt in on step 2.
+          explicitly opt in under preferences.
         </p>
       ) : null}
       <p className="panel-intro">
         Already have a profile?{" "}
         <Link href={withReturnPath("/login", next)}>Log in</Link>
       </p>
-      <div className="form-steps">
-        <span className={step === 1 ? "active" : "done"}>
-          <b>{step > 1 ? <Check size={12} aria-hidden="true" /> : 1}</b>Your details
-        </span>
-        <span className={step === 2 ? "active" : ""}>
-          <b>2</b>Roles, preferences &amp; resume
-        </span>
-      </div>
+      {job && (
+        <p className="panel-intro">
+          Applying for <strong>{job.title}</strong>
+        </p>
+      )}
+      {step > 0 && (
+        <div className="form-steps">
+          <span className={step === 1 ? "active" : "done"}>
+            <b>{step > 1 ? <Check size={12} aria-hidden="true" /> : 1}</b>Your
+            details
+          </span>
+          <span className={step === 2 ? "active" : ""}>
+            <b>2</b>Preferences
+          </span>
+        </div>
+      )}
       <form onSubmit={submit} noValidate>
         <fieldset disabled={busy} className="contents">
-          {step === 1 ? (
+          {step === 0 ? (
+            <PathPicker value={paths} onChange={choose} />
+          ) : step === 1 ? (
             <div className="form-stack">
               <Field
                 label="Full name"
@@ -218,13 +257,9 @@ export function SignupForm({
                   <p className="field-error">{errors.preferredWorkSetting}</p>
                 ) : null}
               </fieldset>
-              <RoleChecklist
-                selected={values.interestedRoles}
-                onChange={(roles) => change("interestedRoles", roles)}
-                extraRoles={availableRoles}
-                disabled={busy}
-                error={errors.interestedRoles}
-              />
+              {paths.length > 0 && (
+                <p>{paths.map((p) => pathways[p][0]).join(" · ")}</p>
+              )}
               <Field
                 label="Referred by"
                 placeholder="Name of the person who referred you"
@@ -233,15 +268,18 @@ export function SignupForm({
                 onChange={(e) => change("referredBy", e.target.value)}
                 error={errors.referredBy}
               />
-              <ResumePicker
-                file={file}
-                onChange={(f) => {
-                  setFile(f);
-                  setErrors((e) => ({ ...e, resume: "" }));
-                }}
-                error={errors.resume}
-                disabled={busy}
-              />
+              {job?.intakeForm?.resume !== "none" && (
+                <ResumePicker
+                  optional={!job || !!job.intakeForm}
+                  file={file}
+                  onChange={(f) => {
+                    setFile(f);
+                    setErrors((e) => ({ ...e, resume: "" }));
+                  }}
+                  error={errors.resume}
+                  disabled={busy}
+                />
+              )}
               <label className="checkbox-card">
                 <input
                   type="checkbox"
@@ -251,8 +289,9 @@ export function SignupForm({
                 <span>
                   <strong>Keep me in the loop</strong>
                   <small>
-                    Opt in to receive email notifications for future projects,
-                    short-term contracts, and long-term hiring opportunities.
+                    Allow talent matching and receive portal invitations and
+                    email notifications for future projects, short-term
+                    contracts, and long-term hiring opportunities.
                   </small>
                 </span>
               </label>
@@ -287,13 +326,17 @@ export function SignupForm({
             />
           </div>
         ) : null}
-        <div className="form-actions">
-          {step === 2 && !accountId ? (
+        <div
+          className={
+            step === 0 ? "form-actions ac-pick-actions" : "form-actions"
+          }
+        >
+          {step > (job ? 1 : 0) && !accountId ? (
             <button
               type="button"
               className="button secondary"
               disabled={busy}
-              onClick={() => setStep(1)}
+              onClick={() => setStep(step - 1)}
             >
               Back
             </button>
@@ -305,10 +348,15 @@ export function SignupForm({
           >
             {busy ? (
               <>
-                <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> Please wait
+                <LoaderCircle
+                  size={18}
+                  className="animate-spin"
+                  aria-hidden="true"
+                />{" "}
+                Please wait
               </>
-            ) : step === 1 ? (
-              <>Continue</>
+            ) : step <= 1 ? (
+              <>{!step && !paths.length ? "Choose later" : "Continue"}</>
             ) : accountId ? (
               "Retry resume upload"
             ) : (
@@ -317,8 +365,8 @@ export function SignupForm({
           </button>
         </div>
         <p className="privacy-note">
-          <ShieldCheck size={15} aria-hidden="true" /> Your information is handled with care.{" "}
-          <Link href="/privacy">Privacy notice</Link>
+          <ShieldCheck size={15} aria-hidden="true" /> Your information is
+          handled with care. <Link href="/privacy">Privacy notice</Link>
         </p>
       </form>
     </>

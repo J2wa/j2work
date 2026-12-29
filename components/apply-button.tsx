@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { withReturnPath } from "@/lib/return-path";
 export function ApplyButton({
+  adaptive = false,
   jobId,
   title,
   applied,
   signedIn,
   resumeReady,
 }: {
+  adaptive?: boolean;
   jobId: string;
   title: string;
   applied: boolean;
@@ -26,6 +28,18 @@ export function ApplyButton({
         Already applied
       </span>
     );
+  if (adaptive) {
+    const url = "/careers/jobs/" + jobId + "/apply";
+    return (
+      <Link
+        className="button small"
+        href={signedIn ? url : withReturnPath("/login", url)}
+        aria-label={"Apply for " + title}
+      >
+        Apply
+      </Link>
+    );
+  }
   if (!signedIn || !resumeReady)
     return (
       <Link

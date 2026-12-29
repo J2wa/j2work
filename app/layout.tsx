@@ -11,6 +11,7 @@ import { Toaster } from "sonner";
 import { EcosystemBar } from "@/components/brand";
 import { MotionEngine } from "@/components/motion-engine";
 import "./globals.css";
+import "./intake.css";
 import "./ecosystem-frame.css";
 
 const bodyFont = Atkinson_Hyperlegible_Next({

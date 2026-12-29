@@ -15,6 +15,7 @@ export function AdminNav({
     ["/admin", "Overview"],
     ["/admin/applications", "Applications"],
     ["/admin/jobs", "Jobs"],
+    ["/admin/network","Talent directory"],
     ["/admin/specialists", "Specialist bench"],
     ...(recruiterResolutionEnabled ? [["/admin/intake", "Emailed intake"]] : []),
     ...(talentEnabled ? [["/talent", "Talent bench"], ["/admin/contacts", "Recruiter contacts"]] : []),

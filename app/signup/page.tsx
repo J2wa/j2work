@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { SetupNotice } from "@/components/setup-notice";
 import { AuthShell } from "@/components/auth-shell";
 import { SignupForm } from "@/components/signup-form";
@@ -28,20 +28,22 @@ export default async function Page({
     : params.intent;
   const talentPoolIntent =
     rawSource === "workzone" || rawIntent === "talent-pool";
-  const activeJobs = process.env.TURSO_DATABASE_URL
-    ? await db()
-        .select({ title: jobs.title })
-        .from(jobs)
-        .where(eq(jobs.isActive, true))
-    : [];
+  const jobId = next?.match(/^\/careers\/jobs\/([^/?#]+)/)?.[1];
+  const targetJob =
+    process.env.TURSO_DATABASE_URL && jobId
+      ? await db().query.jobs.findFirst({
+          columns: { id: true, title: true, intakeForm: true },
+          where: and(eq(jobs.isActive, true), eq(jobs.id, jobId)),
+        })
+      : undefined;
 
   return (
     <AuthShell wide>
       {process.env.TURSO_DATABASE_URL ? (
         <SignupForm
           next={next}
+          job={targetJob}
           talentPoolIntent={talentPoolIntent}
-          availableRoles={activeJobs.map((j) => j.title)}
         />
       ) : (
         <SetupNotice />

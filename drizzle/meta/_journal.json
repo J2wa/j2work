@@ -113,6 +113,13 @@
       "when": 1798257600000,
       "tag": "0015_application_onboarding_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1798588800000,
+      "tag": "0016_adaptive_intake",
+      "breakpoints": true
     }
   ]
 }

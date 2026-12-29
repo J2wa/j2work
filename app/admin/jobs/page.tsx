@@ -5,6 +5,14 @@ import { jobs } from "@/lib/db/schema";
 import { JobManagement } from "@/components/admin-jobs";
 export default async function Page() {
   await requireAdmin();
+  const templates = (
+    await db().$client.execute(
+      "SELECT name,form FROM intake_templates ORDER BY name",
+    )
+  ).rows.map((r) => ({
+    name: String(r.name),
+    form: JSON.parse(String(r.form)),
+  }));
   const rows = await db().select().from(jobs).orderBy(desc(jobs.createdAt));
   return (
     <>
@@ -18,7 +26,7 @@ export default async function Page() {
           </p>
         </div>
       </div>
-      <JobManagement jobs={rows} />
+      <JobManagement templates={templates} jobs={rows} />
     </>
   );
 }

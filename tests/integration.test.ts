@@ -154,10 +154,8 @@ test(
         headers: { Cookie: cookie },
         redirect: "manual",
       });
-      assert.ok(
-        gated.headers.get("location")?.endsWith("/onboarding") ||
-          (await gated.text()).includes("url=/onboarding"),
-      );
+      assert.equal(gated.status,200);
+      assert.match(await gated.text(), /Edit expertise/);
       assert.equal(
         (
           await client.execute({

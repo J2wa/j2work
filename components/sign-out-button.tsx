@@ -14,6 +14,7 @@ export function SignOutButton() {
     try {
       const result = await authClient.signOut();
       if (result.error) throw new Error();
+      try { for(const key of Object.keys(sessionStorage)) if(key.startsWith("aces-intake:"))sessionStorage.removeItem(key) }catch{}
       // Drop the signed-in router cache and load a fresh login page.
       window.location.replace("/login");
     } catch {

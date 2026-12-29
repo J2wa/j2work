@@ -23,6 +23,7 @@ export function PortalNav({ talentEnabled = false }: { talentEnabled?: boolean }
       label: "My applications",
       icon: Files,
     },
+    {href:"/careers/expertise",label:"My expertise",icon:Users},
     { href: "/careers/profile", label: "My profile", icon: UserRound },
     ...(talentEnabled
       ? [{ href: "/talent", label: "Talent pool", icon: Users }]

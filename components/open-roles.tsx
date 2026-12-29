@@ -1,3 +1,4 @@
+import {expired} from "@/lib/intake";
 import { desc, eq } from "drizzle-orm";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -12,6 +13,7 @@ export async function OpenRoles({ home = false }: { home?: boolean }) {
       columns: {
         id: true,
         title: true,
+        intakeForm:true,
         department: true,
         location: true,
         remote: true,
@@ -39,7 +41,7 @@ export async function OpenRoles({ home = false }: { home?: boolean }) {
   return (
     <JobBoard
       home={home}
-      jobs={roles}
+      jobs={roles.filter(j=>!j.intakeForm||!expired(j.intakeForm))}
       appliedIds={submitted.map((a) => a.jobId)}
       signedIn={Boolean(session)}
       resumeReady={Boolean(session?.user.resumeUrl)}

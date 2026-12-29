@@ -407,14 +407,14 @@ export function ProfileForm({
       <div>
         <div className="profile-panel">
           <h2>Your resume</h2>
-          <div className="saved-resume">
+          {profile.resumeName?<><div className="saved-resume">
             <FileText size={22} aria-hidden="true" />
             <span>{profile.resumeName || "Saved resume"}</span>
             <a href="/api/resume/download" aria-label="Download your resume">
               <Download size={18} aria-hidden="true" />
             </a>
           </div>
-          <ResumePreview name={profile.resumeName} />
+          <ResumePreview name={profile.resumeName} /></>:<p>Upload a résumé when a project requires one.</p>}
           <p className="text-sm text-muted my-5">
             A new resume will be used for future applications. Previous
             applications keep the version you submitted.

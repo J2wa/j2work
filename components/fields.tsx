@@ -66,13 +66,13 @@ export function PasswordField({
     </div>
   );
 }
-export function ResumePicker({
+export function ResumePicker({ optional=false,
   file,
   onChange,
   error,
   disabled = false,
 }: {
-  file: File | null;
+  optional?:boolean;file: File | null;
   onChange: (file: File | null) => void;
   error?: string;
   disabled?: boolean;
@@ -88,7 +88,7 @@ export function ResumePicker({
   return (
     <div className="field">
       <label htmlFor={id}>
-        Your resume <span>Required</span>
+        Your resume <span>{optional?"Optional":"Required"}</span>
       </label>
       <div
         className={`upload-zone ${drag ? "dragging" : ""}`}

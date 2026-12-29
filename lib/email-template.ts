@@ -30,7 +30,7 @@ export function recruitmentEmail(input: {
     `Position: ${input.title}`,
     `Application Date: ${date} (Asia/Manila)`,
     "Status: Submitted",
-    "Review the submitted resume and application details in the Admin Dashboard.",
+    "Review the application details and any attached résumé in the Admin Dashboard.",
   ];
   return {
     subject: `New Job Application — ${input.title} — ${input.name}`.replace(
@@ -57,7 +57,7 @@ export function defaultApplicantEmailDraft(input: {
     case "reviewing":
       return {
         subject: `Application update: ${input.title}`,
-        body: `Hi ${firstName},\n\nThank you for your interest in the ${input.title} position at ACES Intelligence. Our team is currently reviewing your application and resume, and we will follow up with an update soon.\n\nBest regards,\nACES Intelligence Recruitment Team`,
+        body: `Hi ${firstName},\n\nThank you for your interest in the ${input.title} position at ACES Intelligence. Our team is currently reviewing your application, and we will follow up with an update soon.\n\nBest regards,\nACES Intelligence Recruitment Team`,
       };
     case "hired":
       return {

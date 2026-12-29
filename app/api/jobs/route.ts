@@ -1,3 +1,4 @@
+import {expired} from "@/lib/intake";
 import { NextRequest } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest) {
   try {
     const active = await db()
       .select({
-        id: jobs.id,
+        id: jobs.id,intakeForm:jobs.intakeForm,
         title: jobs.title,
         department: jobs.department,
         roleType: jobs.roleType,
@@ -77,7 +78,7 @@ export async function GET(request: NextRequest) {
       .where(eq(jobs.isActive, true))
       .orderBy(desc(jobs.createdAt));
 
-    const payload = active.map((job) => ({
+    const payload = active.filter(j=>!j.intakeForm||!expired(j.intakeForm)).map((job) => ({
       id: job.id,
       title: job.title,
       department: job.department,

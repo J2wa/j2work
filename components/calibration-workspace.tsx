@@ -70,9 +70,10 @@ function formatManilaDate(iso: string) {
 }
 
 export function CalibrationWorkspace({
-  initialProfile,
+  requestedDomain,initialProfile,
   initialAttempts,
 }: {
+  requestedDomain?:CalibrationDomain;
   initialProfile: ApplicantSpecialistProfile | null;
   initialAttempts: ApplicantCalibrationAttempt[];
 }) {
@@ -84,7 +85,7 @@ export function CalibrationWorkspace({
     useState<ApplicantCalibrationAttempt[]>(initialAttempts);
 
   const [domain, setDomain] = useState<CalibrationDomain>(
-    initialProfile?.primaryDomain ?? "medical_clinical",
+    requestedDomain ?? initialProfile?.primaryDomain ?? "medical_clinical",
   );
   const [credentialType, setCredentialType] = useState<string>(
     initialProfile?.credentialType ?? "",

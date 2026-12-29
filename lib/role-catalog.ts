@@ -1,3 +1,4 @@
+import {domains,pathKeys,pathways} from "./intake";
 export type RoleChecklistGroup = {
   category: string;
   roles: string[];
@@ -48,6 +49,7 @@ export const ROLE_CHECKLIST_GROUPS: readonly RoleChecklistGroup[] = [
       "Creative Writing & Editorial Specialist",
     ],
   },
+  {category:"Opportunity pathways",roles:pathKeys.map(key=>pathways[key][0])},
 ] as const;
 
 export const SPECIALIST_DOMAINS = [
@@ -62,6 +64,7 @@ export const SPECIALIST_DOMAINS = [
   "Creative Writing & Journalism",
   "Business Strategy & Operations",
   "Education & Academic Research",
+  ...domains.filter(d=>!["Medicine & healthcare"].includes(d)),
   "Other Specialized Domain",
 ] as const;
 
