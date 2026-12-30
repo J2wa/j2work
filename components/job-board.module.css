@@ -332,11 +332,17 @@
   gap: 4px 10px;
   font-size: 14px;
 }
+.actions :global(.role-pay[data-basis="project"] strong) {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
 .actions :global(.role-pay-note) {
   color: var(--muted);
   font-size: 13.5px;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.45;
+  max-width: 34ch;
 }
 .actionButtons {
   display: flex;
@@ -389,7 +395,7 @@
     padding: 0;
     border: 0;
     min-width: 240px;
-    max-width: 280px;
+    max-width: 300px;
     align-items: flex-end;
     text-align: right;
   }

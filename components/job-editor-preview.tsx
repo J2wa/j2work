@@ -8,10 +8,10 @@ import { fieldsFor, labels } from "@/lib/intake";
 import {
   buildPreparationChecklist,
   classifyOpportunity,
-  extractLanguages,
   extractMaterialConditions,
   formatCleanLocation,
   formatCompensationSummary,
+  formatLanguagesSummary,
   oneSentenceSummary,
   parseStructuredDescription,
 } from "@/lib/role-metadata";
@@ -39,8 +39,11 @@ export function JobEditorPreview({
   const warnings = auditJobBeforePublish(normalizedForm, imageState);
   const opportunity = classifyOpportunity(normalizedForm);
   const compensation = formatCompensationSummary(normalizedForm);
-  const languages = extractLanguages(form);
-  const cleanLocation = formatCleanLocation(form.location, form.remote);
+  const languageSummary = formatLanguagesSummary(normalizedForm, 4);
+  const cleanLocation = formatCleanLocation(
+    form.eligibleCountry?.trim() || form.location,
+    form.remote,
+  );
   const summaryLine = oneSentenceSummary(form.summary);
   const conditions = extractMaterialConditions(form);
   const sections = parseStructuredDescription(form.description || "");
@@ -148,13 +151,20 @@ export function JobEditorPreview({
             <h3>{form.title || "Untitled role"}</h3>
             <p className="text-sm text-muted">
               {cleanLocation}
-              {languages.length > 0 ? ` · Languages: ${languages.join(", ")}` : ""}
+              {languageSummary ? ` · ${languageSummary}` : ""}
             </p>
             <p className="text-sm">
-              <strong>
-                {compensation.primary || compensation.fallback}
-              </strong>
-              {compensation.secondary ? ` · ${compensation.secondary}` : ""}
+              {compensation.primary ? (
+                <>
+                  <strong>{compensation.primary}</strong>
+                  {compensation.secondary ? ` · ${compensation.secondary}` : ""}
+                  {compensation.fallback ? (
+                    <span className="text-muted block mt-1">{compensation.fallback}</span>
+                  ) : null}
+                </>
+              ) : (
+                <span className="text-muted">{compensation.fallback}</span>
+              )}
             </p>
             {summaryLine && <p className="text-sm text-muted">{summaryLine}</p>}
             <div className="pt-2">
@@ -180,13 +190,20 @@ export function JobEditorPreview({
               <p className="text-sm text-muted">
                 {form.department || "Department"} · {form.workSetting} ·{" "}
                 {cleanLocation}
-                {languages.length > 0 ? ` · ${languages.join(", ")}` : ""}
+                {languageSummary ? ` · ${languageSummary}` : ""}
               </p>
               <p className="text-sm mt-2">
-                <strong>
-                  {compensation.primary || compensation.fallback}
-                </strong>
-                {compensation.secondary ? ` · ${compensation.secondary}` : ""}
+                {compensation.primary ? (
+                  <>
+                    <strong>{compensation.primary}</strong>
+                    {compensation.secondary ? ` · ${compensation.secondary}` : ""}
+                    {compensation.fallback ? (
+                      <span className="text-muted block mt-1">{compensation.fallback}</span>
+                    ) : null}
+                  </>
+                ) : (
+                  <span className="text-muted">{compensation.fallback}</span>
+                )}
               </p>
             </div>
 

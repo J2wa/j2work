@@ -242,6 +242,20 @@ const CURRENCY_UNIT_PATTERN =
 const UNIT_BASIS_PATTERN =
   /\b(?:paid\s+|compensated\s+|rate\s+is\s+)?(per\s+(?:accepted\s+recording|finished\s+audio\s+hour|audio\s+hour|video\s+hour|task|recording|session|word|project|month))\b/i;
 
+const COMPACT_CURRENCY_PATTERN = /(?:PHP|₱|USD|\$)\s*\d/i;
+
+function isCompactRateHeadline(text: string): boolean {
+  const normalized = text.replace(/\s+/g, " ").trim();
+  if (!normalized) return false;
+  // Mid-sentence period/exclamation/question marks indicate prose rather than a rate label.
+  if (/[.!?]\s+\S/.test(normalized)) return false;
+  const wordCount = normalized.split(" ").length;
+  if (COMPACT_CURRENCY_PATTERN.test(normalized)) {
+    return normalized.length <= 54 && wordCount <= 8;
+  }
+  return normalized.length <= 44 && wordCount <= 6;
+}
+
 export function formatCompensationSummary(
   job: RateFields & JobTextFields,
 ): CompensationSummary {
@@ -288,7 +302,12 @@ export function formatCompensationSummary(
       hasHourlyRate: false,
     };
   }
-  if (explicitNote && job.payUnit && Object.hasOwn(explicitUnitLabels, job.payUnit)) {
+  const hasExplicitUnit = Boolean(
+    job.payUnit && Object.hasOwn(explicitUnitLabels, job.payUnit),
+  );
+  const compactNote = explicitNote ? isCompactRateHeadline(explicitNote) : false;
+
+  if (explicitNote && compactNote) {
     return {
       primary: explicitNote,
       secondary: null,
@@ -297,7 +316,7 @@ export function formatCompensationSummary(
       hasHourlyRate: false,
     };
   }
-  if (job.payUnit && Object.hasOwn(explicitUnitLabels, job.payUnit)) {
+  if (hasExplicitUnit && job.payUnit) {
     return {
       primary: explicitUnitLabels[job.payUnit],
       secondary: null,
@@ -309,10 +328,10 @@ export function formatCompensationSummary(
   }
   if (explicitNote) {
     return {
-      primary: explicitNote,
+      primary: null,
       secondary: null,
-      fallback: null,
-      basis: "project",
+      fallback: explicitNote,
+      basis: "pending",
       hasHourlyRate: false,
     };
   }
@@ -377,6 +396,12 @@ function addLanguageToken(result: Set<string>, raw: string) {
   }
 }
 
+const NON_LANGUAGE_TOKEN_PATTERN =
+  /^(?:all\s+languages?|all\s+dialects?|dialects?|accents?|multilingual|various|multiple|any|all|regional\s+dialects?)$/i;
+
+const GLOBAL_SYNONYM_PATTERN =
+  /^(?:global|worldwide|anywhere|international)(?:(?:\s+|(?:\s*[&/,]\s*))(?:global|worldwide|anywhere|international))*$/i;
+
 export function extractLanguages(job: JobTextFields): string[] {
   const found = new Set<string>();
 
@@ -384,7 +409,7 @@ export function extractLanguages(job: JobTextFields): string[] {
     const tokens = job.languagesText.split(/[,/&;·]|\band\b/i);
     for (const raw of tokens) {
       const cleaned = raw.trim();
-      if (!cleaned) continue;
+      if (!cleaned || NON_LANGUAGE_TOKEN_PATTERN.test(cleaned)) continue;
       const canonical = LANGUAGE_LOOKUP.get(cleaned.toLowerCase());
       found.add(canonical ?? cleaned);
     }
@@ -412,24 +437,64 @@ export function extractLanguages(job: JobTextFields): string[] {
   return [...found];
 }
 
+export function formatLanguagesSummary(
+  job: JobTextFields,
+  maxVisible = 4,
+): string | null {
+  const raw = [job.languagesText, job.intakeForm?.language]
+    .filter(Boolean)
+    .join(" ");
+  if (/\ball\s+languages\b/i.test(raw)) {
+    return /\bdialects?\b/i.test(raw)
+      ? "All languages & dialects"
+      : "All languages";
+  }
+  const languages = extractLanguages(job);
+  if (!languages.length) return null;
+  if (languages.length <= maxVisible) return languages.join(", ");
+  return `${languages.slice(0, maxVisible).join(", ")} +${languages.length - maxVisible} more`;
+}
+
 function cleanCountryCandidate(raw: string): string {
-  return raw
+  let cleaned = raw
     .replace(/\(\s*remote\s*\)/gi, "")
     .replace(/\bremote\b/gi, "")
     .replace(LANGUAGE_WORDS_PATTERN, "")
-    .replace(/\b(speakers?|fluent|native|bilingual|only|based|in|and|or)\b/gi, "")
-    .replace(/[·/|,;()–—-]+/g, " ")
+    .replace(/\b(speakers?|fluent|native|bilingual|languages?|dialects?|only|based)\b/gi, "")
+    .replace(/\(\s*[·/|,;&–—-]*\s*\)/g, "")
+    .replace(
+      /\bsoutheast(?:\s*[/&·,]\s*|\s+(?:and|or)\s+|\s+)east\s+asia(?:n)?\b/gi,
+      "Southeast & East Asia",
+    )
+    .replace(/\s*\/\s*/g, " & ")
+    .replace(/[·|,;()–—-]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+
+  // Strip dangling leading/trailing connectors left behind after removing language/remote tokens.
+  let previous = "";
+  while (cleaned !== previous) {
+    previous = cleaned;
+    cleaned = cleaned
+      .replace(/^(?:and|or|in|&)\b\s*/i, "")
+      .replace(/\s*(?:\b(?:and|or|in)|&)\s*$/i, "")
+      .replace(/\s*&\s*&\s*/g, " & ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  return cleaned;
 }
 
 export function extractEligibleCountry(job: JobTextFields): string {
   if (job.eligibleCountry?.trim()) {
-    return job.eligibleCountry.trim();
+    const cleanedExplicit = cleanCountryCandidate(job.eligibleCountry.trim());
+    if (GLOBAL_SYNONYM_PATTERN.test(cleanedExplicit)) return "Global";
+    return cleanedExplicit || job.eligibleCountry.trim();
   }
   const locCleaned = cleanCountryCandidate(job.location ?? "");
   if (locCleaned) {
-    if (/^(global|worldwide|anywhere|international)$/i.test(locCleaned)) {
+    if (GLOBAL_SYNONYM_PATTERN.test(locCleaned)) {
       return "Global";
     }
     if (
@@ -471,14 +536,13 @@ export function formatCleanLocation(
     return remote ? "Remote" : "Location to be confirmed";
   }
 
-  const normalizedBase =
-    /^(global|worldwide|anywhere)$/i.test(base)
-      ? "Global"
-      : /^(philippines|ph)$/i.test(base)
-        ? "Philippines"
-        : /^(us|usa|united states)$/i.test(base)
-          ? "United States"
-          : base;
+  const normalizedBase = GLOBAL_SYNONYM_PATTERN.test(base)
+    ? "Global"
+    : /^(philippines|ph)$/i.test(base)
+      ? "Philippines"
+      : /^(us|usa|united states)$/i.test(base)
+        ? "United States"
+        : base;
 
   if (remote && !/\bremote\b/i.test(normalizedBase)) {
     return `${normalizedBase} · Remote`;

@@ -16,11 +16,11 @@ import type { CalibrationDomain } from "@/lib/calibration-catalog";
 import type { Job } from "@/lib/db/schema";
 import {
   classifyOpportunity,
-  extractLanguages,
   extractMaterialConditions,
   extractWorkType,
   formatCleanLocation,
   formatCompensationSummary,
+  formatLanguagesSummary,
   oneSentenceSummary,
 } from "@/lib/role-metadata";
 import { ApplyButton } from "./apply-button";
@@ -71,8 +71,11 @@ export function RoleRow({
 }) {
   const href = `/careers/jobs/${job.id}`;
   const opportunity = classifyOpportunity(job);
-  const languages = extractLanguages(job);
-  const cleanLocation = formatCleanLocation(job.location, job.remote);
+  const languageSummary = formatLanguagesSummary(job, 4);
+  const cleanLocation = formatCleanLocation(
+    job.eligibleCountry?.trim() || job.location,
+    job.remote,
+  );
   const workType = extractWorkType(job);
   const summarySentence = oneSentenceSummary(job.summary);
   const compensation = formatCompensationSummary(job);
@@ -128,10 +131,10 @@ export function RoleRow({
             <MapPin size={15} aria-hidden="true" />
             {cleanLocation}
           </span>
-          {languages.length > 0 && (
+          {languageSummary && (
             <span>
               <Languages size={15} aria-hidden="true" />
-              {languages.join(", ")}
+              {languageSummary}
             </span>
           )}
           {workType && workType.toLowerCase() !== opportunity.label.toLowerCase() && (

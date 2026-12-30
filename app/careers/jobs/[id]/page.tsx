@@ -34,6 +34,7 @@ import {
   extractMaterialConditions,
   extractWorkType,
   formatCleanLocation,
+  formatLanguagesSummary,
   parseStructuredDescription,
 } from "@/lib/role-metadata";
 
@@ -138,8 +139,12 @@ export default async function Page({
   const opportunity = classifyOpportunity(job);
   const roleType = extractWorkType(job);
   const workSetting = formatRoleLabel(job.workSetting);
-  const cleanLocation = formatCleanLocation(job.location, job.remote);
+  const cleanLocation = formatCleanLocation(
+    job.eligibleCountry?.trim() || job.location,
+    job.remote,
+  );
   const languages = extractLanguages(job);
+  const languageSummary = formatLanguagesSummary(job, 6);
   const materialConditions = extractMaterialConditions(job);
   const descriptionSections = parseStructuredDescription(job.description);
   const postedLabel = job.createdAt.toLocaleDateString("en-PH", {
@@ -318,10 +323,15 @@ export default async function Page({
               <MapPin size={14} aria-hidden="true" />
               {cleanLocation}
             </span>
-            {languages.length > 0 && (
-              <span className="role-meta-pill">
+            {languageSummary && (
+              <span
+                className="role-meta-pill"
+                title={
+                  languages.length > 6 ? languages.join(", ") : undefined
+                }
+              >
                 <Languages size={14} aria-hidden="true" />
-                {languages.join(", ")}
+                {languageSummary}
               </span>
             )}
             <span className="role-meta-pill">

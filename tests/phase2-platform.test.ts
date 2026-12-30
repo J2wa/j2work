@@ -6,7 +6,9 @@ import {
   classifyOpportunity,
   extractEligibleCountry,
   extractLanguages,
+  formatCleanLocation,
   formatCompensationSummary,
+  formatLanguagesSummary,
   isSupplierOpportunity,
 } from "../lib/role-metadata";
 
@@ -75,6 +77,74 @@ test("structured job metadata overrides heuristic detection", () => {
       languagesText: "English, Tagalog, Cebuano",
     }),
     ["English", "Tagalog", "Cebuano"],
+  );
+});
+
+test("card formatting keeps long pay prose muted, deduplicates regions, and summarizes long language lists", () => {
+  const longNote =
+    "Commercial rates and payment terms are negotiated per project and accepted effective recording hour before a written assignment is agreed.";
+  const supplierProse = formatCompensationSummary({
+    title: "Global Speech Recording Partners & Studios",
+    opportunityType: "supplier_inquiry",
+    hourlyRatePhpCents: null,
+    hourlyRateUsdCents: null,
+    paySummaryNote: longNote,
+  });
+  assert.equal(supplierProse.basis, "pending");
+  assert.equal(supplierProse.primary, null);
+  assert.equal(supplierProse.fallback, longNote);
+
+  const unitWithLongNote = formatCompensationSummary({
+    title: "Global Speech Recording Partners & Studios",
+    opportunityType: "supplier_inquiry",
+    hourlyRatePhpCents: null,
+    hourlyRateUsdCents: null,
+    payUnit: "per_project",
+    paySummaryNote: longNote,
+  });
+  assert.equal(unitWithLongNote.basis, "project");
+  assert.equal(unitWithLongNote.primary, "Paid per project");
+  assert.equal(unitWithLongNote.fallback, longNote);
+
+  assert.equal(formatCleanLocation("Worldwide / Global", true), "Global · Remote");
+  assert.equal(formatCleanLocation("Worldwide Global", true), "Global · Remote");
+  assert.equal(
+    formatCleanLocation("Southeast / East Asian languages", true),
+    "Southeast & East Asia · Remote",
+  );
+  assert.equal(
+    formatCleanLocation("Philippines (Tagalog/English Remote)", true),
+    "Philippines · Remote",
+  );
+
+  const manyLanguagesJob = {
+    languagesText:
+      "All languages, dialects, English, Spanish, Portuguese, French, German, Italian",
+  };
+  const extracted = extractLanguages(manyLanguagesJob);
+  assert.equal(extracted.includes("All languages"), false);
+  assert.equal(extracted.includes("dialects"), false);
+  assert.deepEqual(extracted, [
+    "English",
+    "Spanish",
+    "Portuguese",
+    "French",
+    "German",
+    "Italian",
+  ]);
+  assert.equal(
+    formatLanguagesSummary(manyLanguagesJob, 4),
+    "All languages & dialects",
+  );
+
+  assert.equal(
+    formatLanguagesSummary(
+      {
+        languagesText: "English, Spanish, Portuguese, French, German, Italian",
+      },
+      4,
+    ),
+    "English, Spanish, Portuguese, French +2 more",
   );
 });
 
