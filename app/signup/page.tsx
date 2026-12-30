@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { SetupNotice } from "@/components/setup-notice";
 import { AuthShell } from "@/components/auth-shell";
 import { SignupForm } from "@/components/signup-form";
+import { TalentPoolEntry } from "@/components/talent-pool-entry";
 import { db } from "@/lib/db";
 import { jobs } from "@/lib/db/schema";
 import { safeReturnPath } from "@/lib/return-path";
@@ -40,11 +41,15 @@ export default async function Page({
   return (
     <AuthShell wide>
       {process.env.TURSO_DATABASE_URL ? (
-        <SignupForm
-          next={next}
-          job={targetJob}
-          talentPoolIntent={talentPoolIntent}
-        />
+        talentPoolIntent && !targetJob ? (
+          <TalentPoolEntry next={next} job={targetJob} />
+        ) : (
+          <SignupForm
+            next={next}
+            job={targetJob}
+            talentPoolIntent={talentPoolIntent}
+          />
+        )
       ) : (
         <SetupNotice />
       )}

@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { jobs, applications } from "@/lib/db/schema";
 import { talentCard } from "@/lib/talent-card";
 import { expired } from "@/lib/intake";
+import { isSupplierOpportunity } from "@/lib/role-metadata";
 import { IntakeWizard } from "@/components/intake-wizard";
 export default async function Page({
   params,
@@ -28,14 +29,24 @@ export default async function Page({
     }),
   ]);
   if (!job || !card) return notFound();
-  if (existing) redirect("/careers/applications");
+  if (existing)
+    redirect(`/careers/applications#app-${encodeURIComponent(existing.id)}`);
   if (!job.intakeForm || expired(job.intakeForm))
     redirect("/careers/jobs/" + id);
+  const supplier = isSupplierOpportunity(job);
   return (
     <div className="ac-page">
-      <span className="eyebrow">Project application</span>
+      <span className="eyebrow">
+        {supplier ? "Partner inquiry" : "Project application"}
+      </span>
       <h1>{job.title}</h1>
-      <IntakeWizard id={uid} card={card} jobId={id} spec={job.intakeForm} />
+      <IntakeWizard
+        id={uid}
+        card={card}
+        jobId={id}
+        spec={job.intakeForm}
+        isSupplier={supplier}
+      />
     </div>
   );
 }

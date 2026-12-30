@@ -29,16 +29,6 @@ export default async function Layout({
         <header className="site-header">
           <div className="shell header-row">
             <Brand />
-            <div className="header-actions">
-              {session.user.role === "admin" && (
-                <Link href="/admin" className="text-link">
-                  Admin dashboard
-                </Link>
-              )}
-              <Link href="/careers/profile" className="button small secondary">
-                My profile
-              </Link>
-            </div>
           </div>
           <div className="scroll-progress" id="scrollProgress" aria-hidden="true" />
         </header>
@@ -49,7 +39,7 @@ export default async function Layout({
         <div className="portal-subnav-bar">
           <SessionRefresh />
           <div className="shell">
-            <PortalNav talentEnabled={pilot()} />
+            <PortalNav />
           </div>
         </div>
       )}

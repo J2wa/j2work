@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import {
+  CANONICAL_SPECIALIST_DOMAINS,
   CREDENTIAL_LEVELS,
   EXPERIENCE_LEVELS,
-  SPECIALIST_DOMAINS,
+  LEGACY_SPECIALIST_DOMAIN_MAP,
+  normalizeSpecialistDomain,
 } from "@/lib/role-catalog";
 import { formatRoleLabel } from "@/lib/role-display";
 import { settings, specialistSchema } from "@/lib/validation";
@@ -24,11 +26,29 @@ const initialValues = {
   availabilityNotes: "",
 };
 
+const legacyAliasesByCanonical = new Map<string, string[]>();
+for (const [legacy, canonical] of Object.entries(LEGACY_SPECIALIST_DOMAIN_MAP)) {
+  const existing = legacyAliasesByCanonical.get(canonical) ?? [];
+  existing.push(legacy.toLowerCase());
+  legacyAliasesByCanonical.set(canonical, existing);
+}
+
 export function SpecialistPoolForm() {
   const [values, setValues] = useState(initialValues);
+  const [domainQuery, setDomainQuery] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+
+  const filteredDomains = useMemo(() => {
+    const q = domainQuery.trim().toLowerCase();
+    if (!q) return CANONICAL_SPECIALIST_DOMAINS;
+    return CANONICAL_SPECIALIST_DOMAINS.filter((domain) => {
+      if (domain.toLowerCase().includes(q)) return true;
+      const aliases = legacyAliasesByCanonical.get(domain) ?? [];
+      return aliases.some((alias) => alias.includes(q));
+    });
+  }, [domainQuery]);
 
   function update(key: keyof typeof initialValues, value: string) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -38,7 +58,13 @@ export function SpecialistPoolForm() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrors({});
-    const parsed = specialistSchema.safeParse(values);
+    const normalizedValues = {
+      ...values,
+      primaryDomain: values.primaryDomain
+        ? normalizeSpecialistDomain(values.primaryDomain)
+        : "",
+    };
+    const parsed = specialistSchema.safeParse(normalizedValues);
     if (!parsed.success) {
       const nextErrors: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
@@ -46,6 +72,19 @@ export function SpecialistPoolForm() {
         if (!nextErrors[key]) nextErrors[key] = issue.message;
       }
       setErrors(nextErrors);
+      const firstKey = Object.keys(nextErrors)[0];
+      const fieldIdMap: Record<string, string> = {
+        fullName: "sp-name",
+        email: "sp-email",
+        primaryDomain: "sp-domain-search",
+        highestCredential: "sp-credential",
+        specialtyDetails: "sp-specialty",
+        yearsExperience: "sp-years",
+        portfolioUrl: "sp-portfolio",
+      };
+      if (firstKey && fieldIdMap[firstKey]) {
+        document.getElementById(fieldIdMap[firstKey])?.focus();
+      }
       return;
     }
 
@@ -83,9 +122,9 @@ export function SpecialistPoolForm() {
         </div>
         <h3>Thanks for your interest</h3>
         <p>
-          ACES Recruitment will contact you if your experience matches an
-          upcoming project. For help correcting your details, contact ACES
-          through the{" "}
+          ACES Recruitment will contact you by email if your experience matches
+          an upcoming project. This registration did not create an account. For
+          help correcting your details, contact ACES through the{" "}
           <a className="text-link" href="https://acesintelligence.xyz/inquiry">
             company inquiry page
           </a>
@@ -109,10 +148,16 @@ export function SpecialistPoolForm() {
       aria-labelledby="specialist-form-title"
     >
       <div className="specialist-card-head">
-        <h3 id="specialist-form-title">Join the Domain Specialist Pool</h3>
+        <h3 id="specialist-form-title">Quick specialist registration</h3>
         <p>
           Share your domain credentials once. We’ll contact you directly for
           future expert-level AI training, review, and research engagements.
+        </p>
+        <p className="specialist-disclosure">
+          <strong>What this saves:</strong> Your name, email, domain,
+          credentials, experience, preferred engagement, optional portfolio link,
+          and notes. <strong>It does not create an account.</strong> Updates
+          arrive by email when a matching project opens.
         </p>
       </div>
 
@@ -133,7 +178,9 @@ export function SpecialistPoolForm() {
                 required
               />
               {errors.fullName ? (
-                <p id="sp-name-error" className="field-error">{errors.fullName}</p>
+                <p id="sp-name-error" className="field-error">
+                  {errors.fullName}
+                </p>
               ) : null}
             </div>
 
@@ -151,34 +198,87 @@ export function SpecialistPoolForm() {
                 required
               />
               {errors.email ? (
-                <p id="sp-email-error" className="field-error">{errors.email}</p>
+                <p id="sp-email-error" className="field-error">
+                  {errors.email}
+                </p>
               ) : null}
             </div>
           </div>
 
-          <div className="form-grid">
-            <div className="field">
-              <label htmlFor="sp-domain">Primary domain</label>
-              <select
-                id="sp-domain"
-                value={values.primaryDomain}
-                onChange={(e) => update("primaryDomain", e.target.value)}
-                aria-invalid={Boolean(errors.primaryDomain)}
-                aria-describedby={errors.primaryDomain ? "sp-domain-error" : undefined}
-                required
-              >
-                <option value="">Select your field…</option>
-                {SPECIALIST_DOMAINS.map((domain) => (
-                  <option key={domain} value={domain}>
+          <div className="field">
+            <label htmlFor="sp-domain-search">Primary domain</label>
+            <input
+              id="sp-domain-search"
+              type="search"
+              placeholder="Search fields (e.g. Law, Medicine, Finance, Engineering)"
+              value={domainQuery}
+              onChange={(e) => setDomainQuery(e.target.value)}
+              aria-invalid={Boolean(errors.primaryDomain)}
+              aria-describedby={
+                errors.primaryDomain ? "sp-domain-error" : "sp-domain-help"
+              }
+            />
+            {values.primaryDomain ? (
+              <p className="field-help">
+                Selected: <strong>{values.primaryDomain}</strong>{" "}
+                <button
+                  type="button"
+                  className="text-link inline-clear-btn"
+                  onClick={() => update("primaryDomain", "")}
+                >
+                  Change
+                </button>
+              </p>
+            ) : (
+              <p id="sp-domain-help" className="field-help">
+                Pick the closest field below. Duplicate categories have been merged.
+              </p>
+            )}
+            <div
+              className="ac-row"
+              role="radiogroup"
+              aria-label="Choose your primary domain"
+            >
+              {filteredDomains.map((domain) => {
+                const active = values.primaryDomain === domain;
+                return (
+                  <button
+                    key={domain}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`ac-chip${active ? " selected" : ""}`}
+                    onClick={() => update("primaryDomain", domain)}
+                  >
                     {domain}
-                  </option>
-                ))}
-              </select>
-              {errors.primaryDomain ? (
-                <p id="sp-domain-error" className="field-error">{errors.primaryDomain}</p>
+                  </button>
+                );
+              })}
+              {filteredDomains.length === 0 ? (
+                <p className="field-help">
+                  No matching field. Try another keyword or pick{" "}
+                  <button
+                    type="button"
+                    className="text-link inline-clear-btn"
+                    onClick={() => {
+                      update("primaryDomain", "Other Specialized Domain");
+                      setDomainQuery("");
+                    }}
+                  >
+                    Other Specialized Domain
+                  </button>
+                  .
+                </p>
               ) : null}
             </div>
+            {errors.primaryDomain ? (
+              <p id="sp-domain-error" className="field-error">
+                {errors.primaryDomain}
+              </p>
+            ) : null}
+          </div>
 
+          <div className="form-grid">
             <div className="field">
               <label htmlFor="sp-credential">Highest credential</label>
               <select
@@ -186,7 +286,9 @@ export function SpecialistPoolForm() {
                 value={values.highestCredential}
                 onChange={(e) => update("highestCredential", e.target.value)}
                 aria-invalid={Boolean(errors.highestCredential)}
-                aria-describedby={errors.highestCredential ? "sp-credential-error" : undefined}
+                aria-describedby={
+                  errors.highestCredential ? "sp-credential-error" : undefined
+                }
                 required
               >
                 <option value="">Select credential…</option>
@@ -197,27 +299,9 @@ export function SpecialistPoolForm() {
                 ))}
               </select>
               {errors.highestCredential ? (
-                <p id="sp-credential-error" className="field-error">{errors.highestCredential}</p>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="form-grid">
-            <div className="field">
-              <label htmlFor="sp-specialty">Specialty / role focus</label>
-              <input
-                id="sp-specialty"
-                type="text"
-                placeholder="e.g. Internal Medicine MD, Rust/Python, CPA Audit"
-                maxLength={240}
-                value={values.specialtyDetails}
-                onChange={(e) => update("specialtyDetails", e.target.value)}
-                aria-invalid={Boolean(errors.specialtyDetails)}
-                aria-describedby={errors.specialtyDetails ? "sp-specialty-error" : undefined}
-                required
-              />
-              {errors.specialtyDetails ? (
-                <p id="sp-specialty-error" className="field-error">{errors.specialtyDetails}</p>
+                <p id="sp-credential-error" className="field-error">
+                  {errors.highestCredential}
+                </p>
               ) : null}
             </div>
 
@@ -228,7 +312,9 @@ export function SpecialistPoolForm() {
                 value={values.yearsExperience}
                 onChange={(e) => update("yearsExperience", e.target.value)}
                 aria-invalid={Boolean(errors.yearsExperience)}
-                aria-describedby={errors.yearsExperience ? "sp-years-error" : undefined}
+                aria-describedby={
+                  errors.yearsExperience ? "sp-years-error" : undefined
+                }
                 required
               >
                 <option value="">Years in field…</option>
@@ -239,9 +325,33 @@ export function SpecialistPoolForm() {
                 ))}
               </select>
               {errors.yearsExperience ? (
-                <p id="sp-years-error" className="field-error">{errors.yearsExperience}</p>
+                <p id="sp-years-error" className="field-error">
+                  {errors.yearsExperience}
+                </p>
               ) : null}
             </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="sp-specialty">Specialty / role focus</label>
+            <input
+              id="sp-specialty"
+              type="text"
+              placeholder="e.g. Internal Medicine MD, Rust/Python, CPA Audit"
+              maxLength={240}
+              value={values.specialtyDetails}
+              onChange={(e) => update("specialtyDetails", e.target.value)}
+              aria-invalid={Boolean(errors.specialtyDetails)}
+              aria-describedby={
+                errors.specialtyDetails ? "sp-specialty-error" : undefined
+              }
+              required
+            />
+            {errors.specialtyDetails ? (
+              <p id="sp-specialty-error" className="field-error">
+                {errors.specialtyDetails}
+              </p>
+            ) : null}
           </div>
 
           <fieldset className="work-setting">
@@ -279,10 +389,14 @@ export function SpecialistPoolForm() {
               value={values.portfolioUrl}
               onChange={(e) => update("portfolioUrl", e.target.value)}
               aria-invalid={Boolean(errors.portfolioUrl)}
-              aria-describedby={errors.portfolioUrl ? "sp-portfolio-error" : undefined}
+              aria-describedby={
+                errors.portfolioUrl ? "sp-portfolio-error" : undefined
+              }
             />
             {errors.portfolioUrl ? (
-              <p id="sp-portfolio-error" className="field-error">{errors.portfolioUrl}</p>
+              <p id="sp-portfolio-error" className="field-error">
+                {errors.portfolioUrl}
+              </p>
             ) : null}
           </div>
 
@@ -315,7 +429,7 @@ export function SpecialistPoolForm() {
           </>
         ) : (
           <>
-            Join specialist talent pool{" "}
+            Submit specialist registration{" "}
             <ArrowRight size={16} aria-hidden="true" />
           </>
         )}

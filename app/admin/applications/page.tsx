@@ -6,6 +6,7 @@ import { applications, jobs, user, applicationEmails } from "@/lib/db/schema";
 import { applicantEmailConfiguration } from "@/lib/email";
 import { applicationStatuses, statusLabels } from "@/lib/validation";
 import { sentApplicantEmailsByApplication } from "@/lib/applicant-email-history";
+import { getActivityByApplications } from "@/lib/application-activity";
 import { submittedResumeExtension } from "@/lib/resume";
 import { isUnifiedRecruitmentEnabled } from "@/lib/p3-flags";
 import { getOnboardingSyncMap } from "@/lib/unified-recruitment";
@@ -82,14 +83,16 @@ export default async function Page({
       .innerJoin(jobs, eq(jobs.id, applications.jobId))
       .where(where),
   ]);
-  const [emailsByApplication, onboardingByApplicant] = await Promise.all([
-    sentApplicantEmailsByApplication(rows.map(({ id }) => id)),
-    unifiedRecruitmentEnabled
-      ? getOnboardingSyncMap(rows.map(({ applicantId }) => applicantId)).catch(
-          () => new Map(),
-        )
-      : Promise.resolve(new Map()),
-  ]);
+  const [emailsByApplication, activityByApplication, onboardingByApplicant] =
+    await Promise.all([
+      sentApplicantEmailsByApplication(rows.map(({ id }) => id)),
+      getActivityByApplications(rows.map(({ id }) => id)),
+      unifiedRecruitmentEnabled
+        ? getOnboardingSyncMap(rows.map(({ applicantId }) => applicantId)).catch(
+            () => new Map(),
+          )
+        : Promise.resolve(new Map()),
+    ]);
   const boardRows: AdminApplicationRow[] = rows.map((a) => ({
     id: a.id,
     applicantId: a.applicantId,
@@ -114,6 +117,7 @@ export default async function Page({
     onboardingProjectName:
       onboardingByApplicant.get(a.applicantId)?.targetProjectName ?? null,
     emails: emailsByApplication.get(a.id) ?? [],
+    activity: activityByApplication.get(a.id) ?? [],
   }));
   const pageUrl = (n: number) =>
     `/admin/applications?${new URLSearchParams({ q, status: status || "", page: String(n), ...(params.id ? { id: params.id } : {}) })}`;
@@ -159,6 +163,11 @@ export default async function Page({
           careersFromEmail={careersEmailConfig?.from ?? null}
           aiDraftAvailable={aiDraftAvailable}
           unifiedRecruitmentEnabled={unifiedRecruitmentEnabled}
+          initialSelectedId={
+            params.id && boardRows.some((r) => r.id === params.id)
+              ? params.id
+              : null
+          }
         />
       ) : (
         <div className="empty-state">

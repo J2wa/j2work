@@ -111,13 +111,11 @@ export default async function Page() {
       <header className="site-header">
         <div className="shell header-row">
           <Brand />
-          <Link
-            href={isStaff ? "/admin" : "/careers/profile"}
-            className="button small secondary"
-          >
-            {isStaff ? "Admin dashboard" : "My profile"}{" "}
-            <ArrowUpRight size={15} aria-hidden="true" />
-          </Link>
+          {isStaff ? (
+            <Link href="/admin" className="button small secondary">
+              Admin dashboard <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+          ) : null}
         </div>
       </header>
       <div className="portal-subnav-bar">
@@ -128,7 +126,7 @@ export default async function Page() {
               recruiterResolutionEnabled={isRecruiterResolutionEnabled()}
             />
           ) : (
-            <PortalNav talentEnabled />
+            <PortalNav />
           )}
         </div>
       </div>

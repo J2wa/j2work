@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   LoaderCircle,
@@ -33,6 +33,9 @@ export function ApplicationActions({
   applicantId,
   onboardingStatus,
   onboardingProjectName,
+  layout = "inline",
+  emailHistorySlot,
+  onDeleted,
 }: {
   id: string;
   applicantName: string;
@@ -48,6 +51,9 @@ export function ApplicationActions({
   applicantId?: string;
   onboardingStatus?: string | null;
   onboardingProjectName?: string | null;
+  layout?: "inline" | "separated";
+  emailHistorySlot?: ReactNode;
+  onDeleted?: () => void;
 }) {
   const [value, setValue] = useState(status);
   const [busy, setBusy] = useState(false);
@@ -125,6 +131,7 @@ export function ApplicationActions({
       if (!res.ok) throw new Error(data.error || "Could not delete application.");
       toast.success("Application deleted.");
       setConfirmDelete(false);
+      onDeleted?.();
       router.refresh();
     } catch (error) {
       toast.error(
@@ -215,89 +222,41 @@ export function ApplicationActions({
     }
   }
 
-  return (
-    <div className="application-actions">
-      <span className={`status-badge ${status}`}>{statusLabels[status]}</span>
-      <label className="sr-only" htmlFor={`status-${id}`}>
-        Application status
-      </label>
-      <select
-        id={`status-${id}`}
-        value={value}
-        disabled={busy}
-        onChange={(e) => setValue(e.target.value as typeof status)}
-      >
-        {applicationStatuses.map((s) => (
-          <option key={s} value={s}>
-            {statusLabels[s]}
-          </option>
-        ))}
-      </select>
-      <button
-        className="button small"
-        disabled={busy || value === status}
-        onClick={() => update()}
-      >
-        {busy ? "Working…" : "Save status"}
-      </button>
-
-      <button
-        type="button"
-        className="button small secondary"
-        disabled={busy}
-        onClick={openComposer}
-      >
-        <Mail size={14} aria-hidden="true" /> Draft email
-      </button>
-
-      {unifiedRecruitmentEnabled &&
-        !hideInlineOnboard &&
-        applicantId &&
-        (status === "shortlisted" || Boolean(onboardingStatus)) && (
-          <ReviewOnboardButton
-            canStart={status === "shortlisted"}
-            applicantId={applicantId}
-            applicantName={applicantName}
-            applicationId={id}
-            onboardingStatus={onboardingStatus}
-            onboardingProjectName={onboardingProjectName}
-            onDone={() => router.refresh()}
-          />
-        )}
-
-      {confirmDelete ? (
-        <div className="delete-confirm-row" role="alert">
-          <span>Delete permanently?</span>
-          <div>
-            <button
-              type="button"
-              className="button small danger"
-              disabled={busy}
-              onClick={removeApplication}
-            >
-              {busy ? "Deleting…" : "Confirm"}
-            </button>
-            <button
-              type="button"
-              className="button small secondary"
-              disabled={busy}
-              onClick={() => setConfirmDelete(false)}
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      ) : (
+  const deleteControl = confirmDelete ? (
+    <div className="delete-confirm-row" role="alert">
+      <span>Delete permanently?</span>
+      <div>
         <button
           type="button"
-          className="button small danger-outline"
+          className="button small danger"
           disabled={busy}
-          onClick={() => setConfirmDelete(true)}
+          onClick={removeApplication}
         >
-          <Trash2 size={14} aria-hidden="true" /> Delete
+          {busy ? "Deleting…" : "Confirm"}
         </button>
-      )}
+        <button
+          type="button"
+          className="button small secondary"
+          disabled={busy}
+          onClick={() => setConfirmDelete(false)}
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  ) : (
+    <button
+      type="button"
+      className="button small danger-outline"
+      disabled={busy}
+      onClick={() => setConfirmDelete(true)}
+    >
+      <Trash2 size={14} aria-hidden="true" /> Delete
+    </button>
+  );
 
+  const notificationControl = (
+    <>
       <small>
         Internal recruitment notification · {delivery || "Not queued"}
       </small>
@@ -318,6 +277,123 @@ export function ApplicationActions({
         >
           Retry notification
         </button>
+      )}
+    </>
+  );
+
+  return (
+    <div className={layout === "separated" ? "space-y-4" : "application-actions"}>
+      {layout === "separated" ? (
+        <>
+          <section className="review-drawer-section" aria-label="Review and status">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3>1. Review &amp; status</h3>
+              <span className={`status-badge ${status}`}>{statusLabels[status]}</span>
+            </div>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="field grow" htmlFor={`status-${id}`}>
+                Application status
+                <select
+                  id={`status-${id}`}
+                  value={value}
+                  disabled={busy}
+                  onChange={(e) => setValue(e.target.value as typeof status)}
+                >
+                  {applicationStatuses.map((s) => (
+                    <option key={s} value={s}>
+                      {statusLabels[s]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="button small"
+                disabled={busy || value === status}
+                onClick={() => update()}
+              >
+                {busy ? "Working…" : "Save status"}
+              </button>
+            </div>
+            <div className="mt-4 pt-3 border-t flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-muted">
+                Removing an application deletes it permanently.
+              </span>
+              {deleteControl}
+            </div>
+          </section>
+
+          <section className="review-drawer-section" aria-label="Applicant messaging">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3>2. Applicant messaging</h3>
+              <span className="text-xs text-muted">Sends via careers email</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                className="button small secondary"
+                disabled={busy}
+                onClick={openComposer}
+              >
+                <Mail size={14} aria-hidden="true" /> Draft email to applicant
+              </button>
+            </div>
+            <div className="mt-3 grid gap-1">{notificationControl}</div>
+            {emailHistorySlot}
+          </section>
+        </>
+      ) : (
+        <>
+          <span className={`status-badge ${status}`}>{statusLabels[status]}</span>
+          <label className="sr-only" htmlFor={`status-${id}`}>
+            Application status
+          </label>
+          <select
+            id={`status-${id}`}
+            value={value}
+            disabled={busy}
+            onChange={(e) => setValue(e.target.value as typeof status)}
+          >
+            {applicationStatuses.map((s) => (
+              <option key={s} value={s}>
+                {statusLabels[s]}
+              </option>
+            ))}
+          </select>
+          <button
+            className="button small"
+            disabled={busy || value === status}
+            onClick={() => update()}
+          >
+            {busy ? "Working…" : "Save status"}
+          </button>
+
+          <button
+            type="button"
+            className="button small secondary"
+            disabled={busy}
+            onClick={openComposer}
+          >
+            <Mail size={14} aria-hidden="true" /> Draft email
+          </button>
+
+          {unifiedRecruitmentEnabled &&
+            !hideInlineOnboard &&
+            applicantId &&
+            (status === "shortlisted" || Boolean(onboardingStatus)) && (
+              <ReviewOnboardButton
+                canStart={status === "shortlisted"}
+                applicantId={applicantId}
+                applicantName={applicantName}
+                applicationId={id}
+                onboardingStatus={onboardingStatus}
+                onboardingProjectName={onboardingProjectName}
+                onDone={() => router.refresh()}
+              />
+            )}
+
+          {deleteControl}
+          {notificationControl}
+        </>
       )}
 
       {composerOpen && (

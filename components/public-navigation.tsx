@@ -18,7 +18,11 @@ export function PublicNavigation({
   useEffect(() => {
     if (!open) return;
     function dismiss(event: PointerEvent) {
-      if (event.target instanceof Node && !nav.current?.contains(event.target) && !toggle.current?.contains(event.target)) {
+      if (
+        event.target instanceof Node &&
+        !nav.current?.contains(event.target) &&
+        !toggle.current?.contains(event.target)
+      ) {
         setOpen(false);
       }
     }
@@ -38,31 +42,57 @@ export function PublicNavigation({
 
   return (
     <>
-      <button type="button" ref={toggle} className="nav-toggle" aria-controls="public-navigation"
-        aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button
+        type="button"
+        ref={toggle}
+        className="nav-toggle"
+        aria-controls="public-navigation"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
         Menu <Menu size={16} aria-hidden="true" />
       </button>
-      <nav ref={nav} id="public-navigation" aria-label="Main navigation"
+      <nav
+        ref={nav}
+        id="public-navigation"
+        aria-label="Main navigation"
         className={`public-nav site-nav${open ? " is-open" : ""}`}
-        onClick={(event) => { if (event.target instanceof Element && event.target.closest("a")) setOpen(false); }}>
-        <Link className="company-link" href="/careers">Open roles</Link>
-        <HomeSectionLink className="company-link" section="calibration-tracks">Calibration</HomeSectionLink>
-        <HomeSectionLink className="company-link" section="specialist-pool">Specialist pool</HomeSectionLink>
-        <HomeSectionLink className="company-link" section="how-to-apply">How to apply</HomeSectionLink>
+        onClick={(event) => {
+          if (event.target instanceof Element && event.target.closest("a")) {
+            setOpen(false);
+          }
+        }}
+      >
+        <Link className="company-link" href="/careers">
+          Open roles
+        </Link>
         {accountRole ? (
           <>
-            <Link
-              className="button small"
-              href={accountRole === "admin" ? "/admin" : "/careers/profile"}
-            >
-              {accountRole === "admin" ? "Admin dashboard" : "My profile"}
+            <Link className="company-link" href="/careers/applications">
+              My applications
+            </Link>
+            <Link className="company-link" href="/calibration">
+              Assessments
+            </Link>
+            <Link className="button small" href="/careers/profile">
+              Profile
             </Link>
             <SignOutButton />
           </>
         ) : (
           <>
-            <Link className="text-link" href="/login">Log in</Link>
-            <Link className="button small" href="/signup" data-magnetic="">Create profile</Link>
+            <Link className="company-link" href="/talent-pool">
+              Talent pool
+            </Link>
+            <HomeSectionLink className="company-link" section="how-to-apply">
+              How to apply
+            </HomeSectionLink>
+            <Link className="text-link" href="/login">
+              Sign in
+            </Link>
+            <Link className="button small" href="/signup" data-magnetic="">
+              Create profile
+            </Link>
           </>
         )}
       </nav>

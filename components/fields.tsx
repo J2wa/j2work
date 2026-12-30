@@ -2,6 +2,7 @@
 import { useId, useState } from "react";
 import { Eye, EyeOff, UploadCloud, FileText, X } from "lucide-react";
 import { resumeError } from "@/lib/validation";
+import { trackCareersEvent } from "@/lib/analytics-client";
 import { ResumePreview } from "./resume-preview";
 export function Field({
   label,
@@ -66,14 +67,20 @@ export function PasswordField({
     </div>
   );
 }
-export function ResumePicker({ optional=false,
+export function ResumePicker({
+  optional = false,
   file,
+  savedFileName,
   onChange,
+  onRetry,
   error,
   disabled = false,
 }: {
-  optional?:boolean;file: File | null;
+  optional?: boolean;
+  file: File | null;
+  savedFileName?: string | null;
   onChange: (file: File | null) => void;
+  onRetry?: () => void;
   error?: string;
   disabled?: boolean;
 }) {
@@ -82,13 +89,19 @@ export function ResumePicker({ optional=false,
   const [localError, setLocalError] = useState<string | null>(null);
   function choose(f: File | null) {
     const e = resumeError(f);
+    if (e && f) {
+      trackCareersEvent({
+        eventName: "upload_failure",
+        flowType: "standard",
+      });
+    }
     setLocalError(e);
     onChange(e ? null : f);
   }
   return (
     <div className="field">
       <label htmlFor={id}>
-        Your resume <span>{optional?"Optional":"Required"}</span>
+        Your résumé <span>{optional ? "Optional" : "Required"}</span>
       </label>
       <div
         className={`upload-zone ${drag ? "dragging" : ""}`}
@@ -105,7 +118,7 @@ export function ResumePicker({ optional=false,
       >
         {file ? (
           <div className="selected-file">
-            <FileText size={26} />
+            <FileText size={26} aria-hidden="true" />
             <div>
               <strong>{file.name}</strong>
               <small>
@@ -116,14 +129,14 @@ export function ResumePicker({ optional=false,
               type="button"
               disabled={disabled}
               onClick={() => onChange(null)}
-              aria-label="Remove selected resume"
+              aria-label="Remove selected résumé"
             >
-              <X size={17} />
+              <X size={17} aria-hidden="true" />
             </button>
           </div>
         ) : (
           <>
-            <UploadCloud size={28} strokeWidth={1.5} />
+            <UploadCloud size={28} strokeWidth={1.5} aria-hidden="true" />
             <p>
               <strong>Choose a file</strong> or drag it here
             </p>
@@ -144,14 +157,20 @@ export function ResumePicker({ optional=false,
         />
       </div>
       {file && <ResumePreview file={file} />}
-      <p
-        id={id + "-help"}
-        className={error || localError ? "field-error" : "field-help"}
-      >
-        {error ||
-          localError ||
-          "Stored privately and used for your applications."}
-      </p>
+      <div id={id + "-help"} className="flex flex-wrap items-center justify-between gap-2">
+        <p className={error || localError ? "field-error" : "field-help"}>
+          {error ||
+            localError ||
+            (savedFileName
+              ? `Currently saved: ${savedFileName} · PDF or DOCX up to 5 MB`
+              : "PDF or DOCX up to 5 MB. Stored privately for your applications.")}
+        </p>
+        {error && file && onRetry && !disabled ? (
+          <button type="button" className="text-link" onClick={onRetry}>
+            Retry upload
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }

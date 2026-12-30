@@ -1,26 +1,47 @@
 "use client";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CheckCircle2, LoaderCircle, FileText } from "lucide-react";
+import { LoaderCircle, FileText } from "lucide-react";
 import { toast } from "sonner";
+import { trackCareersEvent } from "@/lib/analytics-client";
+import type { MaterialCondition } from "@/lib/role-metadata";
 import { ResumePreview } from "./resume-preview";
+import {
+  ApplicationReceipt,
+  type ApplicationReceiptData,
+} from "./application-receipt";
+
 export function ApplyForm({
   jobId,
+  title,
+  isSupplier = false,
   applied,
+  existingApplication,
   resumeName,
+  materialConditions = [],
 }: {
   jobId: string;
+  title: string;
+  isSupplier?: boolean;
   applied: boolean;
+  existingApplication?: ApplicationReceiptData | null;
   resumeName: string;
+  materialConditions?: MaterialCondition[];
 }) {
   const router = useRouter();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(applied);
+  const [alreadySubmitted, setAlreadySubmitted] = useState(applied);
+  const [receipt, setReceipt] = useState<ApplicationReceiptData | null>(
+    existingApplication ?? null,
+  );
   const [error, setError] = useState("");
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -29,15 +50,37 @@ export function ApplyForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ jobId, coverNote: note }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.status === 409) {
-        setDone(true);
+        const existing: ApplicationReceiptData = data.application ?? {
+          id: existingApplication?.id ?? "",
+          submittedAt: new Date().toISOString(),
+          resumeName: resumeName || null,
+          status: "submitted",
+        };
+        setAlreadySubmitted(true);
+        setReceipt(existing);
         toast.info("You have already applied for this role.");
+        router.refresh();
         return;
       }
-      if (!res.ok) throw new Error(data.error);
-      setDone(true);
-      toast.success("Application submitted. Good luck!");
+      if (!res.ok) throw new Error(data.error || "Could not submit. Please retry.");
+      const created: ApplicationReceiptData = {
+        id: String(data.id),
+        submittedAt: String(data.submittedAt || new Date().toISOString()),
+        resumeName:
+          data.resumeName !== undefined ? data.resumeName : resumeName || null,
+        status: String(data.status || "submitted"),
+      };
+      trackCareersEvent({
+        eventName: "application_submit",
+        flowType: "standard",
+        jobId,
+      });
+      setReceipt(created);
+      toast.success(
+        isSupplier ? "Inquiry submitted." : "Application submitted. Good luck!",
+      );
       router.refresh();
     } catch (e) {
       const message =
@@ -48,34 +91,61 @@ export function ApplyForm({
       setBusy(false);
     }
   }
+
+  const submitLabel = isSupplier ? "Send inquiry" : "Submit application";
+  const submitAccessibleLabel = isSupplier
+    ? `Send an inquiry for ${title}`
+    : `Submit application for ${title}`;
+
   return (
-    <aside className="apply-panel">
-      {done ? (
-        <>
-          <CheckCircle2 size={32} className="text-success" aria-hidden="true" />
-          <h2>Application submitted</h2>
-          <p>
-            Your application has been submitted. You can follow its status in
-            your portal.
-          </p>
-          <Link href="/careers/applications" className="button w-full">
-            View my applications{" "}
-          </Link>
-        </>
+    <aside id="apply-panel" className="apply-panel">
+      {receipt || alreadySubmitted ? (
+        <ApplicationReceipt
+          title={title}
+          isSupplier={isSupplier}
+          alreadySubmitted={alreadySubmitted}
+          receipt={
+            receipt ?? {
+              id: "",
+              submittedAt: new Date().toISOString(),
+              resumeName: resumeName || null,
+              status: "submitted",
+            }
+          }
+        />
       ) : (
         <>
-          <h2>Apply for this role</h2>
-          <p>Apply with your saved profile and resume.</p>
+          <h2>{isSupplier ? "Send an inquiry" : "Review application"}</h2>
+          <p>
+            {isSupplier
+              ? "Share details about your organization or available data."
+              : "Confirm your saved résumé and optionally add a note before submitting."}
+          </p>
           <div className="saved-resume">
             <FileText size={20} aria-hidden="true" />
             <span>{resumeName}</span>
-            <Link href="/careers/profile">Edit</Link>
+            <Link href="/careers/profile">Change</Link>
           </div>
           <ResumePreview name={resumeName} />
-          <form onSubmit={submit}>
+          {materialConditions.length > 0 && (
+            <div className="review-conditions mt-4">
+              <strong>Before you submit</strong>
+              <ul>
+                {materialConditions.slice(0, 4).map((c) => (
+                  <li key={`${c.kind}-${c.label}`}>
+                    <strong>{c.label}:</strong> {c.detail}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <form onSubmit={submit} className="mt-4">
             <div className="field">
               <label htmlFor="cover-note">
-                A note to our team <span>Optional</span>
+                {isSupplier
+                  ? "Organization & inquiry details"
+                  : "A note to our team"}{" "}
+                <span>Optional</span>
               </label>
               <textarea
                 id="cover-note"
@@ -83,7 +153,11 @@ export function ApplyForm({
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={3000}
                 rows={5}
-                placeholder="Tell us what makes this role a good fit for you."
+                placeholder={
+                  isSupplier
+                    ? "Describe the dataset, licensing scope, or partnership request."
+                    : "Tell us what makes this role a good fit for you."
+                }
               />
               <p className="field-help text-right">{note.length} / 3,000</p>
             </div>
@@ -93,20 +167,43 @@ export function ApplyForm({
               </p>
             ) : null}
             <div className="apply-action">
-              <button className="button w-full" disabled={busy}>
+              <button
+                type="submit"
+                className="button w-full"
+                disabled={busy}
+                aria-label={submitAccessibleLabel}
+                data-final-submit="true"
+              >
                 {busy ? (
                   <>
-                    <LoaderCircle size={17} className="animate-spin" aria-hidden="true" />{" "}
+                    <LoaderCircle
+                      size={17}
+                      className="animate-spin"
+                      aria-hidden="true"
+                    />{" "}
                     Submitting…
                   </>
                 ) : (
-                  "Apply"
+                  submitLabel
                 )}
               </button>
             </div>
             <p className="text-xs text-muted mt-4">
-              Your profile and resume will be shared with the ACES hiring team
-              for this role.
+              Your profile and saved résumé will be shared with the ACES hiring
+              team for this {isSupplier ? "inquiry" : "role"}. See our{" "}
+              <Link href="/privacy" className="underline">
+                applicant privacy notice
+              </Link>{" "}
+              and{" "}
+              <a
+                href="https://acesintelligence.xyz/legal"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline"
+              >
+                full terms
+              </a>
+              .
             </p>
           </form>
         </>

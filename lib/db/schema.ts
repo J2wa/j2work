@@ -5,6 +5,7 @@ import {
   uniqueIndex,
   index,
   check,
+  primaryKey,
 } from "drizzle-orm/sqlite-core";
 import { relations, sql } from "drizzle-orm";
 import { settings } from "../validation";
@@ -130,6 +131,11 @@ export const jobs = sqliteTable(
     hourlyRatePhpMaxCents: integer("hourly_rate_php_max_cents"),
     hourlyRateUsdCents: integer("hourly_rate_usd_cents"),
     hourlyRateUsdMaxCents: integer("hourly_rate_usd_max_cents"),
+    opportunityType: text("opportunity_type"),
+    payUnit: text("pay_unit"),
+    paySummaryNote: text("pay_summary_note"),
+    eligibleCountry: text("eligible_country"),
+    languagesText: text("languages_text"),
     summary: text("summary").notNull(),
     description: text("description").notNull(),
     intakeForm: text("intake_form",{mode:"json"}).$type<import("../intake").FormSpec>(),
@@ -664,3 +670,70 @@ export const recruiterAuditLog = sqliteTable(
     index("recruiter_audit_log_record_idx").on(t.recordId),
   ],
 );
+
+export const intakeDrafts = sqliteTable(
+  "intake_drafts",
+  {
+    applicantId: text("applicant_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    scopeKey: text("scope_key").notNull(),
+    specVersion: text("spec_version").notNull(),
+    cardRevision: text("card_revision").notNull(),
+    draftJson: text("draft_json").notNull(),
+    updatedAt: time("updated_at").notNull(),
+    expiresAt: time("expires_at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.applicantId, t.scopeKey] }),
+    index("idx_intake_drafts_expires_at").on(t.expiresAt),
+  ],
+);
+
+export const applicationActivityEvents = sqliteTable(
+  "application_activity_events",
+  {
+    id: text("id").primaryKey(),
+    applicationId: text("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    eventType: text("event_type").notNull(),
+    label: text("label").notNull(),
+    actorRole: text("actor_role").notNull(),
+    createdAt: time("created_at").notNull(),
+  },
+  (t) => [
+    index("idx_app_activity_app_created").on(t.applicationId, t.createdAt),
+  ],
+);
+
+export const careersFunnelEvents = sqliteTable(
+  "careers_funnel_events",
+  {
+    id: text("id").primaryKey(),
+    eventName: text("event_name", {
+      enum: [
+        "role_view",
+        "application_start",
+        "application_step_exit",
+        "application_submit",
+        "upload_failure",
+        "first_recruiter_review",
+      ],
+    }).notNull(),
+    deviceClass: text("device_class", {
+      enum: ["mobile", "desktop", "unknown"],
+    }).notNull(),
+    flowType: text("flow_type", {
+      enum: ["standard", "project", "unknown"],
+    }).notNull(),
+    stepIndex: integer("step_index"),
+    durationMs: integer("duration_ms"),
+    jobId: text("job_id").references(() => jobs.id, { onDelete: "set null" }),
+    createdAt: time("created_at").notNull(),
+  },
+  (t) => [
+    index("idx_careers_funnel_event_created").on(t.eventName, t.createdAt),
+  ],
+);
+

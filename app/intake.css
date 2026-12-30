@@ -264,3 +264,18 @@
     scroll-margin-bottom: 90px;
   }
 }
+
+.ac-path-groups {
+  display: grid;
+  gap: 18px;
+  margin-top: 12px;
+}
+.ac-path-group h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #2b3c59;
+  margin: 0 0 6px;
+}
+.ac-path-group .ac-paths {
+  margin: 0;
+}

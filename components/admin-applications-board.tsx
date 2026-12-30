@@ -2,27 +2,22 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ApplicationActions } from "./admin-applications";
-import { ApplicantEmailHistory } from "./applicant-email-history";
+import { AlertCircle, FileText, PanelRightOpen } from "lucide-react";
+import { statusLabels, type applicationStatuses } from "@/lib/validation";
 import type { SentApplicantEmail } from "@/lib/applicant-email-history";
-import { Answers } from "./intake-fields";
-import { ResumePreview } from "./resume-preview";
-import {
-  BatchReviewOnboardModal,
-  ReviewOnboardButton,
-} from "./review-onboard-modal";
-import { ReviewExistingAccountModal } from "./review-existing-account-modal";
-import {
-  WorkzoneStatusBadge,
-  WorkzoneStatusFilterBar,
-  fetchWorkzoneAccountStatusesClient,
-} from "./workzone-account-ui";
 import {
   countWorkzoneStatuses,
   type WorkzoneAccountDetectionItem,
   type WorkzoneAccountStatus,
 } from "@/lib/workzone-account-status-shared";
-import type { applicationStatuses } from "@/lib/validation";
+import { ApplicantReviewDrawer } from "./applicant-review-drawer";
+import { ReviewExistingAccountModal } from "./review-existing-account-modal";
+import { BatchReviewOnboardModal } from "./review-onboard-modal";
+import {
+  WorkzoneStatusBadge,
+  WorkzoneStatusFilterBar,
+  fetchWorkzoneAccountStatusesClient,
+} from "./workzone-account-ui";
 
 export type AdminApplicationRow = {
   id: string;
@@ -34,7 +29,7 @@ export type AdminApplicationRow = {
   phone: string;
   title: string;
   resumeExt: string;
-  snapshot?:import("@/lib/intake").Snapshot|null;
+  snapshot?: import("@/lib/intake").Snapshot | null;
   submittedAtLabel: string;
   status: (typeof applicationStatuses)[number];
   note: string;
@@ -43,11 +38,14 @@ export type AdminApplicationRow = {
   onboardingStatus: string | null;
   onboardingProjectName: string | null;
   emails: SentApplicantEmail[];
+  activity?: Array<{ label: string; dateIso: string }>;
 };
 
 function canReview(item: WorkzoneAccountDetectionItem | undefined) {
-  return (item?.status === "no_existing_account" && item.canOnboardNew) ||
-    (item?.status === "existing_active_account" && item.verifiedBinding);
+  return (
+    (item?.status === "no_existing_account" && item.canOnboardNew) ||
+    (item?.status === "existing_active_account" && item.verifiedBinding)
+  );
 }
 
 export function AdminApplicationsBoard({
@@ -55,23 +53,32 @@ export function AdminApplicationsBoard({
   careersFromEmail,
   aiDraftAvailable,
   unifiedRecruitmentEnabled,
+  initialSelectedId = null,
 }: {
   rows: AdminApplicationRow[];
   careersFromEmail: string | null;
   aiDraftAvailable: boolean;
   unifiedRecruitmentEnabled: boolean;
+  initialSelectedId?: string | null;
 }) {
   const router = useRouter();
   const [detectionByKey, setDetectionByKey] = useState<
     Record<string, WorkzoneAccountDetectionItem>
   >({});
   const [checking, setChecking] = useState(false);
-  const [refreshingKeys, setRefreshingKeys] = useState<Record<string, boolean>>({});
+  const [refreshingKeys, setRefreshingKeys] = useState<Record<string, boolean>>(
+    {},
+  );
   const [lookupAvailable, setLookupAvailable] = useState(true);
   const [lookupError, setLookupError] = useState<string | undefined>();
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<"all" | WorkzoneAccountStatus>("all");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | WorkzoneAccountStatus
+  >("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [activeRowId, setActiveRowId] = useState<string | null>(
+    initialSelectedId,
+  );
   const [reviewItem, setReviewItem] = useState<{
     item: WorkzoneAccountDetectionItem;
     applicationId: string;
@@ -79,7 +86,10 @@ export function AdminApplicationsBoard({
   const [batchModalOpen, setBatchModalOpen] = useState(false);
 
   const runCheck = useCallback(
-    async (mode: "auto" | "manual" | "batch", targetRows: AdminApplicationRow[]) => {
+    async (
+      mode: "auto" | "manual" | "batch",
+      targetRows: AdminApplicationRow[],
+    ) => {
       if (!unifiedRecruitmentEnabled || !targetRows.length) return;
       if (mode === "manual" && targetRows.length === 1) {
         setRefreshingKeys((prev) => ({ ...prev, [targetRows[0].id]: true }));
@@ -143,12 +153,22 @@ export function AdminApplicationsBoard({
     [rows, detectionByKey],
   );
 
-  const counts = useMemo(() => countWorkzoneStatuses(detectionItems), [detectionItems]);
+  const counts = useMemo(
+    () => countWorkzoneStatuses(detectionItems),
+    [detectionItems],
+  );
 
   const visibleRows = useMemo(() => {
     if (!unifiedRecruitmentEnabled || statusFilter === "all") return rows;
     return rows.filter((r) => detectionByKey[r.id]?.status === statusFilter);
   }, [unifiedRecruitmentEnabled, statusFilter, rows, detectionByKey]);
+
+  const activeIndex = useMemo(
+    () =>
+      activeRowId ? visibleRows.findIndex((r) => r.id === activeRowId) : -1,
+    [activeRowId, visibleRows],
+  );
+  const activeRow = activeIndex >= 0 ? visibleRows[activeIndex] : null;
 
   const onboardableRows = useMemo(() => {
     if (!unifiedRecruitmentEnabled || !lookupAvailable) return [];
@@ -158,22 +178,37 @@ export function AdminApplicationsBoard({
         canReview(detectionByKey[r.id]) &&
         !(
           r.onboardingStatus &&
-          !["expired", "failed", "withdrawn", "cancelled", "active_assigned"].includes(
-            r.onboardingStatus,
-          )
+          ![
+            "expired",
+            "failed",
+            "withdrawn",
+            "cancelled",
+            "active_assigned",
+          ].includes(r.onboardingStatus)
         ),
     );
   }, [unifiedRecruitmentEnabled, lookupAvailable, detectionByKey, visibleRows]);
 
   // The backend accepts one application per person in a batch.
-  const batchRows = useMemo(() => onboardableRows.filter((row, index) =>
-    onboardableRows.findIndex(other => other.applicantId === row.applicantId) === index
-  ), [onboardableRows]);
+  const batchRows = useMemo(
+    () =>
+      onboardableRows.filter(
+        (row, index) =>
+          onboardableRows.findIndex(
+            (other) => other.applicantId === row.applicantId,
+          ) === index,
+      ),
+    [onboardableRows],
+  );
 
   const selectedApplicants = useMemo(() => {
     const selectedSet = new Set(selectedIds);
     const seen = new Set<string>();
-    const list: Array<{ applicantId: string; applicantName: string; applicationId: string }> = [];
+    const list: Array<{
+      applicantId: string;
+      applicantName: string;
+      applicationId: string;
+    }> = [];
     for (const r of onboardableRows) {
       if (selectedSet.has(r.id) && !seen.has(r.applicantId)) {
         seen.add(r.applicantId);
@@ -189,8 +224,10 @@ export function AdminApplicationsBoard({
 
   function toggleRow(row: AdminApplicationRow, checked: boolean) {
     setSelectedIds((prev) => {
-      if (!checked) return prev.filter(id => id !== row.id);
-      const others = prev.filter(id => rows.find(r => r.id === id)?.applicantId !== row.applicantId);
+      if (!checked) return prev.filter((id) => id !== row.id);
+      const others = prev.filter(
+        (id) => rows.find((r) => r.id === id)?.applicantId !== row.applicantId,
+      );
       return [...others, row.id];
     });
   }
@@ -201,7 +238,10 @@ export function AdminApplicationsBoard({
         <WorkzoneStatusFilterBar
           counts={counts}
           activeFilter={statusFilter}
-          onFilterChange={(filter) => { setSelectedIds([]); setStatusFilter(filter); }}
+          onFilterChange={(filter) => {
+            setSelectedIds([]);
+            setStatusFilter(filter);
+          }}
           checking={checking}
           lookupAvailable={lookupAvailable}
           lookupError={lookupError}
@@ -217,26 +257,40 @@ export function AdminApplicationsBoard({
       )}
 
       {visibleRows.length ? (
-        <div className="admin-table">
+        <div className="admin-table admin-applications-list">
           <table>
             <caption className="sr-only">Recruitment applications</caption>
             <thead>
               <tr>
-                {unifiedRecruitmentEnabled && <th scope="col" className="wz-check-col">Select</th>}
+                {unifiedRecruitmentEnabled && (
+                  <th scope="col" className="wz-check-col">
+                    Select
+                  </th>
+                )}
                 <th scope="col">Applicant</th>
-                <th scope="col">Job / resume</th>
-                <th scope="col">Date</th>
-                {unifiedRecruitmentEnabled && <th scope="col">Workzone Account</th>}
-                <th scope="col">Status / actions</th>
+                <th scope="col">Role</th>
+                <th scope="col">Submitted</th>
+                <th scope="col">Status</th>
+                <th scope="col">Next action</th>
               </tr>
             </thead>
             <tbody>
               {visibleRows.map((a) => {
                 const detection = detectionByKey[a.id];
-                const isEligibleForSelect = onboardableRows.some((r) => r.id === a.id);
+                const isEligibleForSelect = onboardableRows.some(
+                  (r) => r.id === a.id,
+                );
                 const isSelected = selectedIds.includes(a.id);
+                const isActive = activeRowId === a.id;
+                const hasDeliveryIssue =
+                  a.delivery === "failed" || a.delivery === "needs_review";
+                const isDocx = a.resumeExt.toLowerCase() === "docx";
+
                 return (
-                  <tr key={a.id}>
+                  <tr
+                    key={a.id}
+                    className={isActive ? "is-reviewing-row" : undefined}
+                  >
                     {unifiedRecruitmentEnabled && (
                       <td data-label="Select" className="wz-check-col">
                         <input
@@ -252,94 +306,76 @@ export function AdminApplicationsBoard({
                     <td data-label="Applicant">
                       <strong>{a.name}</strong>
                       <span>{a.email}</span>
-                      {a.phone && <span>{a.phone}</span>}
                       {a.emailVerified !== undefined && (
                         <small
                           className={`wz-email-verify-pill ${a.emailVerified ? "is-verified" : "is-unverified"}`}
                         >
-                          {a.emailVerified ? "Email verified" : "Email unverified"}
+                          {a.emailVerified
+                            ? "Email verified"
+                            : "Email unverified"}
                         </small>
                       )}
                     </td>
-                    <td data-label="Job / resume">
+                    <td data-label="Role">
                       <strong>{a.title}</strong>
-                      {a.snapshot&&<details className="ac-intake"><summary>Submitted answers</summary><Answers snapshot={a.snapshot}/></details>}
-                      {a.resumeExt?<>
-                      <a
-                        className="text-link mt-2"
-                        href={`/api/admin/applications/${a.id}/resume`}
-                      >
-                        Download submitted resume
-                      </a>
-                      <div className="mt-2">
-                        <ResumePreview
-                          name={`resume.${a.resumeExt}`}
-                          downloadUrl={`/api/admin/applications/${a.id}/resume`}
-                        />
+                      <div className="application-row-meta">
+                        {a.resumeExt ? (
+                          <a
+                            className="text-link"
+                            href={`/api/admin/applications/${a.id}/resume${isDocx ? "" : "?preview=1"}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <FileText size={13} aria-hidden="true" />
+                            {isDocx ? "Download résumé" : "Preview résumé"}
+                          </a>
+                        ) : (
+                          <small className="text-muted">No résumé</small>
+                        )}
+                        {a.snapshot && <small className="text-muted">· Answers</small>}
+                        {a.note && <small className="text-muted">· Cover note</small>}
                       </div>
-                      </>:<small>No résumé attached</small>}
-                      {a.note && (
-                        <details className="mt-3">
-                          <summary>Cover note</summary>
-                          <p className="whitespace-pre-wrap">{a.note}</p>
-                        </details>
-                      )}
                     </td>
-                    <td data-label="Date">{a.submittedAtLabel}</td>
-                    {unifiedRecruitmentEnabled && (
-                      <td data-label="Workzone Account">
-                        <WorkzoneStatusBadge
-                          item={detection}
-                          loading={checking}
-                          refreshing={Boolean(refreshingKeys[a.id])}
-                          onRefresh={() => void runCheck("manual", [a])}
-                          onReviewExisting={(item) =>
-                            setReviewItem({ item, applicationId: a.id })
-                          }
-                        />
-                        {(a.portalApplication || a.status === "shortlisted") &&
-                          detection?.status === "no_existing_account" &&
-                          detection.canOnboardNew &&
-                          lookupAvailable && (
-                            <div className="mt-2">
-                              <ReviewOnboardButton
-                                canStart
-                                applicantId={a.applicantId}
-                                applicantName={a.name}
-                                applicationId={a.id}
-                                onboardingStatus={a.onboardingStatus}
-                                onboardingProjectName={a.onboardingProjectName}
-                                workzoneStatus={detection.status}
-                                onDone={() => {
-                                  void runCheck("manual", [a]);
-                                  router.refresh();
-                                }}
-                              />
-                            </div>
-                          )}
-                      </td>
-                    )}
-                    <td data-label="Status / actions">
-                      <ApplicationActions
-                        id={a.id}
-                        applicantName={a.name}
-                        applicantEmail={a.email}
-                        jobTitle={a.title}
-                        status={a.status}
-                        delivery={a.delivery}
-                        emailError={a.emailError}
-                        careersFromEmail={careersFromEmail}
-                        aiDraftAvailable={aiDraftAvailable}
-                        unifiedRecruitmentEnabled={unifiedRecruitmentEnabled}
-                        hideInlineOnboard={unifiedRecruitmentEnabled}
-                        applicantId={a.applicantId}
-                        onboardingStatus={a.onboardingStatus}
-                        onboardingProjectName={a.onboardingProjectName}
-                      />
-                      <ApplicantEmailHistory emails={a.emails.length ? a.emails : undefined} />
-                      {!a.emails.length && (
-                        <span className="text-xs text-muted">No applicant emails recorded</span>
-                      )}
+                    <td data-label="Submitted">{a.submittedAtLabel}</td>
+                    <td data-label="Status">
+                      <div className="space-y-2">
+                        <span className={`status-badge ${a.status}`}>
+                          {statusLabels[a.status]}
+                        </span>
+                        {hasDeliveryIssue && (
+                          <small className="application-row-alert">
+                            <AlertCircle size={12} aria-hidden="true" />
+                            Notification {a.delivery === "needs_review" ? "needs review" : "failed"}
+                          </small>
+                        )}
+                        {a.emails.length > 0 && (
+                          <small className="text-muted block">
+                            {a.emails.length}{" "}
+                            {a.emails.length === 1 ? "email" : "emails"} sent
+                          </small>
+                        )}
+                        {unifiedRecruitmentEnabled && (
+                          <WorkzoneStatusBadge
+                            item={detection}
+                            loading={checking}
+                            refreshing={Boolean(refreshingKeys[a.id])}
+                            onRefresh={() => void runCheck("manual", [a])}
+                            onReviewExisting={(item) =>
+                              setReviewItem({ item, applicationId: a.id })
+                            }
+                          />
+                        )}
+                      </div>
+                    </td>
+                    <td data-label="Next action">
+                      <button
+                        type="button"
+                        className="button small"
+                        onClick={() => setActiveRowId(a.id)}
+                      >
+                        <PanelRightOpen size={14} aria-hidden="true" />
+                        Review
+                      </button>
                     </td>
                   </tr>
                 );
@@ -352,6 +388,34 @@ export function AdminApplicationsBoard({
           <h2>No applications match this filter</h2>
           <p>Try another Workzone account status filter or clear your search.</p>
         </div>
+      )}
+
+      {activeRow && (
+        <ApplicantReviewDrawer
+          row={activeRow}
+          index={activeIndex}
+          totalCount={visibleRows.length}
+          onClose={() => setActiveRowId(null)}
+          onSelectIndex={(nextIndex) => {
+            const next = visibleRows[nextIndex];
+            if (next) setActiveRowId(next.id);
+          }}
+          careersFromEmail={careersFromEmail}
+          aiDraftAvailable={aiDraftAvailable}
+          unifiedRecruitmentEnabled={unifiedRecruitmentEnabled}
+          detection={detectionByKey[activeRow.id]}
+          checking={checking}
+          refreshing={Boolean(refreshingKeys[activeRow.id])}
+          lookupAvailable={lookupAvailable}
+          onRefreshWorkzone={() => void runCheck("manual", [activeRow])}
+          onReviewExistingAccount={(item) =>
+            setReviewItem({ item, applicationId: activeRow.id })
+          }
+          onUpdated={() => {
+            void runCheck("manual", [activeRow]);
+            router.refresh();
+          }}
+        />
       )}
 
       {reviewItem && (

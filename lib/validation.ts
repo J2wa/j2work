@@ -180,6 +180,45 @@ const rateCents = z
   .nullable()
   .optional();
 
+export const opportunityTypes = [
+  "hiring_now",
+  "future_project_pool",
+  "audition",
+  "supplier_inquiry",
+] as const;
+
+export const opportunityTypeLabels: Record<
+  (typeof opportunityTypes)[number],
+  string
+> = {
+  hiring_now: "Hiring now",
+  future_project_pool: "Future project pool",
+  audition: "Audition",
+  supplier_inquiry: "Supplier inquiry",
+};
+
+export const payUnits = [
+  "per_hour",
+  "per_accepted_recording",
+  "per_audio_hour",
+  "per_video_hour",
+  "per_task",
+  "per_project",
+  "per_month",
+  "pending",
+] as const;
+
+export const payUnitLabels: Record<(typeof payUnits)[number], string> = {
+  per_hour: "Per hour",
+  per_accepted_recording: "Per accepted recording",
+  per_audio_hour: "Per finished audio hour",
+  per_video_hour: "Per video hour",
+  per_task: "Per task",
+  per_project: "Per project",
+  per_month: "Per month",
+  pending: "Pending (shared before assignment)",
+};
+
 export const jobSchema = z
   .object({
     title: z.string().trim().min(2).max(160),
@@ -208,6 +247,11 @@ export const jobSchema = z
     hourlyRatePhpMaxCents: rateCents,
     hourlyRateUsdCents: rateCents,
     hourlyRateUsdMaxCents: rateCents,
+    opportunityType: z.enum(opportunityTypes).nullable().optional(),
+    payUnit: z.enum(payUnits).nullable().optional(),
+    paySummaryNote: z.string().trim().max(240).nullable().optional(),
+    eligibleCountry: z.string().trim().max(120).nullable().optional(),
+    languagesText: z.string().trim().max(240).nullable().optional(),
     summary: z.string().trim().min(1).max(500),
     description: z.string().trim().min(1).max(15000),
     requirements: z.string().trim().min(1).max(10000),

@@ -64,6 +64,7 @@ export function TalentDirectory({
   const [preview,review]=useState<Preview>();
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
+  const [lastResult,setLastResult]=useState<{posted:number;sent:number;skipped:number;failed:number;uncertain:number}|null>(null);
   const [error,setError]=useState("");
   const [detectionByKey, setDetectionByKey] = useState<Record<string, WorkzoneAccountDetectionItem>>({});
   const [wzChecking, setWzChecking] = useState(false);
@@ -164,7 +165,7 @@ export function TalentDirectory({
   );
 
   function clear() {
-    setData(undefined); select([]); review(undefined); setError(""); setNotice("");
+    setData(undefined); select([]); review(undefined); setError(""); setNotice(""); setLastResult(null);
     setWzOnboardSelected([]); setWzFilter("all");
   }
   function reset(next:Tab) {
@@ -172,18 +173,32 @@ export function TalentDirectory({
   }
   const eligible=visibleRows.filter(r=>r.canInvite).map(r=>r.id);
   const total=data ? (tab==="all"?data.total:data.pending) : 0;
+  const tabScopeText =
+    tab === "all"
+      ? "Viewing: All Careers applicants"
+      : tab === "contacts"
+        ? "Viewing: Recruiter contact roster"
+        : tab === "available"
+          ? "Viewing: Available opted-in talent"
+          : "Viewing: Pending activation profiles";
   async function invite() {
     if (busy || !selected.length) return;
-    setBusy(true); setError(""); setNotice("");
+    setBusy(true); setError(""); setNotice(""); setLastResult(null);
     try {
       if(!preview) {
         review(await request<Preview>({op:"previewInvites",ids:selected}));
       } else {
         const r=await request<Result>({op:"sendInvites",ids:preview.recipients.map(r=>r.id),batch:crypto.randomUUID(),
           preview:preview.preview,confirmed:true});
+        const totalSkipped = r.skipped + preview.skipped;
         clear(); refresh(v=>v+1);
-        setNotice([r.posted+" posted in Careers",r.sent+" emailed",(r.skipped+preview.skipped)+" skipped",r.failed+" failed",
-          r.uncertain+" awaiting delivery confirmation"].join(" · "));
+        setLastResult({
+          posted: r.posted,
+          sent: r.sent,
+          skipped: totalSkipped,
+          failed: r.failed,
+          uncertain: r.uncertain,
+        });
       }
     } catch {
       setError(preview ? "Delivery could not be confirmed. Refresh and check recent invitations before retrying." :
@@ -191,6 +206,8 @@ export function TalentDirectory({
       review(undefined);
     } finally {setBusy(false);}
   }
+  const portalCount = preview ? preview.recipients.filter(r => r.channel === "portal").length : 0;
+  const emailCount = preview ? preview.recipients.filter(r => r.channel === "email").length : 0;
   return <div className={styles.root}>
     <nav className={styles.tabs} aria-label="Talent views">
       {tabs.map(({id,label,icon:Icon})=><button type="button" key={id} disabled={busy}
@@ -198,6 +215,7 @@ export function TalentDirectory({
         <Icon size={18} aria-hidden="true"/>{label}{id==="contacts"&&contactCount!==undefined?" ("+contactCount+")":""}
       </button>)}
     </nav>
+    <p className={styles.note}><strong>{tabScopeText}</strong></p>
     {tab==="contacts" ? <BenchContacts request={request} onCount={setContactCount} busy={busy} setBusy={setBusy} workzoneDetectionEnabled={unifiedRecruitmentEnabled}/> : tab==="available" ? <>
       <p className={styles.note}>Search confirmed profiles for hours still available after Workzone commitments. Leave all fields blank to see everyone with capacity.</p>
       {children}
@@ -237,15 +255,33 @@ export function TalentDirectory({
       )}
       {error && <p role="alert" className="error-box">{error}</p>}
       {notice && <p role="status" className={styles.summary}>{notice}</p>}
+      {lastResult && <div role="status" className="bulk-result-card">
+        <strong>Invitation batch complete</strong>
+        <p className="text-sm mt-1">
+          <b>{lastResult.posted}</b> posted in Careers portal · <b>{lastResult.sent}</b> emailed ·{" "}
+          <b>{lastResult.skipped}</b> skipped (duplicates, ineligible, or cooldown) ·{" "}
+          <b>{lastResult.failed}</b> failed · <b>{lastResult.uncertain}</b> awaiting confirmation
+        </p>
+        {(lastResult.failed > 0 || lastResult.uncertain > 0) && (
+          <p className="text-xs text-muted mt-1">
+            Refresh the directory before retrying failed or unconfirmed items to avoid duplicate outreach.
+          </p>
+        )}
+      </div>}
       {preview && <section className={styles.preview} aria-label="Invitation preview">
         <h2>Review invitations</h2>
-        <p>Review each delivery method. Portal notices appear only when the recipient signs in and expire after 30 days. {preview.skipped} skipped after eligibility checks.</p>
+        <p>
+          <strong>{portalCount}</strong> Careers portal {portalCount === 1 ? "notice" : "notices"} ·{" "}
+          <strong>{emailCount}</strong> individual {emailCount === 1 ? "email" : "emails"} ·{" "}
+          <strong>{preview.skipped}</strong> skipped after eligibility checks.
+          Portal notices appear only when the recipient signs in and expire after 30 days.
+        </p>
         <ul>{preview.recipients.map(r=><li key={r.email}>{r.name} · {r.email} · <b>{r.channel==="portal"?"Careers portal only":"Individual email"}</b></li>)}</ul>
-        {preview.recipients.some(r=>r.channel==="portal") && <>
+        {portalCount > 0 && <>
           <strong>Careers portal · {noticeTitle}</strong>
           <p>{noticeBody}</p>
         </>}
-        {preview.recipients.some(r=>r.channel==="email") && <>
+        {emailCount > 0 && <>
         <strong>Email · {preview.subject}</strong>
         <p style={{whiteSpace:"pre-line"}}>{preview.body}</p></>}
         {!preview.enabled && <p role="alert">Live delivery is disabled.</p>}

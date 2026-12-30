@@ -7,6 +7,7 @@ import { sendApplicantEmailSchema } from "@/lib/validation";
 import { applicantEmailConfiguration, sendApplicantEmail } from "@/lib/email";
 import { allowApplicantEmail } from "@/lib/limits";
 import { fail, sameOrigin, serviceError } from "@/lib/http";
+import { recordApplicationActivity } from "@/lib/application-activity";
 
 export async function POST(
   request: NextRequest,
@@ -54,6 +55,13 @@ export async function POST(
       to: record.applicantEmail,
       subject: parsed.data.subject,
       body: parsed.data.body,
+    });
+
+    await recordApplicationActivity({
+      applicationId: record.id,
+      eventType: "email_sent",
+      label: "Message sent from recruitment",
+      actorRole: "recruiter",
     });
 
     return Response.json({

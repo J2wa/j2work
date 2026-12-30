@@ -7,13 +7,24 @@ import {
   QUALITY_TIER_LABELS,
   SHIFT_LABELS,
 } from "@/lib/calibration-catalog";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { safeReturnPath } from "@/lib/return-path";
 import { CalibrationWorkspace } from "@/components/calibration-workspace";
 import { SetupNotice } from "@/components/setup-notice";
 
-export const metadata = { title: "Specialist Calibration" };
+export const metadata = { title: "Assessments" };
 
-export default async function Page({searchParams}:{searchParams:Promise<{domain?:string}>}) {
-  const domain=(await searchParams).domain;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ domain?: string; next?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const domain = params.domain;
+  const returnPath = safeReturnPath(params.next);
+  const selectedDomain =
+    domain && isCalibrationDomain(domain) ? domain : undefined;
   if (!process.env.TURSO_DATABASE_URL) return <SetupNotice />;
   const applicant = await requireApplicant(false);
 
@@ -58,12 +69,30 @@ export default async function Page({searchParams}:{searchParams:Promise<{domain?
 
   return (
     <>
+      {returnPath ? (
+        <div className="panel calibration-return-banner mb-5" role="note">
+          <div>
+            <strong>Required for your application</strong>
+            <p className="text-sm text-muted">
+              Complete the{" "}
+              {selectedDomain
+                ? CALIBRATION_EXAMS[selectedDomain].shortTitle
+                : "required"}{" "}
+              assessment track, then return to finish applying.
+            </p>
+          </div>
+          <Link href={returnPath} className="button secondary small">
+            <ArrowLeft size={15} aria-hidden="true" /> Return to application
+          </Link>
+        </div>
+      ) : null}
+
       <div className="portal-welcome">
         <div>
-          <span className="eyebrow">ACES Specialist Quality Bench</span>
-          <h1>Domain Calibration</h1>
+          <span className="eyebrow">Applicant portal</span>
+          <h1>Assessments</h1>
           <p>
-            Complete a 2026 domain calibration assessment to earn{" "}
+            Complete a <strong>Domain Calibration</strong> assessment to earn{" "}
             <strong>Calibrated</strong> status and unlock specialist pod
             consideration across Medical, Legal, VLM/Finance, and Speech/VLA
             practices.
@@ -83,7 +112,8 @@ export default async function Page({searchParams}:{searchParams:Promise<{domain?
       </div>
 
       <CalibrationWorkspace
-        requestedDomain={domain&&isCalibrationDomain(domain)?domain:undefined}
+        requestedDomain={selectedDomain}
+        returnPath={returnPath}
         initialProfile={initialProfile}
         initialAttempts={initialAttempts}
       />

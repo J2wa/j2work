@@ -3,8 +3,13 @@ import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
 import { jobs } from "@/lib/db/schema";
 import { JobManagement } from "@/components/admin-jobs";
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ create?: string }>;
+}) {
   await requireAdmin();
+  const params = await searchParams;
   const templates = (
     await db().$client.execute(
       "SELECT name,form FROM intake_templates ORDER BY name",
@@ -26,7 +31,11 @@ export default async function Page() {
           </p>
         </div>
       </div>
-      <JobManagement templates={templates} jobs={rows} />
+      <JobManagement
+        templates={templates}
+        jobs={rows}
+        initialCreate={params.create === "1"}
+      />
     </>
   );
 }

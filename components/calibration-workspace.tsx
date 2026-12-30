@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   Award,
   CheckCircle2,
   Clock,
@@ -70,10 +72,13 @@ function formatManilaDate(iso: string) {
 }
 
 export function CalibrationWorkspace({
-  requestedDomain,initialProfile,
+  requestedDomain,
+  returnPath,
+  initialProfile,
   initialAttempts,
 }: {
-  requestedDomain?:CalibrationDomain;
+  requestedDomain?: CalibrationDomain;
+  returnPath?: string;
   initialProfile: ApplicantSpecialistProfile | null;
   initialAttempts: ApplicantCalibrationAttempt[];
 }) {
@@ -254,6 +259,13 @@ export function CalibrationWorkspace({
             specialist review leads. Verification, NDA clearance, and IAA
             scoring are completed by the ACES recruitment team.
           </p>
+          {returnPath ? (
+            <div className="mt-4">
+              <Link href={returnPath} className="button small">
+                <ArrowLeft size={15} aria-hidden="true" /> Return to application
+              </Link>
+            </div>
+          ) : null}
         </div>
       )}
 

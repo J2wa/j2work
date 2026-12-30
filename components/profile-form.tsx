@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Field, ResumePicker } from "./fields";
 import { ResumePreview } from "./resume-preview";
 import { RoleChecklist } from "./role-checklist";
+import { TagInput } from "./tag-input";
+import { TimeZonePicker } from "./timezone-picker";
 import { profileSchema, settings } from "@/lib/validation";
 import { uploadResume } from "@/lib/upload-client";
 import { formatRoleLabel } from "@/lib/role-display";
@@ -47,9 +49,9 @@ export function ProfileForm({
     talentPoolOptIn: profile.talentPoolOptIn && profile.consentState === "opted_in" &&
       profile.consentVersion === CURRENT_PRIVACY_NOTICE_VERSION,
   });
-  const [skillsText, setSkillsText] = useState((profile.skills ?? []).join(", "));
-  const [languagesText, setLanguagesText] = useState(
-    (profile.languages ?? []).join(", "),
+  const [skillsList, setSkillsList] = useState<string[]>(profile.skills ?? []);
+  const [languagesList, setLanguagesList] = useState<string[]>(
+    profile.languages ?? [],
   );
   const [busy, setBusy] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -142,14 +144,8 @@ export function ProfileForm({
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    const skills = skillsText
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const languages = languagesText
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const skills = skillsList;
+    const languages = languagesList;
     const payload = {
       name: v.name,
       phone: v.phone,
@@ -291,12 +287,11 @@ export function ProfileForm({
             ))}
           </select>
         </div>
-        <Field
-          label="Time zone (IANA)"
+        <TimeZonePicker
+          label="Time zone"
           optional
-          placeholder="Asia/Manila"
           value={v.timeZone ?? ""}
-          onChange={(e) => setV({ ...v, timeZone: e.target.value })}
+          onChange={(next) => setV({ ...v, timeZone: next })}
         />
         <Field
           label="Available hours per week"
@@ -318,19 +313,23 @@ export function ProfileForm({
             })
           }
         />
-        <Field
-          label="Skills (comma-separated)"
+        <TagInput
+          label="Skills"
           optional
-          placeholder="clinical-review, rubric-grading"
-          value={skillsText}
-          onChange={(e) => setSkillsText(e.target.value)}
+          placeholder="e.g. clinical-review, rubric-grading"
+          helpText="Press Enter or comma to add. You can also paste a list."
+          value={skillsList}
+          onChange={setSkillsList}
+          disabled={busy}
         />
-        <Field
-          label="Languages (comma-separated)"
+        <TagInput
+          label="Languages"
           optional
-          placeholder="en, tl"
-          value={languagesText}
-          onChange={(e) => setLanguagesText(e.target.value)}
+          placeholder="e.g. English, Tagalog"
+          helpText="Press Enter or comma to add. You can also paste a list."
+          value={languagesList}
+          onChange={setLanguagesList}
+          disabled={busy}
         />
         <RoleChecklist
           selected={v.interestedRoles}
@@ -344,7 +343,7 @@ export function ProfileForm({
           value={v.referredBy}
           onChange={(e) => setV({ ...v, referredBy: e.target.value })}
         />
-        <label className="checkbox-card">
+        <label id="talent-pool-consent" className="checkbox-card">
           <input
             type="checkbox"
             checked={v.talentPoolOptIn}
@@ -404,22 +403,22 @@ export function ProfileForm({
           )}
         </button>
       </form>
-      <div>
+      <div id="profile-resume">
         <div className="profile-panel">
-          <h2>Your resume</h2>
+          <h2>Your résumé</h2>
           {profile.resumeName?<><div className="saved-resume">
             <FileText size={22} aria-hidden="true" />
-            <span>{profile.resumeName || "Saved resume"}</span>
-            <a href="/api/resume/download" aria-label="Download your resume">
+            <span>{profile.resumeName || "Saved résumé"}</span>
+            <a href="/api/resume/download" aria-label="Download your résumé">
               <Download size={18} aria-hidden="true" />
             </a>
           </div>
           <ResumePreview name={profile.resumeName} /></>:<p>Upload a résumé when a project requires one.</p>}
           <p className="text-sm text-muted my-5">
-            A new resume will be used for future applications. Previous
+            A new résumé will be used for future applications. Previous
             applications keep the version you submitted.
           </p>
-          <ResumeForm />
+          <ResumeForm savedFileName={profile.resumeName} />
         </div>
       </div>
     </div>
@@ -429,26 +428,27 @@ export function ProfileForm({
 export function ResumeForm({
   onboarding = false,
   next,
+  savedFileName,
 }: {
   onboarding?: boolean;
   next?: string;
+  savedFileName?: string | null;
 }) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function runUpload() {
     if (!file) {
-      setError("Choose your resume first.");
+      setError("Choose your résumé first.");
       return;
     }
     setBusy(true);
     setError("");
     try {
       await uploadResume(file, setProgress);
-      toast.success("Your resume is saved.");
+      toast.success("Your résumé is saved.");
       if (onboarding) router.push(next ?? "/careers");
       router.refresh();
       setFile(null);
@@ -460,13 +460,21 @@ export function ResumeForm({
       setBusy(false);
     }
   }
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    await runUpload();
+  }
   return (
     <form onSubmit={submit}>
       <ResumePicker
         file={file}
+        savedFileName={savedFileName}
         onChange={(f) => {
           setFile(f);
           setError("");
+        }}
+        onRetry={() => {
+          void runUpload();
         }}
         error={error}
         disabled={busy}
@@ -475,13 +483,13 @@ export function ResumeForm({
         <div className="upload-progress" role="status">
           <span>
             {progress === 100
-              ? "Verifying your resume…"
+              ? "Verifying your résumé…"
               : `Uploading… ${progress}%`}
           </span>
           <progress
             max={100}
             value={progress}
-            aria-label="Resume upload progress"
+            aria-label="Résumé upload progress"
           />
         </div>
       ) : null}
@@ -491,9 +499,9 @@ export function ResumeForm({
             <LoaderCircle size={17} className="animate-spin" /> Please wait
           </>
         ) : onboarding ? (
-          "Save resume"
+          "Save résumé"
         ) : (
-          "Update resume"
+          "Update résumé"
         )}
       </button>
     </form>

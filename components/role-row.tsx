@@ -3,7 +3,6 @@ import {
   ArrowUpRight,
   AudioLines,
   BriefcaseBusiness,
-  Clock,
   CodeXml,
   Database,
   Languages,
@@ -13,8 +12,17 @@ import {
   Video,
   Zap,
 } from "lucide-react";
+import type { CalibrationDomain } from "@/lib/calibration-catalog";
 import type { Job } from "@/lib/db/schema";
-import { formatLocation, formatRoleLabel } from "@/lib/role-display";
+import {
+  classifyOpportunity,
+  extractLanguages,
+  extractMaterialConditions,
+  extractWorkType,
+  formatCleanLocation,
+  formatCompensationSummary,
+  oneSentenceSummary,
+} from "@/lib/role-metadata";
 import { ApplyButton } from "./apply-button";
 import { RoleHourlyRates } from "./hourly-rates";
 import { JobHeaderImage } from "./job-header-image";
@@ -23,7 +31,7 @@ import styles from "./job-board.module.css";
 export type ListedJob = Omit<Job, "description" | "requirements" | "isActive">;
 
 function DepartmentIcon({ department }: { department: string }) {
-  const props = { size: 21, "aria-hidden": true };
+  const props = { size: 20, "aria-hidden": true };
   if (/quality|\bqa\b/i.test(department)) return <ShieldCheck {...props} />;
   if (/speech|audio|voice/i.test(department)) return <AudioLines {...props} />;
   if (/language|linguist/i.test(department)) return <Languages {...props} />;
@@ -38,33 +46,72 @@ export function RoleRow({
   job,
   heading: Heading,
   applied,
+  applicationId,
   signedIn,
   resumeReady,
+  resumeName,
+  userId,
+  passedDomains = [],
+  cardRevision = "",
   showThumbnail = false,
+  onOpenRole,
 }: {
   job: ListedJob;
   heading: "h2" | "h3";
   applied: boolean;
+  applicationId?: string | null;
   signedIn: boolean;
   resumeReady: boolean;
+  resumeName?: string;
+  userId?: string | null;
+  passedDomains?: CalibrationDomain[];
+  cardRevision?: string;
   showThumbnail?: boolean;
+  onOpenRole?: () => void;
 }) {
-  const roleType = formatRoleLabel(job.roleType);
-  const workSetting = formatRoleLabel(job.workSetting);
   const href = `/careers/jobs/${job.id}`;
+  const opportunity = classifyOpportunity(job);
+  const languages = extractLanguages(job);
+  const cleanLocation = formatCleanLocation(job.location, job.remote);
+  const workType = extractWorkType(job);
+  const summarySentence = oneSentenceSummary(job.summary);
+  const compensation = formatCompensationSummary(job);
+  const materialConditions = extractMaterialConditions(job);
+  const adaptive = Boolean(job.intakeForm);
+  const resumeRequired = job.intakeForm
+    ? job.intakeForm.resume === "required"
+    : true;
+  const assessmentTrack = job.intakeForm?.assessment || null;
+  const assessmentPassed = Boolean(
+    assessmentTrack && passedDomains.includes(assessmentTrack),
+  );
+  const intakeVersion = job.intakeForm
+    ? JSON.stringify(job.intakeForm)
+    : undefined;
+  const paySummary = compensation.primary
+    ? [compensation.primary, compensation.secondary].filter(Boolean).join(" · ")
+    : compensation.fallback;
+
   return (
     <li className={styles.card}>
       {showThumbnail && job.headerImageUrl ? (
-        <Link href={href} className={styles.thumb} aria-hidden="true" tabIndex={-1}>
-          <JobHeaderImage url={job.headerImageUrl} />
-        </Link>
+        <JobHeaderImage
+          url={job.headerImageUrl}
+          href={href}
+          frameClassName={styles.thumb}
+        />
       ) : null}
       <div className={styles.details}>
         <div className={styles.department}>
           <span className={styles.icon}>
             <DepartmentIcon department={job.department} />
           </span>
-          {formatRoleLabel(job.department)}
+          <span
+            className={styles.opportunityBadge}
+            data-category={opportunity.category}
+          >
+            {opportunity.label}
+          </span>
           {job.isUrgent && (
             <span className="urgent-badge">
               <Zap size={12} aria-hidden="true" /> Urgent hiring
@@ -72,43 +119,63 @@ export function RoleRow({
           )}
         </div>
         <Heading>
-          <Link href={href}>{job.title}</Link>
+          <Link href={href} onClick={onOpenRole}>
+            {job.title}
+          </Link>
         </Heading>
         <div className="job-meta">
           <span>
             <MapPin size={15} aria-hidden="true" />
-            {formatLocation(job.location, job.remote)}
+            {cleanLocation}
           </span>
-          <span>
-            <BriefcaseBusiness size={15} aria-hidden="true" />
-            {roleType}
-          </span>
-          {workSetting !== roleType && (
+          {languages.length > 0 && (
             <span>
-              <Clock size={15} aria-hidden="true" />
-              {workSetting}
+              <Languages size={15} aria-hidden="true" />
+              {languages.join(", ")}
+            </span>
+          )}
+          {workType && workType.toLowerCase() !== opportunity.label.toLowerCase() && (
+            <span>
+              <BriefcaseBusiness size={15} aria-hidden="true" />
+              {workType}
             </span>
           )}
         </div>
-        {job.summary && <p className="role-summary">{job.summary}</p>}
+        {summarySentence && <p className="role-summary">{summarySentence}</p>}
       </div>
       <div className={styles.actions}>
-        {(job.hourlyRatePhpCents !== null ||
-          job.hourlyRateUsdCents !== null) && <RoleHourlyRates job={job} />}
-        <Link
-          className="text-link"
-          href={href}
-          aria-label={`View details for ${job.title}`}
-        >
-          View details <ArrowUpRight size={16} aria-hidden="true" />
-        </Link>
-        <ApplyButton adaptive={!!job.intakeForm}
-          jobId={job.id}
-          title={job.title}
-          applied={applied}
-          signedIn={signedIn}
-          resumeReady={resumeReady}
-        />
+        <RoleHourlyRates job={job} />
+        <div className={styles.actionButtons}>
+          <ApplyButton
+            adaptive={adaptive}
+            isSupplier={opportunity.isSupplier}
+            jobId={job.id}
+            title={job.title}
+            applied={applied}
+            applicationId={applicationId}
+            signedIn={signedIn}
+            resumeRequired={resumeRequired}
+            resumeReady={resumeReady}
+            resumeName={resumeName}
+            userId={userId}
+            intakeVersion={intakeVersion}
+            cardRevision={cardRevision}
+            assessmentTrack={assessmentTrack}
+            assessmentPassed={assessmentPassed}
+            paySummary={paySummary}
+            opportunityLabel={opportunity.label}
+            materialConditions={materialConditions}
+            surface="card"
+          />
+          <Link
+            className="text-link"
+            href={href}
+            onClick={onOpenRole}
+            aria-label={`View details for ${job.title}`}
+          >
+            View details <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     </li>
   );

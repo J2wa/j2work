@@ -15,6 +15,7 @@ import {
 import { applicationSchema } from "@/lib/validation";
 import { sameOrigin, fail, serviceError } from "@/lib/http";
 import { deliverApplicationEmail } from "@/lib/email";
+import { recordApplicationActivity } from "@/lib/application-activity";
 export async function POST(request: NextRequest) {
   try {
     if (!sameOrigin(request)) return fail("Invalid origin.", 403);
@@ -138,19 +139,70 @@ export async function POST(request: NextRequest) {
         .onConflictDoNothing({
           target: [applications.applicantId, applications.jobId],
         })
-        .returning({ id: applications.id });
-      if (!inserted.length)
+        .returning({
+          id: applications.id,
+          submittedAt: applications.submittedAt,
+          resumeName: applications.resumeName,
+          status: applications.status,
+        });
+      if (!inserted.length) {
+        const existing = await tx.query.applications.findFirst({
+          columns: {
+            id: true,
+            submittedAt: true,
+            resumeName: true,
+            status: true,
+          },
+          where: and(
+            eq(applications.applicantId, applicant.id),
+            eq(applications.jobId, job.id),
+          ),
+        });
         return {
           error: "You have already applied for this role.",
           status: 409,
+          application: existing
+            ? {
+                id: existing.id,
+                submittedAt: existing.submittedAt.toISOString(),
+                resumeName: existing.resumeName,
+                status: existing.status,
+              }
+            : null,
         };
+      }
       await tx
         .insert(applicationEmails)
         .values({ applicationId: inserted[0].id });
-      return { id: inserted[0].id, resumeVersionId };
+      return {
+        id: inserted[0].id,
+        resumeVersionId,
+        submittedAt: inserted[0].submittedAt.toISOString(),
+        resumeName: inserted[0].resumeName,
+        status: inserted[0].status,
+      };
     });
-    if ("error" in result) return fail(result.error!, result.status);
-    after(() => deliverApplicationEmail(result.id!));
+    if ("error" in result) {
+      if (result.status === 409 && "application" in result) {
+        return Response.json(
+          { error: result.error, application: result.application },
+          { status: 409 },
+        );
+      }
+      return fail(
+        result.error!,
+        typeof result.status === "number" ? result.status : 400,
+      );
+    }
+    after(async () => {
+      await recordApplicationActivity({
+        applicationId: result.id!,
+        eventType: "submitted",
+        label: "Application submitted",
+        actorRole: "applicant",
+      });
+      await deliverApplicationEmail(result.id!);
+    });
     return Response.json(result, { status: 201 });
   } catch (error) {
     return serviceError(error);

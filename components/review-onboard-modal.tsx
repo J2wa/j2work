@@ -5,6 +5,10 @@ import { LoaderCircle, ShieldCheck, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { useDialogA11y } from "@/lib/use-dialog-a11y";
 import {
+  summarizeBatchOnboardingOutcome,
+  type BatchOnboardingOutcome,
+} from "@/lib/admin-helpers";
+import {
   OnboardingEmailPreviewPanel,
   type OnboardingPreviewCandidate,
 } from "./onboarding-email-preview";
@@ -524,6 +528,12 @@ export function BatchReviewOnboardModal({
   >("Contributor");
   const [adminNote, setAdminNote] = useState("");
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
+  const [activeApplicants, setActiveApplicants] = useState(() =>
+    applicants.slice(0, 25),
+  );
+  const [batchOutcome, setBatchOutcome] = useState<BatchOnboardingOutcome | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const batchDialogRef = useDialogA11y(true, onClose, { disabled: busy });
@@ -554,7 +564,7 @@ export function BatchReviewOnboardModal({
     return () => window.clearTimeout(timer);
   }, [ensureProjects]);
 
-  const batchList = applicants.slice(0, 25);
+  const batchList = activeApplicants.slice(0, 25);
   const applicantIds = batchList.map((a) => a.applicantId);
   const applicationMap: Record<string, string> = {};
   for (const a of batchList) {
@@ -566,6 +576,7 @@ export function BatchReviewOnboardModal({
     setBusy(true);
     setError("");
     setPreview(null);
+    setBatchOutcome(null);
     try {
       const res = await fetch("/api/admin/recruitment/onboard", {
         method: "POST",
@@ -610,22 +621,22 @@ export function BatchReviewOnboardModal({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not start batch onboarding.");
-      const invited = Number(data.invited ?? 0);
-      const assignedExisting = Number(data.assignedExisting ?? 0);
-      const agreementRequested = Number(data.agreementRequested ?? 0);
-      const failed = Number(data.failed ?? 0);
+      const outcome = summarizeBatchOnboardingOutcome(data, batchList, preview.items);
       const parts = [
-        invited > 0 ? `${invited} invitation(s) sent` : "",
-        assignedExisting > 0 ? `${assignedExisting} existing assigned` : "",
-        agreementRequested > 0 ? `${agreementRequested} agreement notice(s) sent` : "",
-        failed > 0 ? `${failed} failed delivery` : "",
+        outcome.invited > 0 ? `${outcome.invited} invitation(s) sent` : "",
+        outcome.assignedExisting > 0 ? `${outcome.assignedExisting} existing assigned` : "",
+        outcome.agreementRequested > 0 ? `${outcome.agreementRequested} agreement notice(s) sent` : "",
+        outcome.skipped.length > 0 ? `${outcome.skipped.length} skipped` : "",
+        outcome.reportedFailedCount > 0 ? `${outcome.reportedFailedCount} failed delivery` : "",
       ].filter(Boolean);
       const summary = parts.join(" · ") || "Batch onboarding completed.";
-      if (failed > 0) {
+      if (outcome.hasIssues) {
         toast.warning(summary);
-      } else {
-        toast.success(summary);
+        setBatchOutcome(outcome);
+        onDone?.();
+        return;
       }
+      toast.success(summary);
       onDone?.();
       onClose();
     } catch (err) {
@@ -736,73 +747,163 @@ export function BatchReviewOnboardModal({
             />
           </label>
 
-          <div className="rounded border p-3 text-xs space-y-1 max-h-40 overflow-auto">
-            {batchList.map((a) => (
-              <div key={a.applicantId}>
-                <strong>{a.applicantName}</strong>
+          {batchOutcome ? (
+            <div className="bulk-result-card space-y-3" role="status" aria-label="Batch onboarding results">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong>Batch results</strong>
+                <span className="text-xs text-muted">
+                  {batchOutcome.succeededCount} succeeded · {batchOutcome.skipped.length} skipped ·{" "}
+                  {batchOutcome.reportedFailedCount} failed
+                </span>
               </div>
-            ))}
-          </div>
+              <p className="text-sm">
+                {[
+                  batchOutcome.invited > 0 ? `${batchOutcome.invited} invitation email(s) sent` : "",
+                  batchOutcome.assignedExisting > 0
+                    ? `${batchOutcome.assignedExisting} existing employee(s) assigned`
+                    : "",
+                  batchOutcome.agreementRequested > 0
+                    ? `${batchOutcome.agreementRequested} agreement notice(s) sent`
+                    : "",
+                  batchOutcome.employeeReviews > 0
+                    ? `${batchOutcome.employeeReviews} employee review(s) saved`
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "No new invitations were sent."}
+              </p>
 
-          {error && (
-            <p role="alert" className="error-box">
-              {error}
-            </p>
-          )}
+              {batchOutcome.skipped.length > 0 && (
+                <div className="rounded border p-3 text-xs space-y-1">
+                  <strong>Skipped ({batchOutcome.skipped.length})</strong>
+                  <ul className="list-disc pl-4 space-y-1">
+                    {batchOutcome.skipped.map((entry) => (
+                      <li key={entry.applicantId}>
+                        <strong>{entry.applicantName}</strong>:{" "}
+                        {entry.reasons.map(formatOnboardingBlocker).join(", ")}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
-          {preview && (
-            <div className="space-y-3" aria-label="Batch onboarding preview">
-              <div className="rounded border p-3 text-sm space-y-2">
-                <strong>Batch eligibility summary</strong>
-                <p className="text-xs text-muted">
-                  {preview.eligibleCount} eligible · {preview.blockedCount} skipped/unresolved
-                  {preview.targetProjectName
-                    ? ` · Target: ${preview.targetProjectName} (${preview.targetProjectRole})`
-                    : " · Account onboarding only"}
-                </p>
+              {batchOutcome.failed.length > 0 && (
+                <div className="error-box text-xs space-y-1">
+                  <strong>Failed deliveries ({batchOutcome.failed.length})</strong>
+                  <ul className="list-disc pl-4 space-y-1">
+                    {batchOutcome.failed.map((entry, idx) => (
+                      <li key={entry.applicantId || idx}>
+                        <strong>{entry.applicantName}</strong>: {entry.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                {batchOutcome.failed.length > 0 && (
+                  <button
+                    type="button"
+                    className="button small"
+                    onClick={() => {
+                      setActiveApplicants(
+                        batchOutcome.failed.map((f) => ({
+                          applicantId: f.applicantId,
+                          applicantName: f.applicantName,
+                          applicationId: f.applicationId ?? null,
+                        })),
+                      );
+                      setPreview(null);
+                      setBatchOutcome(null);
+                    }}
+                  >
+                    Retry failed only ({batchOutcome.failed.length})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="button small secondary"
+                  onClick={onClose}
+                >
+                  Done
+                </button>
               </div>
-              <ConsentHelp items={preview.items} busy={busy} refresh={runPreview} />
-              <OnboardingEmailPreviewPanel
-                items={preview.items}
-                deliveryChannel={preview.deliveryChannel}
-                formatBlocker={formatOnboardingBlocker}
-              />
             </div>
-          )}
+          ) : (
+            <>
+              <div className="rounded border p-3 text-xs space-y-1 max-h-40 overflow-auto">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <strong>Selected recipients ({batchList.length})</strong>
+                  <span className="text-muted">Channel: Onboarding email invitation</span>
+                </div>
+                {batchList.map((a) => (
+                  <div key={a.applicantId}>
+                    <strong>{a.applicantName}</strong>
+                  </div>
+                ))}
+              </div>
 
-          <div className="flex flex-wrap justify-end gap-2 pt-2">
-            <button
-              type="button"
-              className="button small secondary"
-              disabled={busy}
-              onClick={onClose}
-            >
-              Cancel
-            </button>
-            {!preview ? (
-              <button
-                type="button"
-                className="button small"
-                disabled={busy}
-                onClick={() => void runPreview()}
-              >
-                {busy ? "Building previews…" : "Preview batch & emails"}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="button small"
-                disabled={busy || !preview.canIssueInvitation || preview.eligibleCount === 0}
-                onClick={() => void confirmSend()}
-              >
-                {busy
-                  ? "Sending…"
-                  : preview.canIssueInvitation
-                    ? `Confirm & Send (${preview.eligibleCount})`
-                    : "Preview only · Invitations paused"}
-              </button>
-            )}
-          </div>
+              {error && (
+                <p role="alert" className="error-box">
+                  {error}
+                </p>
+              )}
+
+              {preview && (
+                <div className="space-y-3" aria-label="Batch onboarding preview">
+                  <div className="rounded border p-3 text-sm space-y-2">
+                    <strong>Batch eligibility summary</strong>
+                    <p className="text-xs text-muted">
+                      {preview.eligibleCount} eligible · {preview.blockedCount} skipped/unresolved
+                      {preview.targetProjectName
+                        ? ` · Target: ${preview.targetProjectName} (${preview.targetProjectRole})`
+                        : " · Account onboarding only"}
+                    </p>
+                  </div>
+                  <ConsentHelp items={preview.items} busy={busy} refresh={runPreview} />
+                  <OnboardingEmailPreviewPanel
+                    items={preview.items}
+                    deliveryChannel={preview.deliveryChannel}
+                    formatBlocker={formatOnboardingBlocker}
+                  />
+                </div>
+              )}
+
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  className="button small secondary"
+                  disabled={busy}
+                  onClick={onClose}
+                >
+                  Cancel
+                </button>
+                {!preview ? (
+                  <button
+                    type="button"
+                    className="button small"
+                    disabled={busy}
+                    onClick={() => void runPreview()}
+                  >
+                    {busy ? "Building previews…" : "Preview batch & emails"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="button small"
+                    disabled={busy || !preview.canIssueInvitation || preview.eligibleCount === 0}
+                    onClick={() => void confirmSend()}
+                  >
+                    {busy
+                      ? "Sending…"
+                      : preview.canIssueInvitation
+                        ? `Confirm & Send (${preview.eligibleCount})`
+                        : "Preview only · Invitations paused"}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

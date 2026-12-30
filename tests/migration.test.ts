@@ -127,6 +127,36 @@ test("Upgrade preserves existing users, credentials, resumes, jobs, applications
       ).rows[0].pod_ready,
       0,
     );
+    // Verify migration 0017 additive columns and tables
+    await client.execute(
+      "SELECT opportunity_type, pay_unit, pay_summary_note, eligible_country, languages_text FROM jobs LIMIT 0",
+    );
+    await client.execute(
+      "INSERT INTO intake_drafts (applicant_id, scope_key, spec_version, card_revision, draft_json, updated_at, expires_at) VALUES ('a', 'job:j', '{}', 'rev1', '{}', 0, 1000)",
+    );
+    assert.equal(
+      (await client.execute("SELECT COUNT(*) AS n FROM intake_drafts")).rows[0].n,
+      1,
+    );
+    await client.execute(
+      "INSERT INTO application_activity_events (id, application_id, event_type, label, actor_role, created_at) VALUES ('ev1', 'application', 'submitted', 'Application submitted', 'applicant', 0)",
+    );
+    assert.equal(
+      (
+        await client.execute(
+          "SELECT COUNT(*) AS n FROM application_activity_events",
+        )
+      ).rows[0].n,
+      1,
+    );
+    await client.execute(
+      "INSERT INTO careers_funnel_events (id, event_name, device_class, flow_type, created_at) VALUES ('fn1', 'role_view', 'mobile', 'standard', 0)",
+    );
+    assert.equal(
+      (await client.execute("SELECT COUNT(*) AS n FROM careers_funnel_events"))
+        .rows[0].n,
+      1,
+    );
   } finally {
     client.close();
     await rm(directory, { recursive: true, force: true });

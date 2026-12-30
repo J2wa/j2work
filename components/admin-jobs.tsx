@@ -1,14 +1,23 @@
 "use client";
 import { FormBuilder, type Template } from "./form-builder";
 import { JobHeaderImage } from "@/components/job-header-image";
+import { JobEditorPreview } from "./job-editor-preview";
 import { AiDraftPanel } from "./ai-draft-panel";
 import { HourlyRates } from "./hourly-rates";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Zap } from "lucide-react";
 import { toast } from "sonner";
+import { auditJobBeforePublish } from "@/lib/admin-helpers";
 import type { Job } from "@/lib/db/schema";
-import { jobSchema, settings } from "@/lib/validation";
+import {
+  jobSchema,
+  opportunityTypeLabels,
+  opportunityTypes,
+  payUnitLabels,
+  payUnits,
+  settings,
+} from "@/lib/validation";
 import type { z } from "zod";
 
 type Input = z.infer<typeof jobSchema>;
@@ -30,22 +39,59 @@ const empty: Input = {
   hourlyRatePhpMaxCents: null,
   hourlyRateUsdCents: null,
   hourlyRateUsdMaxCents: null,
+  opportunityType: null,
+  payUnit: null,
+  paySummaryNote: null,
+  eligibleCountry: null,
+  languagesText: null,
 };
 
 export function JobManagement({
   jobs,
   templates,
+  initialCreate = false,
 }: {
   jobs: Job[];
   templates: Template[];
+  initialCreate?: boolean;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState<Input>(empty);
-  const [show, setShow] = useState(false);
+  const [show, setShow] = useState(initialCreate);
   const [formVersion, setFormVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [imageStatus, setImageStatus] = useState<{
+    url: string | null;
+    state: "none" | "loading" | "loaded" | "error";
+  }>({ url: null, state: "none" });
+  const [confirmWarnings, setConfirmWarnings] = useState(false);
   const router = useRouter();
+
+  const effectiveImageState: "none" | "loading" | "loaded" | "error" =
+    !form.headerImageUrl
+      ? "none"
+      : imageStatus.url === form.headerImageUrl
+        ? imageStatus.state
+        : "loading";
+
+  const prePublishWarnings = auditJobBeforePublish(
+    {
+      ...form,
+      hourlyRatePhpCents: form.hourlyRatePhpCents ?? null,
+      hourlyRatePhpMaxCents: form.hourlyRatePhpMaxCents ?? null,
+      hourlyRateUsdCents: form.hourlyRateUsdCents ?? null,
+      hourlyRateUsdMaxCents: form.hourlyRateUsdMaxCents ?? null,
+    },
+    effectiveImageState,
+  );
+
+  const handleImageStatus = useCallback(
+    (url: string | null, state: "loading" | "loaded" | "error") => {
+      setImageStatus({ url, state });
+    },
+    [],
+  );
 
   async function save(
     id: string | null,
@@ -70,6 +116,7 @@ export function JobManagement({
       } else {
         toast.success("Job saved.");
         setShow(false);
+        setConfirmWarnings(false);
       }
       router.refresh();
     } catch (e) {
@@ -82,6 +129,7 @@ export function JobManagement({
   }
 
   function field(name: keyof Input, value: string | boolean | number | null) {
+    setConfirmWarnings(false);
     setForm((f) => ({ ...f, [name]: value }));
   }
 
@@ -102,6 +150,8 @@ export function JobManagement({
           setFormVersion((version) => version + 1);
           setEditing(null);
           setForm(empty);
+          setImageStatus({ url: null, state: "none" });
+          setConfirmWarnings(false);
           setShow(true);
           setError("");
         }}
@@ -116,6 +166,14 @@ export function JobManagement({
             const parsed = jobSchema.safeParse(form);
             if (!parsed.success) {
               setError(parsed.error.issues[0].message);
+              return;
+            }
+            if (
+              parsed.data.isActive &&
+              prePublishWarnings.length > 0 &&
+              !confirmWarnings
+            ) {
+              setConfirmWarnings(true);
               return;
             }
             save(editing, parsed.data);
@@ -234,6 +292,95 @@ export function JobManagement({
             range (for example, 7 and 9 displays as $7–$9/hr). Currencies are
             entered independently without automatic conversion.
           </p>
+          <fieldset className="ac-intake ac-box">
+            <legend>Structured listing metadata (optional)</legend>
+            <div className="form-grid">
+              <label className="field">
+                Opportunity type
+                <select
+                  value={form.opportunityType ?? ""}
+                  disabled={busy}
+                  onChange={(e) =>
+                    field(
+                      "opportunityType",
+                      e.target.value
+                        ? (e.target.value as NonNullable<Input["opportunityType"]>)
+                        : null,
+                    )
+                  }
+                >
+                  <option value="">Auto-detect from listing text</option>
+                  {opportunityTypes.map((type) => (
+                    <option key={type} value={type}>
+                      {opportunityTypeLabels[type]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                Pay unit
+                <select
+                  value={form.payUnit ?? ""}
+                  disabled={busy}
+                  onChange={(e) =>
+                    field(
+                      "payUnit",
+                      e.target.value
+                        ? (e.target.value as NonNullable<Input["payUnit"]>)
+                        : null,
+                    )
+                  }
+                >
+                  <option value="">Auto-detect from rates or text</option>
+                  {payUnits.map((unit) => (
+                    <option key={unit} value={unit}>
+                      {payUnitLabels[unit]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                Pay summary note
+                <input
+                  maxLength={240}
+                  placeholder="e.g. PHP 400 per accepted recording"
+                  value={form.paySummaryNote ?? ""}
+                  disabled={busy}
+                  onChange={(e) =>
+                    field("paySummaryNote", e.target.value || null)
+                  }
+                />
+              </label>
+              <label className="field">
+                Eligible country or region
+                <input
+                  maxLength={120}
+                  placeholder="e.g. Philippines or Global"
+                  value={form.eligibleCountry ?? ""}
+                  disabled={busy}
+                  onChange={(e) =>
+                    field("eligibleCountry", e.target.value || null)
+                  }
+                />
+              </label>
+              <label className="field">
+                Languages (comma-separated)
+                <input
+                  maxLength={240}
+                  placeholder="e.g. English, Tagalog"
+                  value={form.languagesText ?? ""}
+                  disabled={busy}
+                  onChange={(e) =>
+                    field("languagesText", e.target.value || null)
+                  }
+                />
+              </label>
+            </div>
+            <p className="field-help">
+              Used for role badges, filters, and compensation summaries. Leave
+              blank to keep automatic detection from existing listing fields.
+            </p>
+          </fieldset>
           <div className="field">
             <label htmlFor="job-header-upload">Header image — optional</label>
             <input
@@ -281,7 +428,12 @@ export function JobManagement({
             {busy && <p role="status">Please wait…</p>}
             {form.headerImageUrl && (
               <>
-                <JobHeaderImage url={form.headerImageUrl} />
+                <JobHeaderImage
+                  url={form.headerImageUrl}
+                  onStatusChange={(state) =>
+                    handleImageStatus(form.headerImageUrl ?? null, state)
+                  }
+                />
                 <button
                   type="button"
                   className="button small secondary"
@@ -316,8 +468,12 @@ export function JobManagement({
             key={formVersion}
             initial={templates}
             value={form.intakeForm}
-            change={(intakeForm) => setForm((f) => ({ ...f, intakeForm }))}
+            change={(intakeForm) => {
+              setConfirmWarnings(false);
+              setForm((f) => ({ ...f, intakeForm }));
+            }}
           />
+          <JobEditorPreview form={form} imageState={effectiveImageState} />
           <label className="checkbox-card">
             <input
               type="checkbox"
@@ -355,6 +511,16 @@ export function JobManagement({
               <strong>Active — visible to applicants</strong>
             </span>
           </label>
+          {confirmWarnings && form.isActive && prePublishWarnings.length > 0 && (
+            <div className="warning-banner" role="alert">
+              <strong>
+                This active listing has {prePublishWarnings.length} pre-publish{" "}
+                {prePublishWarnings.length === 1 ? "warning" : "warnings"}.
+              </strong>{" "}
+              Review the flags above or click <strong>Publish anyway</strong> to
+              save and show this role publicly.
+            </div>
+          )}
           {error && (
             <p role="alert" className="field-error">
               {error}
@@ -362,13 +528,22 @@ export function JobManagement({
           )}
           <div className="flex flex-wrap gap-3">
             <button disabled={busy} className="button">
-              {busy ? "Saving…" : "Save job"}
+              {busy
+                ? "Saving…"
+                : confirmWarnings &&
+                    form.isActive &&
+                    prePublishWarnings.length > 0
+                  ? "Publish anyway"
+                  : "Save job"}
             </button>
             <button
               type="button"
               disabled={busy}
               className="button secondary"
-              onClick={() => setShow(false)}
+              onClick={() => {
+                setConfirmWarnings(false);
+                setShow(false);
+              }}
             >
               Cancel
             </button>
@@ -410,6 +585,11 @@ export function JobManagement({
                       hourlyRatePhpMaxCents: job.hourlyRatePhpMaxCents,
                       hourlyRateUsdCents: job.hourlyRateUsdCents,
                       hourlyRateUsdMaxCents: job.hourlyRateUsdMaxCents,
+                      opportunityType: job.opportunityType ?? null,
+                      payUnit: job.payUnit ?? null,
+                      paySummaryNote: job.paySummaryNote ?? null,
+                      eligibleCountry: job.eligibleCountry ?? null,
+                      languagesText: job.languagesText ?? null,
                       department: job.department,
                       roleType: job.roleType,
                       workSetting: job.workSetting,
@@ -424,6 +604,8 @@ export function JobManagement({
                     }),
                   );
                   setEditing(job.id);
+                  setImageStatus({ url: null, state: "none" });
+                  setConfirmWarnings(false);
                   setShow(true);
                   setError("");
                   window.scrollTo({ top: 0, behavior: "smooth" });

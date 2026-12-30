@@ -102,6 +102,18 @@ export default async function Page({
           </nav>
         </div>
 
+        <div className="scope-banner" role="region" aria-label="Current audience scope">
+          <div>
+            <span className="status-badge">Scope: Quick specialist registrations</span>
+            <p className="mt-1">
+              Public talent-pool forms submitted without a full Careers account.
+            </p>
+          </div>
+          <Link className="text-link" href="/admin/network">
+            Opted-in talent directory →
+          </Link>
+        </div>
+
         <form className="admin-filters" action="/admin/specialists">
           <input type="hidden" name="view" value="pool" />
           <label className="field">
@@ -252,6 +264,18 @@ export default async function Page({
             Public Talent Pool ({poolTotal})
           </Link>
         </nav>
+      </div>
+
+      <div className="scope-banner" role="region" aria-label="Current audience scope">
+        <div>
+          <span className="status-badge">Scope: Calibrated specialist bench</span>
+          <p className="mt-1">
+            Specialists who completed domain calibration assessments.
+          </p>
+        </div>
+        <Link className="text-link" href="/admin/network">
+          Opted-in talent directory →
+        </Link>
       </div>
 
       {/* Overview Stats */}

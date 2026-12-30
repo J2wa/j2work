@@ -1,27 +1,14 @@
-type RateFields = {
-  hourlyRatePhpCents: number | null;
-  hourlyRatePhpMaxCents?: number | null;
-  hourlyRateUsdCents: number | null;
-  hourlyRateUsdMaxCents?: number | null;
-};
+import {
+  formatCompensationSummary,
+  type JobTextFields,
+  type RateFields,
+} from "@/lib/role-metadata";
 
 function formatAmount(cents: number) {
   return (cents / 100).toLocaleString("en-US", {
     minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   });
-}
-
-function formatRangeWithSymbol(
-  symbol: string,
-  minCents: number | null,
-  maxCents?: number | null,
-) {
-  if (minCents === null) return null;
-  if (maxCents != null && maxCents > minCents) {
-    return `${symbol}${formatAmount(minCents)}–${symbol}${formatAmount(maxCents)}/hr`;
-  }
-  return `${symbol}${formatAmount(minCents)}/hr`;
 }
 
 function formatRangeWithCode(
@@ -47,26 +34,24 @@ export function HourlyRates({ job }: { job: RateFields }) {
   );
 }
 
-export function RoleHourlyRates({ job }: { job: RateFields }) {
-  const phpRate = formatRangeWithSymbol(
-    "₱",
-    job.hourlyRatePhpCents,
-    job.hourlyRatePhpMaxCents,
-  );
-  const usdRate = formatRangeWithSymbol(
-    "$",
-    job.hourlyRateUsdCents,
-    job.hourlyRateUsdMaxCents,
-  );
+export function RoleHourlyRates({
+  job,
+}: {
+  job: RateFields & JobTextFields;
+}) {
+  const summary = formatCompensationSummary(job);
   return (
-    <div className="role-pay">
-      {phpRate || usdRate ? (
+    <div className="role-pay" data-basis={summary.basis}>
+      {summary.primary ? (
         <>
-          <strong>{phpRate ?? usdRate}</strong>
-          {phpRate && usdRate && <span>{usdRate}</span>}
+          <strong>{summary.primary}</strong>
+          {summary.secondary ? <span>{summary.secondary}</span> : null}
+          {summary.fallback ? (
+            <span className="role-pay-note">{summary.fallback}</span>
+          ) : null}
         </>
       ) : (
-        <span>Rate not listed</span>
+        <span className="role-pay-note">{summary.fallback}</span>
       )}
     </div>
   );

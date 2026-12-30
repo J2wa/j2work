@@ -68,6 +68,62 @@ export const SPECIALIST_DOMAINS = [
   "Other Specialized Domain",
 ] as const;
 
+export const LEGACY_SPECIALIST_DOMAIN_MAP: Record<
+  string,
+  (typeof SPECIALIST_DOMAINS)[number]
+> = {
+  "Law & Regulatory Compliance": "Law & legal services",
+  "Finance, Accounting & Economics": "Finance & accounting",
+  "Computer science": "Software Engineering & Computer Science",
+  "Education & Academic Research": "Education",
+  "Linguistics, Translation & Languages": "Linguistics & translation",
+  "Business Strategy & Operations": "Business & management",
+  "Mathematics, Statistics & Data Science": "Mathematics & statistics",
+  "Physics & Core Engineering": "Engineering",
+  "Biology, Chemistry & Life Sciences": "Natural sciences",
+  "Medicine & healthcare": "Medicine & Healthcare",
+};
+
+export const CANONICAL_SPECIALIST_DOMAINS: readonly (typeof SPECIALIST_DOMAINS)[number][] = [
+  "Medicine & Healthcare",
+  "Software Engineering & Computer Science",
+  "Law & legal services",
+  "Finance & accounting",
+  "Mathematics & statistics",
+  "Natural sciences",
+  "Engineering",
+  "Data science",
+  "Cybersecurity",
+  "Education",
+  "Linguistics & translation",
+  "Creative Writing & Journalism",
+  "Business & management",
+  "Psychology & behavioral science",
+  "Humanities",
+  "Social sciences",
+  "Agriculture & environment",
+  "Architecture & construction",
+  "Arts & entertainment",
+  "Sports & fitness",
+  "Hospitality & tourism",
+  "Transportation & logistics",
+  "Skilled trades",
+  "Public administration",
+  "Lifestyle & consumer expertise",
+  "Veterinary science",
+  "Earth & space sciences",
+  "Energy & utilities",
+  "Marketing & communications",
+  "Manufacturing",
+  "Social work",
+  "Other Specialized Domain",
+];
+
+export function normalizeSpecialistDomain(label: string): string {
+  const trimmed = label.trim();
+  return LEGACY_SPECIALIST_DOMAIN_MAP[trimmed] ?? trimmed;
+}
+
 export const EXPERIENCE_LEVELS = [
   "0–2 years",
   "3–5 years",

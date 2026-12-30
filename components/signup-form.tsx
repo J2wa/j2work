@@ -19,12 +19,12 @@ import { CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/consent-constants";
 export function SignupForm({
   job,
   next,
-
+  embedded = false,
   talentPoolIntent = false,
 }: {
   job?: { id: string; title: string; intakeForm: FormSpec | null };
   next?: string;
-
+  embedded?: boolean;
   talentPoolIntent?: boolean;
 }) {
   const router = useRouter();
@@ -155,9 +155,15 @@ export function SignupForm({
 
   return (
     <>
-      <h1>
-        {talentPoolIntent ? "Join the ACES Talent Pool" : "Create profile"}
-      </h1>
+      {embedded ? (
+        <h2>
+          {talentPoolIntent ? "Create your talent-pool profile" : "Create profile"}
+        </h2>
+      ) : (
+        <h1>
+          {talentPoolIntent ? "Join the ACES Talent Pool" : "Create profile"}
+        </h1>
+      )}
       {talentPoolIntent ? (
         <p className="panel-intro">
           ACES Careers is our single applicant intake. Create your profile

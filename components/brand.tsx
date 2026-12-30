@@ -47,64 +47,7 @@ export function AcesLogoMark({
   );
 }
 
-export function EcosystemBar() {
-  return (
-    <div
-      className="aces-eco-bar"
-      role="region"
-      aria-label="ACES Intelligence Ecosystem switcher"
-    >
-      <div className="shell aces-eco-bar__inner">
-        <a
-          className="aces-eco-bar__brand"
-          href="https://acesintelligence.xyz"
-          title="ACES Intelligence"
-          aria-label="ACES Intelligence main website"
-        >
-          ACES<span className="eco-extra">&nbsp;Intelligence</span>
-        </a>
-        <div className="aces-eco-bar__tabs">
-          <a
-            className="aces-eco-tab"
-            href="https://business.acesintelligence.xyz"
-            title="ACES Business — Booking systems, retail POS, payroll & wholesale B2B"
-          >
-            <span className="eco-extra">ACES</span> Business
-          </a>
-          <a
-            className="aces-eco-tab"
-            href="https://agents.acesintelligence.xyz"
-            title="ACES Agents — Dedicated AI employees for daily operations"
-          >
-            <span className="eco-extra">ACES</span> Agents
-          </a>
-          <Link
-            className="aces-eco-tab is-current"
-            href="/"
-            aria-current="page"
-          >
-            <span className="aces-eco-tab__dot" aria-hidden="true" />
-            <span className="eco-extra">ACES</span> Careers
-          </Link>
-          <a
-            className="aces-eco-tab"
-            href="https://workplace.acesintelligence.xyz"
-            title="ACES Workplace — Team task tracking, QA & payroll portal"
-          >
-            <span className="eco-extra">ACES</span> Workplace
-          </a>
-          <a
-            className="aces-eco-tab"
-            href="https://news.acesintelligence.xyz"
-            title="ACES News — Editorials, founder's notes & AI research"
-          >
-            <span className="eco-extra">ACES</span> News
-          </a>
-        </div>
-      </div>
-    </div>
-  );
-}
+export { EcosystemBar } from "./ecosystem-bar";
 
 export function Brand({ light = false }: { light?: boolean }) {
   return (
@@ -162,10 +105,10 @@ export function Footer() {
                   <Link href="/careers">Open roles</Link>
                 </li>
                 <li>
-                  <HomeSectionLink section="calibration-tracks">Domain calibration</HomeSectionLink>
+                  <Link href="/assessments">Assessments</Link>
                 </li>
                 <li>
-                  <HomeSectionLink section="specialist-pool">Specialist talent pool</HomeSectionLink>
+                  <Link href="/talent-pool">Talent pool</Link>
                 </li>
                 <li>
                   <HomeSectionLink section="careers-faq">Applicant FAQ</HomeSectionLink>
@@ -196,7 +139,7 @@ export function Footer() {
                 </li>
                 <li>
                   <a href="https://workplace.acesintelligence.xyz">
-                    ACES Workplace
+                    ACES Workzone
                   </a>
                 </li>
                 <li>

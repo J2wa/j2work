@@ -19,6 +19,27 @@ type Job = {
   target: number;
   counts: Record<string, number>;
 };
+type PendingBulk = {
+  op: "invite" | "assessment";
+  item: string;
+  targetLabel: string;
+  ids: string[];
+  recipients: Array<{
+    id: string;
+    name: string;
+    email: string;
+    willSkipReason: string | null;
+  }>;
+};
+type BulkOutcome = {
+  label: string;
+  updated: number;
+  requested: number;
+  skipped: number;
+  channel: "portal" | "shortlist";
+  error?: string;
+  retryCommand?: Command;
+};
 async function send(body: Command) {
   const response = await fetch("/api/admin/network", {
     method: "POST",
@@ -30,7 +51,7 @@ async function send(body: Command) {
     throw new Error(data.error || "Recruitment request failed.");
   return data;
 }
-function download(rows: Candidate[]) {
+function download(rows: Candidate[], suffix: string) {
   const csv = [
     [
       "Name",
@@ -74,7 +95,7 @@ function download(rows: Candidate[]) {
   link.href = URL.createObjectURL(
     new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" }),
   );
-  link.download = "ACES-recruitment.csv";
+  link.download = `ACES-recruitment-${suffix}.csv`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
@@ -97,24 +118,51 @@ export function Network({
     [job, choose] = useState(""),
     [exam, test] = useState(""),
     [list, group] = useState("");
+  const [activeSavedName, setActiveSavedName] = useState<string | null>(null);
+  const [pendingBulk, setPendingBulk] = useState<PendingBulk | null>(null);
+  const [bulkOutcome, setBulkOutcome] = useState<BulkOutcome | null>(null);
   const router = useRouter();
   const filtered = jobs.filter((j) => !f.job || j.id === f.job);
+  const activeJobObj = active.job ? jobs.find((j) => j.id === active.job) : null;
+  const selectedJobObj = f.job ? jobs.find((j) => j.id === f.job) : null;
   const count = (s: string) =>
     filtered.reduce((n, j) => n + (j.counts[s] || 0), 0);
   const total = filtered.reduce(
     (n, j) => n + Object.values(j.counts).reduce((a, b) => a + b, 0),
     0,
   );
-  async function run(action?: Command, p = 0, filters = f) {
+  async function run(
+    action?: Command,
+    p = 0,
+    filters = f,
+    meta?: { label: string; requested: number; channel: "portal" | "shortlist" },
+  ) {
     wait(true);
+    setBulkOutcome(null);
     try {
       if (action) {
         const result = await send(action);
-        toast.success(
-          result.count != null
-            ? result.count + " of " + ids.length + " updated"
-            : "Saved",
-        );
+        if (meta && result.count != null) {
+          const updated = Number(result.count);
+          const skipped = Math.max(0, meta.requested - updated);
+          setBulkOutcome({
+            label: meta.label,
+            updated,
+            requested: meta.requested,
+            skipped,
+            channel: meta.channel,
+          });
+          toast.success(
+            `${updated} of ${meta.requested} updated${skipped > 0 ? ` · ${skipped} skipped` : ""}`,
+          );
+        } else {
+          toast.success(
+            result.count != null
+              ? result.count + " of " + ids.length + " updated"
+              : "Saved",
+          );
+        }
+        setPendingBulk(null);
         router.refresh();
       }
       const data: Results = await send({ op: "search", filters, page: p });
@@ -123,28 +171,125 @@ export function Network({
       go(p);
       select([]);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Please try again.");
+      const message = e instanceof Error ? e.message : "Please try again.";
+      if (action && meta) {
+        setBulkOutcome({
+          label: meta.label,
+          updated: 0,
+          requested: meta.requested,
+          skipped: 0,
+          channel: meta.channel,
+          error: message,
+          retryCommand: action,
+        });
+      }
+      toast.error(message);
     } finally {
       wait(false);
     }
   }
-  const patch = (key: keyof Filters, v: string | number | boolean) =>
+  function openBulkPreview(op: "invite" | "assessment") {
+    if (!results) return;
+    const chosenItem = op === "invite" ? job : exam;
+    if (!chosenItem || !ids.length) return;
+    const targetLabel =
+      op === "invite"
+        ? jobs.find((j) => j.id === chosenItem)?.title || "Selected job"
+        : examNames[chosenItem as keyof typeof examNames] || chosenItem;
+    const recipients = results.rows
+      .filter((r) => ids.includes(r.id))
+      .map((r) => {
+        let willSkipReason: string | null = null;
+        if (!r.eligible) {
+          willSkipReason = "Not eligible (opt-in or email verification required)";
+        } else if (op === "invite" && r.invites.includes(chosenItem)) {
+          willSkipReason = "Already invited to this project";
+        } else if (op === "assessment" && r.assessments.includes(chosenItem)) {
+          willSkipReason = "Already passed this assessment";
+        }
+        return { id: r.id, name: r.name, email: r.email, willSkipReason };
+      });
+    setBulkOutcome(null);
+    setPendingBulk({ op, item: chosenItem, targetLabel, ids: [...ids], recipients });
+  }
+  const patch = (key: keyof Filters, v: string | number | boolean) => {
+    setActiveSavedName(null);
     set({ ...f, [key]: v });
+  };
   return (
     <>
-      <p>
-        Search the opted-in talent pool, or choose a job to review its submitted
-        answers.{" "}
-        <Link className="text-link" href="/admin/specialists">
-          Quick specialist registrations →
-        </Link>
-      </p>
+      <div className="scope-banner" role="region" aria-label="Current audience scope">
+        <div>
+          <span className="status-badge">
+            {selectedJobObj ? "Scope: Project applicants" : "Scope: Opted-in talent pool"}
+          </span>
+          <p className="mt-1">
+            {selectedJobObj
+              ? `Viewing submitted applications for "${selectedJobObj.title}".`
+              : "Searching members who opted into future project matching."}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link className="text-link" href="/admin/specialists?view=pool">
+            Quick specialist registrations →
+          </Link>
+          <Link className="text-link" href="/admin/specialists">
+            Calibrated specialist bench →
+          </Link>
+        </div>
+      </div>
+
+      {saved.length > 0 && (
+        <div className="quick-chip-bar" role="region" aria-label="Saved searches">
+          <span className="quick-chip-label">Saved searches:</span>
+          {saved.map((x) => (
+            <button
+              key={x.name}
+              type="button"
+              className="quick-chip"
+              aria-pressed={activeSavedName === x.name}
+              disabled={busy}
+              onClick={() => {
+                set(x.filters);
+                setActiveSavedName(x.name);
+                void run(undefined, 0, x.filters);
+              }}
+            >
+              {x.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {lists.length > 0 && (
+        <div className="quick-chip-bar" role="region" aria-label="Shortlists">
+          <span className="quick-chip-label">Shortlists:</span>
+          {lists.map((x) => (
+            <button
+              key={x}
+              type="button"
+              className="quick-chip"
+              aria-pressed={f.shortlist === x}
+              disabled={busy}
+              onClick={() => {
+                const next = { ...f, shortlist: f.shortlist === x ? "" : x };
+                set(next);
+                setActiveSavedName(null);
+                void run(undefined, 0, next);
+              }}
+            >
+              {x}
+            </button>
+          ))}
+        </div>
+      )}
+
       <fieldset disabled={busy}>
         <form
           className="panel"
           onSubmit={(e) => {
             e.preventDefault();
-            run();
+            void run();
           }}
         >
           <div className="ac-grid">
@@ -154,7 +299,7 @@ export function Network({
                 value={f.job}
                 onChange={(e) => patch("job", e.target.value)}
               >
-                <option value="">Current talent pool</option>
+                <option value="">Opted-in talent pool</option>
                 {jobs.map((j) => (
                   <option key={j.id} value={j.id}>
                     {j.title}
@@ -253,30 +398,15 @@ export function Network({
               className="button secondary"
               onClick={() => {
                 set(emptyFilters);
+                setActiveSavedName(null);
+                setPendingBulk(null);
+                setBulkOutcome(null);
                 show(undefined);
                 select([]);
               }}
             >
               Reset
             </button>
-            <label className="field">
-              Saved searches
-              <select
-                value=""
-                onChange={(e) => {
-                  const a = saved.find((s) => s.name === e.target.value);
-                  if (a) {
-                    set(a.filters);
-                    run(undefined, 0, a.filters);
-                  }
-                }}
-              >
-                <option value="">Choose search</option>
-                {saved.map((x) => (
-                  <option key={x.name}>{x.name}</option>
-                ))}
-              </select>
-            </label>
           </div>
           <div className="ac-row">
             <input
@@ -291,7 +421,7 @@ export function Network({
               type="button"
               className="text-link"
               disabled={!name.trim()}
-              onClick={() => run({ op: "save", name, filters: f })}
+              onClick={() => void run({ op: "save", name, filters: f })}
             >
               Save or update search
             </button>
@@ -317,23 +447,168 @@ export function Network({
         {results && (
           <>
             <div className="ac-row ac-between">
-              <h2 role="status">
-                {results.total} matches · Page {page + 1}
-              </h2>
-              <button
-                className="button secondary small"
-                disabled={!results.rows.length}
-                onClick={() =>
-                  download(
-                    results.rows.filter(
-                      (r) => !ids.length || ids.includes(r.id),
-                    ),
-                  )
-                }
-              >
-                Export {ids.length ? "selection" : "page"} to CSV
-              </button>
+              <div>
+                <h2 role="status">
+                  {results.total} matches · Page {page + 1}
+                </h2>
+                <small className="text-muted">
+                  Active scope:{" "}
+                  <strong>
+                    {activeJobObj
+                      ? `Project applicants (${activeJobObj.title})`
+                      : "Opted-in talent pool"}
+                  </strong>
+                  {active.shortlist ? ` · Shortlist: ${active.shortlist}` : ""}
+                </small>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="button secondary small"
+                  disabled={!results.rows.length}
+                  onClick={() => download(results.rows, `page-${page + 1}`)}
+                >
+                  Export page ({results.rows.length})
+                </button>
+                {!active.job && (
+                  <button
+                    type="button"
+                    className="button secondary small"
+                    disabled={!ids.length}
+                    onClick={() =>
+                      download(
+                        results.rows.filter((r) => ids.includes(r.id)),
+                        `selected-${ids.length}`,
+                      )
+                    }
+                  >
+                    Export selected ({ids.length})
+                  </button>
+                )}
+              </div>
             </div>
+
+            {bulkOutcome && (
+              <section
+                className={bulkOutcome.error ? "error-box" : "bulk-result-card"}
+                role="status"
+                aria-label="Last bulk action result"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong>
+                    {bulkOutcome.error
+                      ? `${bulkOutcome.label} failed`
+                      : `${bulkOutcome.label} complete`}
+                  </strong>
+                  <span className="text-xs text-muted">
+                    {bulkOutcome.channel === "portal"
+                      ? "Careers portal notice — no email sent"
+                      : "Shortlist updated"}
+                  </span>
+                </div>
+                {bulkOutcome.error ? (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm">{bulkOutcome.error}</p>
+                    {bulkOutcome.retryCommand && (
+                      <button
+                        type="button"
+                        className="button small secondary"
+                        onClick={() =>
+                          void run(bulkOutcome.retryCommand, page, active, {
+                            label: bulkOutcome.label,
+                            requested: bulkOutcome.requested,
+                            channel: bulkOutcome.channel,
+                          })
+                        }
+                      >
+                        Retry
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm mt-1">
+                    <strong>{bulkOutcome.updated}</strong> of{" "}
+                    {bulkOutcome.requested} updated
+                    {bulkOutcome.skipped > 0
+                      ? ` · ${bulkOutcome.skipped} skipped (duplicates, existing applications, or ineligible)`
+                      : ""}
+                    .
+                  </p>
+                )}
+              </section>
+            )}
+
+            {pendingBulk && (
+              <section
+                className="bulk-confirm-card"
+                role="region"
+                aria-label="Confirm bulk portal action"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong>
+                    Confirm {pendingBulk.op === "invite" ? "project invitation" : "assessment assignment"}:{" "}
+                    {pendingBulk.targetLabel}
+                  </strong>
+                  <span className="status-badge">
+                    Careers portal notice only — no email sent
+                  </span>
+                </div>
+                <p className="text-sm text-muted mt-1">
+                  {pendingBulk.ids.length} selected ·{" "}
+                  {pendingBulk.recipients.filter((r) => !r.willSkipReason).length} eligible ·{" "}
+                  {pendingBulk.recipients.filter((r) => Boolean(r.willSkipReason)).length} likely skipped
+                </p>
+                <ul className="bulk-recipient-preview mt-2">
+                  {pendingBulk.recipients.map((r) => (
+                    <li key={r.id}>
+                      <span>
+                        <strong>{r.name}</strong> ({r.email})
+                      </span>
+                      {r.willSkipReason ? (
+                        <small className="text-muted">Will be skipped: {r.willSkipReason}</small>
+                      ) : (
+                        <small className="text-muted">Portal notice</small>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap gap-2 mt-3">
+                  <button
+                    type="button"
+                    className="button small"
+                    onClick={() =>
+                      void run(
+                        {
+                          op: pendingBulk.op,
+                          ids: pendingBulk.ids,
+                          item: pendingBulk.item,
+                        },
+                        page,
+                        active,
+                        {
+                          label:
+                            pendingBulk.op === "invite"
+                              ? `Portal invitation (${pendingBulk.targetLabel})`
+                              : `Assessment assignment (${pendingBulk.targetLabel})`,
+                          requested: pendingBulk.ids.length,
+                          channel: "portal",
+                        },
+                      )
+                    }
+                  >
+                    Confirm &amp; post in portal
+                  </button>
+                  <button
+                    type="button"
+                    className="button small secondary"
+                    onClick={() => setPendingBulk(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </section>
+            )}
+
             {!active.job && results.rows.length > 0 && (
               <section className="panel">
                 <label className="ac-check">
@@ -368,13 +643,21 @@ export function Network({
                       {[false, true].map((remove) => (
                         <button
                           key={String(remove)}
+                          type="button"
                           className="button small secondary"
                           disabled={!ids.length || !list.trim()}
                           onClick={() =>
-                            run(
+                            void run(
                               { op: "shortlist", ids, item: list, remove },
                               page,
                               active,
+                              {
+                                label: remove
+                                  ? `Remove from "${list}"`
+                                  : `Add to "${list}"`,
+                                requested: ids.length,
+                                channel: "shortlist",
+                              },
                             )
                           }
                         >
@@ -385,7 +668,7 @@ export function Network({
                   </div>
                   <div>
                     <label className="field">
-                      Project invitation
+                      Project invitation (portal notice)
                       <select
                         value={job}
                         onChange={(e) => choose(e.target.value)}
@@ -401,18 +684,17 @@ export function Network({
                       </select>
                     </label>
                     <button
+                      type="button"
                       className="button small"
                       disabled={!job || !ids.length}
-                      onClick={() =>
-                        run({ op: "invite", ids, item: job }, page, active)
-                      }
+                      onClick={() => openBulkPreview("invite")}
                     >
                       Invite in portal
                     </button>
                   </div>
                   <div>
                     <label className="field">
-                      Assessment
+                      Assessment (portal notice)
                       <select
                         value={exam}
                         onChange={(e) => test(e.target.value)}
@@ -426,20 +708,19 @@ export function Network({
                       </select>
                     </label>
                     <button
+                      type="button"
                       className="button small"
                       disabled={!exam || !ids.length}
-                      onClick={() =>
-                        run({ op: "assessment", ids, item: exam }, page, active)
-                      }
+                      onClick={() => openBulkPreview("assessment")}
                     >
                       Assign in portal
                     </button>
                   </div>
                 </div>
                 <small>
-                  Invitations and assessments appear in My expertise for
-                  opted-in members with verified emails. Existing applicants are
-                  skipped for the same job.
+                  Portal invitations and assessments appear in My expertise for
+                  opted-in members with verified emails (no email is sent).
+                  Existing applicants are skipped for the same job.
                 </small>
               </section>
             )}
@@ -495,6 +776,7 @@ export function Network({
                   <DetailsList details={r.details} />
                   {!active.job && r.details.values.credentials && (
                     <button
+                      type="button"
                       className="button secondary small"
                       onClick={() => {
                         if (
@@ -504,7 +786,7 @@ export function Network({
                               : "Have you checked these credentials independently?",
                           )
                         )
-                          run(
+                          void run(
                             {
                               op: "verify",
                               id: r.id,
@@ -537,16 +819,18 @@ export function Network({
             ))}
             <div className="ac-row ac-between">
               <button
+                type="button"
                 className="button secondary"
                 disabled={!page}
-                onClick={() => run(undefined, page - 1, active)}
+                onClick={() => void run(undefined, page - 1, active)}
               >
                 Previous
               </button>
               <button
+                type="button"
                 className="button secondary"
                 disabled={(page + 1) * 40 >= results.total}
-                onClick={() => run(undefined, page + 1, active)}
+                onClick={() => void run(undefined, page + 1, active)}
               >
                 Next
               </button>

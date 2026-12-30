@@ -1,26 +1,41 @@
-import {requirements,expired} from "@/lib/intake";
+import { expired } from "@/lib/intake";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq, ne } from "drizzle-orm";
 import {
-  ArrowLeft,
+  AlertCircle,
   ArrowUpRight,
   Briefcase,
   Calendar,
   Clock,
+  Languages,
   MapPin,
   Zap,
 } from "lucide-react";
+import { BackToRolesLink } from "@/components/back-to-roles-link";
 import { JobHeaderImage } from "@/components/job-header-image";
 import { RoleHourlyRates } from "@/components/hourly-rates";
 import { ShareRoleButton } from "@/components/share-role-button";
-import { getSession } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { applications, jobs } from "@/lib/db/schema";
-import { formatLocation, formatRoleLabel } from "@/lib/role-display";
+import { ApplicationReceipt } from "@/components/application-receipt";
 import { ApplyButton } from "@/components/apply-button";
 import { ApplyForm } from "@/components/apply-form";
+import { PreparationChecklist } from "@/components/preparation-checklist";
+import { MobileStickyAction } from "@/components/mobile-sticky-action";
+import { RoleViewTracker } from "@/components/role-view-tracker";
+import { getSession } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { applications, calibrationAttempts, jobs } from "@/lib/db/schema";
+import { formatRoleLabel } from "@/lib/role-display";
+import {
+  buildPreparationChecklist,
+  classifyOpportunity,
+  extractLanguages,
+  extractMaterialConditions,
+  extractWorkType,
+  formatCleanLocation,
+  parseStructuredDescription,
+} from "@/lib/role-metadata";
 
 function mapEmploymentType(workSetting: string): string {
   if (workSetting === "Full-Time") return "FULL_TIME";
@@ -68,7 +83,7 @@ export default async function Page({
   const { id } = await params;
   const session = await getSession();
   const applicant = session?.user;
-  const [job, application] = await Promise.all([
+  const [job, application, passedRows, cardResult] = await Promise.all([
     db().query.jobs.findFirst({
       where: and(eq(jobs.id, id), eq(jobs.isActive, true)),
     }),
@@ -80,6 +95,25 @@ export default async function Page({
           ),
         })
       : Promise.resolve(undefined),
+    applicant
+      ? db()
+          .selectDistinct({ domain: calibrationAttempts.domain })
+          .from(calibrationAttempts)
+          .where(
+            and(
+              eq(calibrationAttempts.applicantId, applicant.id),
+              eq(calibrationAttempts.status, "passed"),
+            ),
+          )
+      : Promise.resolve([]),
+    applicant
+      ? db()
+          .$client.execute({
+            sql: "SELECT details, revision FROM talent_cards WHERE applicant = ?",
+            args: [applicant.id],
+          })
+          .catch(() => ({ rows: [] }))
+      : Promise.resolve({ rows: [] }),
   ]);
   if (!job) notFound();
 
@@ -101,12 +135,74 @@ export default async function Page({
     limit: 3,
   });
 
-  const roleType = formatRoleLabel(job.roleType);
+  const opportunity = classifyOpportunity(job);
+  const roleType = extractWorkType(job);
   const workSetting = formatRoleLabel(job.workSetting);
+  const cleanLocation = formatCleanLocation(job.location, job.remote);
+  const languages = extractLanguages(job);
+  const materialConditions = extractMaterialConditions(job);
+  const descriptionSections = parseStructuredDescription(job.description);
   const postedLabel = job.createdAt.toLocaleDateString("en-PH", {
     dateStyle: "medium",
     timeZone: "Asia/Manila",
   });
+
+  const passedDomains = passedRows.map((row) => row.domain);
+  const assessmentTrack = job.intakeForm?.assessment || null;
+  const assessmentPassed = Boolean(
+    assessmentTrack && passedDomains.includes(assessmentTrack),
+  );
+  const cardRow = cardResult.rows[0];
+  const cardRevision = String(cardRow?.revision ?? "");
+  let hasCredentials = false;
+  let hasSample = false;
+  if (cardRow?.details) {
+    try {
+      const parsed = JSON.parse(String(cardRow.details)) as {
+        values?: Record<string, string>;
+      };
+      hasCredentials = Boolean(parsed.values?.credentials?.trim());
+      hasSample = Boolean(parsed.values?.sample?.trim());
+    } catch {
+      // Ignore malformed legacy JSON.
+    }
+  }
+
+  const checklist = buildPreparationChecklist(job, {
+    jobId: id,
+    signedIn: Boolean(applicant),
+    resumeReady: Boolean(applicant?.resumeUrl),
+    resumeName: applicant?.resumeName ?? null,
+    passedDomains,
+    hasCredentials,
+    hasSample,
+  });
+
+  const intakeVersion = job.intakeForm
+    ? JSON.stringify(job.intakeForm)
+    : undefined;
+  const existingReceipt = application
+    ? {
+        id: application.id,
+        submittedAt: application.submittedAt.toISOString(),
+        resumeName: application.resumeName,
+        status: application.status,
+      }
+    : null;
+
+  const stickyLabel = existingReceipt
+    ? "View application"
+    : opportunity.isSupplier
+      ? "Send an inquiry"
+      : !applicant
+        ? "Sign in to apply"
+        : assessmentTrack && !assessmentPassed
+          ? "Take required assessment"
+          : job.intakeForm
+            ? "Start application"
+            : applicant.resumeUrl
+              ? "Review application"
+              : "Add résumé";
 
   const salaryCurrency = job.hourlyRateUsdCents
     ? "USD"
@@ -127,9 +223,11 @@ export default async function Page({
     title: job.title,
     description: `${job.description}\n\nRequirements:\n${job.requirements}`,
     datePosted: job.createdAt.toISOString().slice(0, 10),
-    validThrough: job.intakeForm?.deadline||new Date(job.createdAt.getTime() + 90 * 86400 * 1000)
-      .toISOString()
-      .slice(0, 10),
+    validThrough:
+      job.intakeForm?.deadline ||
+      new Date(job.createdAt.getTime() + 90 * 86400 * 1000)
+        .toISOString()
+        .slice(0, 10),
     employmentType: mapEmploymentType(job.workSetting),
     directApply: true,
     hiringOrganization: {
@@ -187,16 +285,23 @@ export default async function Page({
           __html: JSON.stringify(jobPostingJsonLd).replace(/</g, "\\u003c"),
         }}
       />
+      <RoleViewTracker
+        jobId={job.id}
+        flowType={job.intakeForm ? "project" : "standard"}
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link className="text-link role-back" href="/careers">
-          <ArrowLeft size={16} aria-hidden="true" /> Open roles
-        </Link>
+        <BackToRolesLink />
         <ShareRoleButton />
       </div>
       <div className="role-layout">
         <article className="role-article">
-          <JobHeaderImage url={job.headerImageUrl} />
           <div className="role-row-kicker">
+            <span
+              className="opportunity-pill"
+              data-category={opportunity.category}
+            >
+              {opportunity.label}
+            </span>
             <p className="role-department">{formatRoleLabel(job.department)}</p>
             {job.isUrgent ? (
               <span className="urgent-badge">
@@ -211,8 +316,14 @@ export default async function Page({
           <div className="job-meta role-meta">
             <span className="role-meta-pill">
               <MapPin size={14} aria-hidden="true" />
-              {formatLocation(job.location, job.remote)}
+              {cleanLocation}
             </span>
+            {languages.length > 0 && (
+              <span className="role-meta-pill">
+                <Languages size={14} aria-hidden="true" />
+                {languages.join(", ")}
+              </span>
+            )}
             <span className="role-meta-pill">
               <Briefcase size={14} aria-hidden="true" />
               {roleType}
@@ -228,9 +339,62 @@ export default async function Page({
               Posted {postedLabel}
             </span>
           </div>
+
+          {materialConditions.length > 0 && (
+            <section
+              className="material-conditions"
+              aria-labelledby="key-conditions-heading"
+            >
+              <h2 id="key-conditions-heading">
+                <AlertCircle size={17} aria-hidden="true" /> Key conditions
+                before you apply
+              </h2>
+              <ul>
+                {materialConditions.map((condition) => (
+                  <li key={`${condition.kind}-${condition.label}`}>
+                    <strong>{condition.label}:</strong> {condition.detail}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted mt-2">
+                Review our{" "}
+                <Link href="/privacy" className="underline">
+                  applicant privacy notice
+                </Link>{" "}
+                and{" "}
+                <a
+                  href="https://acesintelligence.xyz/legal"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline"
+                >
+                  full terms
+                </a>{" "}
+                before submitting.
+              </p>
+            </section>
+          )}
+
+          <JobHeaderImage url={job.headerImageUrl} />
+
           <div className="role-copy">
-            <h2>About the role</h2>
-            <p className="whitespace-pre-line">{job.description}</p>
+            {descriptionSections.map((section, idx) => (
+              <div key={`${section.heading ?? "intro"}-${idx}`}>
+                <h2>{section.heading ?? (idx === 0 ? "About the role" : "Details")}</h2>
+                {section.paragraphs.map((p, pIdx) => (
+                  <p key={pIdx} className="whitespace-pre-line mb-3">
+                    {p}
+                  </p>
+                ))}
+                {section.bullets.length > 0 ? (
+                  <ul className="mb-3">
+                    {section.bullets.map((b, bIdx) => (
+                      <li key={bIdx}>{b}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ))}
             <h2>Requirements</h2>
             <ul>
               {job.requirements
@@ -242,46 +406,108 @@ export default async function Page({
             </ul>
           </div>
           <div className="workplace-next-step mt-6">
-            <strong>What happens after you apply</strong>
+            <strong>Next steps after you apply</strong>
             <ol className="list-decimal pl-5 mt-2 space-y-1 text-sm">
               <li>Recruitment reviews your profile and submitted materials.</li>
-              <li>Shortlisted candidates may be invited to Domain Calibration and credential verification.</li>
-              <li>Approved hires receive an ACES Workplace onboarding email to sign agreements and start paid work.</li>
+              <li>
+                Shortlisted candidates may be asked to complete an assessment or
+                credential verification.
+              </li>
+              <li>
+                Selected hires receive an ACES Workzone invitation email to sign
+                agreements and begin work.
+              </li>
             </ol>
           </div>
         </article>
-        {job.intakeForm ? <aside className="apply-panel ac-intake">
-        <h2>Before you apply</h2><ul>{requirements(job.intakeForm).map(x=><li key={x}>{x}</li>)}</ul>
-        {expired(job.intakeForm)?<p>Applications closed</p>:<ApplyButton adaptive jobId={id} title={job.title} signedIn={!!applicant} applied={!!application} resumeReady={!!applicant?.resumeUrl}/>}
-        </aside> : applicant?.resumeUrl ? (
+
+        {existingReceipt ? (
+          <aside id="apply-panel" className="apply-panel">
+            <ApplicationReceipt
+              title={job.title}
+              isSupplier={opportunity.isSupplier}
+              alreadySubmitted
+              receipt={existingReceipt}
+            />
+          </aside>
+        ) : job.intakeForm ? (
+          <aside id="apply-panel" className="apply-panel ac-intake">
+            <h2>
+              {opportunity.isSupplier ? "Before you inquire" : "Before you apply"}
+            </h2>
+            <PreparationChecklist items={checklist} />
+            {expired(job.intakeForm) ? (
+              <p>Applications closed</p>
+            ) : (
+              <div className="apply-action" data-final-submit="true">
+                <ApplyButton
+                  adaptive
+                  isSupplier={opportunity.isSupplier}
+                  jobId={id}
+                  title={job.title}
+                  signedIn={Boolean(applicant)}
+                  applied={false}
+                  resumeRequired={job.intakeForm.resume === "required"}
+                  resumeReady={Boolean(applicant?.resumeUrl)}
+                  resumeName={applicant?.resumeName || "Your saved résumé"}
+                  userId={applicant?.id ?? null}
+                  intakeVersion={intakeVersion}
+                  cardRevision={cardRevision}
+                  assessmentTrack={assessmentTrack}
+                  assessmentPassed={assessmentPassed}
+                  surface="detail"
+                />
+              </div>
+            )}
+          </aside>
+        ) : applicant?.resumeUrl ? (
           <ApplyForm
             jobId={id}
-            applied={Boolean(application)}
-            resumeName={applicant.resumeName || "Your saved resume"}
+            title={job.title}
+            isSupplier={opportunity.isSupplier}
+            applied={false}
+            resumeName={applicant.resumeName || "Your saved résumé"}
+            materialConditions={materialConditions}
           />
         ) : (
-          <aside className="apply-panel apply-panel-guest">
-            <h2>Apply for this role</h2>
+          <aside id="apply-panel" className="apply-panel apply-panel-guest">
+            <h2>
+              {opportunity.isSupplier ? "Send an inquiry" : "Apply for this role"}
+            </h2>
             <p>
               {applicant
-                ? "Upload your resume to apply with your saved profile."
-                : "Log in or create a profile to apply in one click."}
+                ? "Add your résumé to review and submit your application."
+                : opportunity.isSupplier
+                  ? "Sign in or create an account to send a partner inquiry."
+                  : "Sign in or create a profile to apply."}
             </p>
-            <div className="apply-action">
+            <PreparationChecklist items={checklist} />
+            <div className="apply-action" data-final-submit="true">
               <ApplyButton
+                isSupplier={opportunity.isSupplier}
                 jobId={id}
                 title={job.title}
-                applied={Boolean(application)}
+                applied={false}
                 signedIn={Boolean(applicant)}
+                resumeRequired
                 resumeReady={false}
+                userId={applicant?.id ?? null}
+                surface="detail"
               />
             </div>
           </aside>
         )}
       </div>
 
+      {!existingReceipt && (
+        <MobileStickyAction label={stickyLabel} targetId="apply-panel" />
+      )}
+
       {relatedRoles.length > 0 && (
-        <section className="mt-10 pt-8 border-t border-[var(--line)]" aria-labelledby="related-roles-heading">
+        <section
+          className="mt-10 pt-8 border-t border-[var(--line)]"
+          aria-labelledby="related-roles-heading"
+        >
           <h2 id="related-roles-heading" className="text-xl font-bold mb-4">
             More roles in {formatRoleLabel(job.department)}
           </h2>
@@ -292,10 +518,12 @@ export default async function Page({
                 href={`/careers/jobs/${r.id}`}
                 className="panel flex flex-col gap-2 hover:border-[var(--primary)] transition-colors"
               >
-                <span className="role-department">{formatRoleLabel(r.roleType)}</span>
+                <span className="role-department">
+                  {formatRoleLabel(r.roleType)}
+                </span>
                 <strong className="text-base">{r.title}</strong>
                 <span className="text-sm text-muted">
-                  {formatLocation(r.location, r.remote)}
+                  {formatCleanLocation(r.location, r.remote)}
                 </span>
                 <span className="text-link mt-auto text-sm">
                   View role <ArrowUpRight size={14} aria-hidden="true" />

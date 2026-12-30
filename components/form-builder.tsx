@@ -11,6 +11,7 @@ import {
   labels,
   type FormSpec,
 } from "@/lib/intake";
+import { hasCustomIntakeForm } from "@/lib/admin-helpers";
 export type Template = { name: string; form: FormSpec };
 const examples: Template[] = [
   {
@@ -78,8 +79,20 @@ export function FormBuilder({
   const [templates, set] = useState([...examples, ...initial]);
   const [name, rename] = useState("");
   const [saving, wait] = useState(false);
+  const [pendingReset, setPendingReset] = useState<{
+    label: string;
+    nextForm: FormSpec | null;
+  } | null>(null);
   function patch(d: Partial<FormSpec>) {
     if (s) change({ ...s, ...d });
+  }
+  function requestFormChange(label: string, nextForm: FormSpec | null) {
+    if (hasCustomIntakeForm(s)) {
+      setPendingReset({ label, nextForm });
+      return;
+    }
+    setPendingReset(null);
+    change(nextForm);
   }
   async function save() {
     if (!s || !name.trim() || !formSchema.safeParse(s).success)
@@ -109,13 +122,15 @@ export function FormBuilder({
           Opportunity pathway
           <select
             value={s?.path || ""}
-            onChange={(e) =>
-              change(
-                pathKeys.includes(e.target.value as FormSpec["path"])
-                  ? defaultForm(e.target.value as FormSpec["path"])
-                  : null,
-              )
-            }
+            onChange={(e) => {
+              const value = e.target.value;
+              if (pathKeys.includes(value as FormSpec["path"])) {
+                const pathway = value as FormSpec["path"];
+                requestFormChange(pathways[pathway][0], defaultForm(pathway));
+              } else {
+                requestFormChange("Standard · résumé required", null);
+              }
+            }}
           >
             <option value="">Standard · résumé required</option>
             {pathKeys.map((p) => (
@@ -130,8 +145,9 @@ export function FormBuilder({
           <select
             value=""
             onChange={(e) => {
-              if (e.target.value)
-                change(templates[Number(e.target.value)].form);
+              if (!e.target.value) return;
+              const tpl = templates[Number(e.target.value)];
+              if (tpl) requestFormChange(`template "${tpl.name}"`, tpl.form);
             }}
           >
             <option value="">Choose a preset or saved form</option>
@@ -143,6 +159,34 @@ export function FormBuilder({
           </select>
         </label>
       </div>
+      {pendingReset && (
+        <div className="warning-banner form-reset-warning" role="alert">
+          <p>
+            <strong>Replace customized requirements?</strong> Switching to{" "}
+            {pendingReset.label} will reset your current requirements and
+            screening questions. Earlier submissions remain intact.
+          </p>
+          <div className="flex flex-wrap gap-2 mt-2">
+            <button
+              type="button"
+              className="button small"
+              onClick={() => {
+                change(pendingReset.nextForm);
+                setPendingReset(null);
+              }}
+            >
+              Replace form requirements
+            </button>
+            <button
+              type="button"
+              className="button small secondary"
+              onClick={() => setPendingReset(null)}
+            >
+              Keep current requirements
+            </button>
+          </div>
+        </div>
+      )}
       <small>
         Changing pathways or loading a template resets form requirements. It
         leaves the listing and earlier submissions intact.

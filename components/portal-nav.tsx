@@ -1,4 +1,5 @@
 "use client";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -6,29 +7,18 @@ import {
   BriefcaseBusiness,
   Files,
   UserRound,
-  Users,
 } from "lucide-react";
 import { SignOutButton } from "./sign-out-button";
-export function PortalNav({ talentEnabled = false }: { talentEnabled?: boolean }) {
+
+export function PortalNav() {
   const pathname = usePathname();
   const items = [
     { href: "/careers", label: "Open roles", icon: BriefcaseBusiness },
-    {
-      href: "/calibration",
-      label: "Calibration",
-      icon: Award,
-    },
-    {
-      href: "/careers/applications",
-      label: "My applications",
-      icon: Files,
-    },
-    {href:"/careers/expertise",label:"My expertise",icon:Users},
-    { href: "/careers/profile", label: "My profile", icon: UserRound },
-    ...(talentEnabled
-      ? [{ href: "/talent", label: "Talent pool", icon: Users }]
-      : []),
+    { href: "/careers/applications", label: "My applications", icon: Files },
+    { href: "/calibration", label: "Assessments", icon: Award },
+    { href: "/careers/profile", label: "Profile", icon: UserRound },
   ];
+
   return (
     <div className="portal-nav-wrap">
       <nav className="portal-nav" aria-label="Applicant navigation">
@@ -36,7 +26,11 @@ export function PortalNav({ talentEnabled = false }: { talentEnabled?: boolean }
           const active =
             href === "/careers"
               ? pathname === "/careers" || pathname.includes("/jobs/")
-              : pathname === href || pathname.startsWith(`${href}/`);
+              : href === "/careers/profile"
+                ? pathname.startsWith("/careers/profile") ||
+                  pathname.startsWith("/careers/expertise") ||
+                  pathname === "/talent"
+                : pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link
               href={href}
