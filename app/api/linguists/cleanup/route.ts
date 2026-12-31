@@ -1,6 +1,7 @@
+import { purge } from "@/lib/verification/files";
 import { db } from "@/lib/db";
 export const dynamic = "force-dynamic";
-// Daily expiry sweep. The only possible operation deletes already-expired clips.
+// Daily expiry sweep. Remove expired clips, proof files, form details and client links.
 export async function GET(req: Request) {
   if (
     process.env.CRON_SECRET &&
@@ -10,5 +11,6 @@ export async function GET(req: Request) {
   await db().$client.execute(
     "DELETE FROM linguist_audio WHERE expires <= unixepoch()*1000",
   );
+  await purge();
   return new Response(null, { status: 204 });
 }

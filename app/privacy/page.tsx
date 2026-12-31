@@ -56,6 +56,10 @@ export default async function Page() {
             onboarding in My applications. You can withdraw that approval there
             while onboarding is pending.
           </p>
+          <h2>Optional verification center</h2>
+          <p>After signup, you may submit voice samples, language history, education and redacted identity or residence evidence. Only designated document reviewers can access identity and residency documents. We log access and use these materials for recruitment verification only. We do not sell them or use them for AI training.</p>
+          <p>We encrypt files in private Supabase storage. Drafts expire after 14 days, pending evidence after 60 days and completed evidence 30 days after the decision. A daily cleanup removes expired files. Review results and access records remain for recruitment and accountability. Withdraw in the verification center to remove your verification status and disable access.</p>
+          <p>For selected applications with current onboarding consent, Workzone may show approved verification results. A named client can receive your approved package only with separate permission. Packages exclude ID and residence documents, private notes and written childhood history. Audio may contain details you say aloud. Revoking access disables future downloads. It cannot recall downloaded copies.</p>
           <h2>Storage and access</h2>
           <p>
             The portal uses Turso for account and application records, and

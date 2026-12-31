@@ -54,3 +54,7 @@ export function allowPasswordResetEmail(userId: string) {
 export function allowLinguistAction(id: string) {
   return allowHourly("linguist", id, 120);
 }
+
+export function allowVerification(id: string) {
+  return allowHourly("verification-center", id, 180);
+}

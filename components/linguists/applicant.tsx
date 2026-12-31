@@ -462,6 +462,7 @@ export function Languages({
         <div>
           <span className="eyebrow">Applicant portal</span>
           <h1>Languages &amp; linguistics</h1>
+          <a href="/careers/verification">Open verification center →</a>
           <p>
             Build your profile at your own pace. Only roles marked as requiring
             an assessment need a passing result.

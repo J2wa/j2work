@@ -27,6 +27,11 @@ export function AdminNav({
 
   const talentItems: NavItem[] = [
     {
+      href: "/admin/verification",
+      label: "Verification center",
+      description: "Review evidence, manage templates and prepare client packages",
+    },
+    {
       href: "/admin/network",
       label: "Talent directory",
       description: "Search opted-in talent and project applicants",
