@@ -1,3 +1,4 @@
+import { requirement } from "@/lib/linguists/store";
 import { eq, and } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
@@ -31,6 +32,7 @@ export default async function Page({
   if (!job || !card) return notFound();
   if (existing)
     redirect(`/careers/applications#app-${encodeURIComponent(existing.id)}`);
+  if ((await db().all(requirement(id,uid)))[0]) redirect("/careers/jobs/" + id);
   if (!job.intakeForm || expired(job.intakeForm))
     redirect("/careers/jobs/" + id);
   const supplier = isSupplierOpportunity(job);

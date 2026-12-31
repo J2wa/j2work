@@ -16,6 +16,10 @@ const config: NextConfig = {
           },
         ],
       },
+      {
+        source: "/careers/languages",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
+      },
     ];
   },
 };

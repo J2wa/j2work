@@ -1,3 +1,4 @@
+import { withQualifications } from "@/lib/linguists/store";
 import { NextRequest, NextResponse } from "next/server";
 import { serviceError } from "@/lib/http";
 import {
@@ -31,6 +32,7 @@ export async function GET(request: NextRequest) {
       limit: rawLimit && /^\d+$/.test(rawLimit) ? Number.parseInt(rawLimit, 10) : 25,
     });
 
+    data.items = await withQualifications(data.items);
     return NextResponse.json(data, {
       headers: { "Cache-Control": "private, no-store" },
     });

@@ -123,7 +123,11 @@ test(
         );
         assert.equal(intakePage.status, 200);
         const html = await intakePage.text();
-        assert.match(html, /Join the ACES Talent Pool/);
+        // This route embeds the full-profile tab alongside quick registration.
+        assert.match(html, /Create your talent-pool profile/);
+        assert.match(html, /talent-pool matching is optional/);
+        assert.match(html, /Quick specialist registration/);
+        assert.doesNotMatch(html, /name="(?:background|levels|variety)"/);
         assert.match(html, new RegExp(CURRENT_PRIVACY_NOTICE_VERSION));
       }
     } finally {

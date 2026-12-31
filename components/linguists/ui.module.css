@@ -1,0 +1,246 @@
+.root {
+  width: min(100%, 1020px);
+  margin: 0 auto 48px;
+  overflow-wrap: anywhere;
+  color: var(--foreground, #12294d);
+  line-height: 1.5;
+}
+.root :is(fieldset, form, div, section, label) {
+  min-width: 0;
+}
+.root fieldset {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.root :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.root h1 {
+  font-size: clamp(1.7rem, 5vw, 2.65rem);
+  line-height: 1.16;
+  letter-spacing: -0.035em;
+}
+.root h2 {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+.root h3 {
+  font-size: 1.06rem;
+  font-weight: 650;
+}
+.root p {
+  color: #425777;
+  white-space: pre-line;
+}
+.root small {
+  display: block;
+  font-size: 0.89rem;
+  color: #526581;
+}
+.head {
+  padding-block: 12px 24px;
+}
+.head p {
+  max-width: 68ch;
+  margin-top: 10px;
+}
+.stack,
+.box,
+.inset {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.box,
+.inset {
+  background: white;
+  border: 1px solid #d9e2f2;
+  border-radius: 18px;
+  padding: clamp(16px, 3vw, 26px);
+}
+.inset {
+  background: #f3f7fd;
+  padding: 16px;
+  gap: 10px;
+  border-radius: 12px;
+}
+.line,
+.row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.line {
+  justify-content: space-between;
+  border-top: 1px solid #e0e8f4;
+  padding-top: 14px;
+}
+.line > div:first-child {
+  flex: 1 1 180px;
+}
+.grid,
+.cards,
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.stats strong {
+  font-size: 1.7rem;
+  line-height: 1.1;
+  color: var(--primary);
+}
+.root :is(button, a, summary) {
+  display: inline-flex;
+  align-items: center;
+  color: var(--primary);
+  min-height: 44px;
+  font-size: 0.97rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.root summary {
+  display: list-item;
+  line-height: 1.5;
+  padding-block: 10px;
+}
+.root button {
+  background: white;
+  border: 1px solid #c8d6eb;
+  padding: 10px 16px;
+  border-radius: 12px;
+  justify-content: center;
+  max-width: 100%;
+}
+.root button:hover {
+  background: #eef5ff;
+}
+.root button.primary,
+.root button[aria-pressed="true"] {
+  color: white;
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.root button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+.root label,
+.root legend {
+  font-weight: 600;
+  font-size: 0.94rem;
+}
+.root label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.root label:has(input[type="checkbox"]) {
+  min-height: 44px;
+  align-items: center;
+  flex-direction: row;
+  gap: 10px;
+  cursor: pointer;
+}
+.root :is(input:not([type="checkbox"]), textarea, select) {
+  background: #fff;
+  color: #12294d;
+  font-size: 16px;
+  font-weight: 400;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  border: 1px solid #bacbe1;
+  border-radius: 10px;
+  padding: 10px;
+}
+.root textarea {
+  min-height: 94px;
+}
+.root input[type="checkbox"] {
+  appearance: auto;
+  width: 19px;
+  height: 19px;
+  flex: none;
+  accent-color: var(--primary);
+}
+.root audio {
+  width: 100%;
+}
+.root :focus-visible {
+  outline: 3px solid #4281db;
+  outline-offset: 2px;
+}
+.ok,
+.tag {
+  padding: 5px 10px;
+  background: #eef3fb;
+  color: #284c87;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+.ok {
+  background: #dcf6eb;
+  color: #0b6147;
+}
+.root .notice {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #092957;
+  color: #fff;
+  box-shadow: 0 4px 30px #081f5333;
+  z-index: 1000;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+  width: min(92%, 480px);
+  justify-content: space-between;
+}
+@media (max-width: 650px) {
+  .grid,
+  .cards {
+    grid-template-columns: 1fr;
+  }
+  .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .root button {
+    padding: 10px 12px;
+  }
+  .row {
+    gap: 8px;
+  }
+  .stack {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 650px) {
+  .root nav.row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .root nav.row button {
+    padding: 8px 3px;
+    font-size: 0.85rem;
+    line-height: 1.25;
+  }
+  .root .head {
+    padding: 0 0 16px;
+  }
+  .root .head p {
+    font-size: 0.96rem;
+    line-height: 1.5;
+  }
+}
