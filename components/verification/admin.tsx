@@ -22,6 +22,8 @@ function Templates({ data }: { data: Dashboard }) {
   const [editing, edit] = useState<Template | null>(null),
     [t, set] = useState<Spec>(presets[0]);
   const { busy, notice, run } = usePanel();
+  const canPublish = (spec: Spec) =>
+    !spec.job || data.jobs.some((j) => j.id === spec.job && j.active);
   function change(p: Partial<Spec>) {
     set({ ...t, ...p });
   }
@@ -37,10 +39,24 @@ function Templates({ data }: { data: Dashboard }) {
         className={s.box}
         onSubmit={(e) => {
           e.preventDefault();
-          void run(async () => {
-            await request({ action: "template", id: editing?.id, spec: t });
-            select(null, presets[0]);
-          }, "Published. Existing assessments keep their original settings.");
+          const draft =
+            (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") !==
+            "publish";
+          if (draft && editing?.enabled) return;
+          void run(
+            async () => {
+              await request({
+                action: "template",
+                id: editing?.id,
+                spec: t,
+                draft,
+              });
+              select(null, presets[0]);
+            },
+            draft
+              ? "Private draft saved. Activate the job and enable its assessment when ready."
+              : "Published. Existing assessments keep their original settings.",
+          );
         }}
       >
         <h2>{editing ? "Revise template" : "Create a template"}</h2>
@@ -90,6 +106,7 @@ function Templates({ data }: { data: Dashboard }) {
             {data.jobs.map((j) => (
               <option key={j.id} value={j.id}>
                 {j.title}
+                {!j.active ? " (inactive)" : ""}
               </option>
             ))}
           </select>
@@ -200,10 +217,22 @@ function Templates({ data }: { data: Dashboard }) {
         </label>
         <small>
           Use only scripts cleared for applicant access. Each published template
-          is available after sign-in.
+          is available after sign-in. Private drafts stay in this admin panel.
+          Inactive jobs must be activated before their assessments can be
+          published.
         </small>
         <div className={s.row}>
-          <button className={s.primary}>
+          {!editing?.enabled && (
+            <button type="submit" value="draft">
+              Save private draft
+            </button>
+          )}
+          <button
+            type="submit"
+            value="publish"
+            className={s.primary}
+            disabled={!canPublish(t)}
+          >
             {editing ? "Publish revision" : "Publish template"}
           </button>
           {editing && (
@@ -222,9 +251,18 @@ function Templates({ data }: { data: Dashboard }) {
             {item.spec.count} sentences ·{" "}
             {item.enabled ? "Available" : "Paused"}
           </small>
+          {item.spec.job && (
+            <small>
+              Linked job ·{" "}
+              {data.jobs.find((j) => j.id === item.spec.job)?.title ||
+                "Unavailable"}
+              {!canPublish(item.spec) ? " · Inactive" : ""}
+            </small>
+          )}
           <div className={s.row}>
             <button onClick={() => select(item, item.spec)}>Edit</button>
             <button
+              disabled={!item.enabled && !canPublish(item.spec)}
               onClick={() =>
                 run(async () => {
                   await request({

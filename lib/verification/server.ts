@@ -160,13 +160,23 @@ export function brief(r: Row): Case {
   };
 }
 export async function templates(q: Conn, all = false) {
-  const stored = (
-    await rows(q, "SELECT * FROM verification_templates ORDER BY created DESC")
-  ).map((r) => ({ id: String(r.id), spec: specOf(r), enabled: !!r.enabled }));
-  const custom = new Set(stored.map((r) => r.id));
-  return [...stored, ...builtins.filter((t) => !custom.has(t.id))].filter(
-    (t) => all || t.enabled,
+  const stored = await rows(
+    q,
+    all
+      ? "SELECT * FROM verification_templates ORDER BY created DESC"
+      : `SELECT t.id,t.enabled,CASE WHEN t.enabled=1 AND (json_extract(t.spec,'$.job')='' OR j.is_active=1) THEN t.spec END AS spec FROM verification_templates t LEFT JOIN jobs j ON j.id=json_extract(t.spec,'$.job') ORDER BY t.created DESC`,
   );
+  const custom = new Set(stored.map((r) => r.id));
+  return [
+    ...stored
+      .filter((r) => r.spec)
+      .map((r) => ({
+        id: String(r.id),
+        spec: specOf(r),
+        enabled: !!r.enabled,
+      })),
+    ...builtins.filter((t) => !custom.has(t.id) && (all || t.enabled)),
+  ];
 }
 export async function dashboard(id: string, admin = false) {
   const q = db().$client,
@@ -198,9 +208,13 @@ export async function dashboard(id: string, admin = false) {
     ? (
         await rows(
           q,
-          "SELECT id,title FROM jobs WHERE is_active=1 ORDER BY title",
+          "SELECT id,title,is_active FROM jobs ORDER BY is_active DESC,title",
         )
-      ).map((r) => ({ id: String(r.id), title: String(r.title) }))
+      ).map((r) => ({
+        id: String(r.id),
+        title: String(r.title),
+        active: !!r.is_active,
+      }))
     : [];
   const reviewers =
     admin && u.manager
@@ -332,6 +346,7 @@ const command = z.discriminatedUnion("action", [
     action: z.literal("template"),
     id: z.string().max(80).optional(),
     spec: specSchema,
+    draft: z.boolean().optional(),
   }),
   z.strictObject({
     action: z.literal("toggle"),
@@ -409,18 +424,26 @@ export async function perform(id: string, input: unknown) {
       const old = (await templates(q, true)).find((t) => t.id === b.id);
       if (b.id) must(old);
       const spec = b.action === "toggle" ? old!.spec : b.spec;
-      if (spec.job)
-        must(
-          (await rows(q, "SELECT id FROM jobs WHERE id=?", spec.job)).length,
-          "Job unavailable.",
+      const enabled = b.action === "toggle" ? b.enabled : !b.draft;
+      if (spec.job) {
+        const [job] = await rows(
+          q,
+          "SELECT is_active FROM jobs WHERE id=?",
+          spec.job,
         );
+        must(job, "Job unavailable.");
+        must(
+          !enabled || job.is_active,
+          "Activate the job before publishing this assessment.",
+        );
+      }
       const tid = b.id || randomUUID();
       await rows(
         q,
         "INSERT OR REPLACE INTO verification_templates VALUES(?,?,?,?,?)",
         tid,
         JSON.stringify(spec),
-        b.action === "toggle" ? +b.enabled : 1,
+        +enabled,
         id,
         now,
       );
@@ -428,7 +451,11 @@ export async function perform(id: string, input: unknown) {
         q,
         tid,
         id,
-        b.action === "template" ? "Saved template" : "Changed availability",
+        b.action === "template"
+          ? enabled
+            ? "Published template"
+            : "Saved private template"
+          : "Changed availability",
       );
       return {};
     }
