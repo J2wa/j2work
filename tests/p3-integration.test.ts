@@ -87,9 +87,11 @@ test(
     const url = `file:${join(dir, "p3-http.db")}`;
     const client = createClient({ url });
     await migrate(drizzle(client), { migrationsFolder: "./drizzle" });
+    // Let application activity writes finish before this separate fixture connection updates the resume.
+    await client.execute("PRAGMA busy_timeout = 5000");
 
     // Phase A: verify all new P3 routes are OFF by default (404 feature_disabled).
-    const offServer = await startServer(3196, {
+    const offServer = await startServer(3194, {
       TURSO_DATABASE_URL: url,
     });
     try {
@@ -247,6 +249,20 @@ test(
         args: [r1.id],
       });
 
+      // Next sends the HTTP response before its activity and email queue writes.
+      // Wait for the isolated no-mail fixture to settle before mutating it again.
+      async function waitForApplicationWrites(applicationId: string) {
+        for (let i = 0; i < 100; i++) {
+          const result = await client.execute({
+            sql: "SELECT error_code FROM application_emails WHERE application_id=?",
+            args: [applicationId],
+          });
+          if (result.rows[0]?.error_code === "not_configured") return;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        assert.fail("Application email queue did not settle in the no-mail fixture");
+      }
+
       // Set C1's initial resume v1 and submit Application #1 without pool opt-in.
       await client.execute({
         sql: "UPDATE applicants SET resume_url=?, resume_name=? WHERE id=?",
@@ -265,6 +281,7 @@ test(
       const app1 = await app1Res.json();
       assert.ok(app1.id);
       assert.ok(app1.resumeVersionId);
+      await waitForApplicationWrites(app1.id);
 
       // Update C1's profile resume to v2 and submit Application #2 -> distinct resume versions!
       await client.execute({
@@ -284,6 +301,7 @@ test(
       const app2 = await app2Res.json();
       assert.notEqual(app1.id, app2.id);
       assert.notEqual(app1.resumeVersionId, app2.resumeVersionId);
+      await waitForApplicationWrites(app2.id);
 
       // C2 cannot edit C1's profile!
       const c2EditC1 = await patch(

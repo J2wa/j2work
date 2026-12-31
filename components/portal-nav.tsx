@@ -33,8 +33,13 @@ export function PortalNav() {
                   pathname.startsWith("/careers/expertise") ||
                   pathname === "/talent"
                 : pathname === href || pathname.startsWith(`${href}/`);
+          // A document navigation applies the route-specific microphone policy in both directions.
+          const Destination =
+            href === "/careers/languages" || pathname === "/careers/languages"
+              ? "a"
+              : Link;
           return (
-            <Link
+            <Destination
               href={href}
               key={href}
               className={active ? "active" : ""}
@@ -42,7 +47,7 @@ export function PortalNav() {
             >
               <Icon size={17} aria-hidden="true" />
               {label}
-            </Link>
+            </Destination>
           );
         })}
       </nav>
