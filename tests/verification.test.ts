@@ -95,7 +95,24 @@ test("Opt-in case, scoped evidence, independent ratings, consent, export, Workzo
       job: "j",
       client: "Test Partner",
     };
-    await act("admin", { action: "template", spec });
+    await q.execute("UPDATE jobs SET is_active=0 WHERE id='j'");
+    await assert.rejects(act("a", { action: "template", spec, draft: true }));
+    await assert.rejects(act("admin", { action: "template", spec }));
+    await act("admin", { action: "template", spec, draft: true });
+    const manager = await dashboard("admin", true);
+    assert.equal(manager.jobs[0].active, false);
+    const draft = manager.templates[0];
+    assert.equal(draft.enabled, false);
+    const enable = { action: "toggle", id: draft.id, enabled: true };
+    await assert.rejects(act("admin", enable));
+    const tryStart = { action: "start", template: draft.id, consent: true };
+    await assert.rejects(act("a", tryStart));
+    await q.execute("UPDATE jobs SET is_active=1 WHERE id='j'");
+    assert.ok(!(await dashboard("a")).templates.some((t) => t.id === draft.id));
+    await act("admin", enable);
+    await q.execute("UPDATE jobs SET is_active=0 WHERE id='j'");
+    await assert.rejects(act("a", tryStart));
+    await q.execute("UPDATE jobs SET is_active=1 WHERE id='j'");
     const view = await dashboard("a");
     assert.equal(view.cases.length, 0);
     const start = {
