@@ -1,6 +1,7 @@
 import { clean, validateSubmission, type Snapshot } from "@/lib/intake";
 import { legacyResumeAvailable } from "@/lib/careers-storage";
 import { after, NextRequest } from "next/server";
+import { requirement } from "@/lib/linguists/store";
 import { and, desc, eq } from "drizzle-orm";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -88,6 +89,8 @@ export async function POST(request: NextRequest) {
           error: "This role is no longer accepting applications.",
           status: 404,
         };
+      const gate = (await tx.all<{ title: string; language: string }>(requirement(job.id, applicant.id)))[0];
+      if (gate) return {error: `Open Languages and complete ${gate.title} (${gate.language}) before applying.`,status:422};
       // Reuse or create an immutable resume version record matching the
       // applicant's currently saved resume URL so separate applications retain
       // distinct submitted resume versions.

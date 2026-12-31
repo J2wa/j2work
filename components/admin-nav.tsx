@@ -32,6 +32,11 @@ export function AdminNav({
       description: "Search opted-in talent and project applicants",
     },
     {
+      href: "/admin/linguists",
+      label: "Linguist directory",
+      description: "Review languages, qualifications and assessment requests",
+    },
+    {
       href: "/admin/specialists",
       label: "Specialist bench",
       description: "Calibrated specialists and quick registrations",

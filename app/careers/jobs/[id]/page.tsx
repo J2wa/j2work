@@ -1,3 +1,4 @@
+import { requirement } from "@/lib/linguists/store";
 import { expired } from "@/lib/intake";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -117,6 +118,7 @@ export default async function Page({
       : Promise.resolve({ rows: [] }),
   ]);
   if (!job) notFound();
+  const gate = applicant && !application ? (await db().all<{title:string;language:string}>(requirement(id,applicant.id)))[0] : null;
 
   const relatedRoles = await db().query.jobs.findMany({
     columns: {
@@ -439,6 +441,12 @@ export default async function Page({
               alreadySubmitted
               receipt={existingReceipt}
             />
+          </aside>
+        ) : gate ? (
+          <aside id="apply-panel" className="apply-panel">
+            <h2>Language assessment required</h2>
+            <p>{gate.title} · {gate.language}</p>
+            <a className="button" href="/careers/languages?tab=assess">Open assessments</a>
           </aside>
         ) : job.intakeForm ? (
           <aside id="apply-panel" className="apply-panel ac-intake">

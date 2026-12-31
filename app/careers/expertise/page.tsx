@@ -53,6 +53,7 @@ export default async function Page({
     <div className="ac-page ac-intake">
       <span className="eyebrow">Profile</span>
       <h1>My expertise</h1>
+      <a className="text-link" href="/careers/languages">Manage language skills and verification →</a>
 
       <div className="panel talent-consent-strip" role="status">
         <div>

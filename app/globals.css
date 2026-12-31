@@ -6646,3 +6646,21 @@ input[type="checkbox"] {
 
 
 
+
+/* Keep all five signed-in destinations reachable on narrow screens. */
+@media (max-width: 660px) {
+  .applicant-nav-wrap {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 4px;
+  }
+  .applicant-nav-wrap .portal-nav { display: contents; }
+  .applicant-nav-wrap .portal-nav a,
+  .applicant-nav-wrap .signout {
+    min-height: 44px;
+    padding: 6px 4px;
+    font-size: 13px;
+    justify-content: flex-start;
+  }
+  .applicant-nav-wrap .portal-nav svg { flex-shrink: 0; }
+}

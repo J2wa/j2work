@@ -73,7 +73,7 @@ const TALENT_POOL_PATTERN =
 const HIRING_NOW_PATTERN =
   /\b(hiring\s+now|immediate\s+start|urgent\s+hiring)\b/i;
 
-const CANONICAL_LANGUAGES = [
+export const CANONICAL_LANGUAGES = [
   "English",
   "Tagalog",
   "Filipino",

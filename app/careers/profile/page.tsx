@@ -80,6 +80,11 @@ export default async function Page() {
         ) : null}
       </nav>
 
+      <section className="panel mb-6">
+        <h2>Languages &amp; linguistics</h2>
+        <p className="text-muted mt-1">Add languages, request a review or practice a skill. Your existing profile and applications stay intact.</p>
+        <a className="text-link mt-2" href="/careers/languages">Open language profile →</a>
+      </section>
       {specialistProfile && (
         <div className="panel calibration-profile-banner">
           <div>

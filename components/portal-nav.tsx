@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Award,
+  Languages,
   BriefcaseBusiness,
   Files,
   UserRound,
@@ -15,12 +16,13 @@ export function PortalNav() {
   const items = [
     { href: "/careers", label: "Open roles", icon: BriefcaseBusiness },
     { href: "/careers/applications", label: "My applications", icon: Files },
+    { href: "/careers/languages", label: "Languages", icon: Languages },
     { href: "/calibration", label: "Assessments", icon: Award },
     { href: "/careers/profile", label: "Profile", icon: UserRound },
   ];
 
   return (
-    <div className="portal-nav-wrap">
+    <div className="portal-nav-wrap applicant-nav-wrap">
       <nav className="portal-nav" aria-label="Applicant navigation">
         {items.map(({ href, label, icon: Icon }) => {
           const active =

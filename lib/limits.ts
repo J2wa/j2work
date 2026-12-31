@@ -50,3 +50,7 @@ export function allowRecruiterAction(actorId: string) {
 export function allowPasswordResetEmail(userId: string) {
   return allowHourly("careers-recovery", userId, 5);
 }
+
+export function allowLinguistAction(id: string) {
+  return allowHourly("linguist", id, 120);
+}

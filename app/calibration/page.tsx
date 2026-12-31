@@ -111,6 +111,7 @@ export default async function Page({
         )}
       </div>
 
+      <a className="button secondary mb-5" href="/careers/languages?tab=assess">Language assessments and results →</a>
       <CalibrationWorkspace
         requestedDomain={selectedDomain}
         returnPath={returnPath}

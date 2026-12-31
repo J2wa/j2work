@@ -1,3 +1,4 @@
+import { withQualifications } from "@/lib/linguists/store";
 import { NextRequest, NextResponse } from "next/server";
 import { serviceError } from "@/lib/http";
 import {
@@ -47,7 +48,7 @@ export async function GET(
       {
         schemaVersion: "1.0",
         source: "aces-careers",
-        applicant: record,
+        applicant: (await withQualifications([record]))[0],
       },
       { headers: { "Cache-Control": "private, no-store" } },
     );
