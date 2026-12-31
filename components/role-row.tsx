@@ -23,6 +23,7 @@ import {
   formatLanguagesSummary,
   oneSentenceSummary,
 } from "@/lib/role-metadata";
+import { requiredVariety } from "@/lib/verification/projects";
 import { ApplyButton } from "./apply-button";
 import { RoleHourlyRates } from "./hourly-rates";
 import { JobHeaderImage } from "./job-header-image";
@@ -115,6 +116,7 @@ export function RoleRow({
           >
             {opportunity.label}
           </span>
+          {requiredVariety(job.id) && !applied && <span>Verification required</span>}
           {job.isUrgent && (
             <span className="urgent-badge">
               <Zap size={12} aria-hidden="true" /> Urgent hiring

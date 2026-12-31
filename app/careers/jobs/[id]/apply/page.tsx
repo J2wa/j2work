@@ -1,3 +1,4 @@
+import { verificationBlock } from "@/lib/verification/application";
 import { requirement } from "@/lib/linguists/store";
 import { eq, and } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
@@ -32,6 +33,8 @@ export default async function Page({
   if (!job || !card) return notFound();
   if (existing)
     redirect(`/careers/applications#app-${encodeURIComponent(existing.id)}`);
+  if (await verificationBlock(db(), job.id, uid))
+    redirect(`/careers/jobs/${job.id}#apply-panel`);
   if ((await db().all(requirement(id,uid)))[0]) redirect("/careers/jobs/" + id);
   if (!job.intakeForm || expired(job.intakeForm))
     redirect("/careers/jobs/" + id);

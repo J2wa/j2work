@@ -1,4 +1,5 @@
 import type { CalibrationDomain } from "./calibration-catalog";
+import { requiredVariety } from "./verification/projects";
 import { withReturnPath } from "./return-path";
 
 export type ApplicationActionState =
@@ -68,6 +69,16 @@ export function resolveApplicationAction(
       accessibleLabel: `View application for ${title}`,
       actionType: "link",
       href: `/careers/applications${applicationId ? `#app-${encodeURIComponent(applicationId)}` : ""}`,
+    };
+  }
+
+  if (surface === "card" && requiredVariety(jobId)) {
+    return {
+      state: "assessment_required",
+      label: "Verification & application",
+      accessibleLabel: `Verification and application for ${title}`,
+      actionType: "link",
+      href: `/careers/jobs/${jobId}#apply-panel`,
     };
   }
 

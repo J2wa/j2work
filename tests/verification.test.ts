@@ -1,4 +1,9 @@
 import test from "node:test";
+import { verificationBlock } from "../lib/verification/application";
+import {
+  createEmailedApplicationIntake,
+  resolveEmailedApplication,
+} from "../lib/recruiter-resolution";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -233,6 +238,116 @@ test("Opt-in case, scoped evidence, independent ratings, consent, export, Workzo
   } finally {
     server.close();
     server.closeAllConnections();
+    q.close();
+    resetDbForTest();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("Only the six regional roles require approval for the same account, job and variety", async () => {
+  const roles = [
+    ["83c9c083-02b6-4406-b530-b166a4642470", "American English"],
+    ["8e031a0b-66cb-4e46-bec6-e129a39058f5", "British English"],
+    ["7c9e6e78-53dc-4e6a-8b3a-fbaf2f05de52", "Canadian English"],
+    ["3a23475b-b3eb-4b66-942f-bbba0beed7c4", "Australian English"],
+    ["694a0fd8-ae16-49f0-b7ae-537d0f303bfb", "South African English"],
+    ["3429adba-3b90-4236-99c5-1d2bf15ba5dc", "Singapore English"],
+  ];
+  const dir = await mkdtemp(join(tmpdir(), "project-verification-"));
+  process.env.TURSO_DATABASE_URL = "file:" + dir + "/test.db";
+  resetDbForTest();
+  const q = db().$client;
+  try {
+    await migrate(db(), { migrationsFolder: "./drizzle" });
+    for (const id of ["a", "b", "admin"])
+      await q.execute({
+        sql: "INSERT INTO applicants(id,full_name,email,preferred_work_setting,role,created_at,updated_at) VALUES (?,?,?,'Part-Time',?,0,0)",
+        args: [id, id, id + "@example.org", id === "admin" ? "admin" : "user"],
+      });
+    for (const id of [
+      "2203b5f9-00e2-412b-9772-569458d2b3d4",
+      "616157fc-fd6d-4c85-86be-820fda0004ae",
+      "unrelated",
+    ])
+      assert.equal(await verificationBlock(db(), id, "a"), null);
+    for (const [job, variety] of roles) {
+      const check = () => verificationBlock(db(), job, "a");
+      assert.equal((await check())?.variety, variety);
+      assert.ok(await verificationBlock(db(), job));
+      const set = async (state: string, target = job, region = variety) =>
+        q.execute({
+          sql: "INSERT OR REPLACE INTO verification_cases (id,owner,template,spec,attempt,state,created,expires) VALUES (?,'a',?,?,1,?,1,2)",
+          args: [
+            job,
+            job,
+            JSON.stringify({ ...presets[2], job: target, variety: region }),
+            state,
+          ],
+        });
+      await set("Approved", "");
+      assert.ok(await check());
+      await set("Approved", job, "Different region");
+      assert.ok(await check());
+      for (const state of [
+        "Draft",
+        "Submitted",
+        "Retake",
+        "Withdrawn",
+        "Expired",
+      ]) {
+        await set(state);
+        assert.ok(await check());
+      }
+      await set("Approved");
+      assert.equal(await check(), null);
+      assert.ok(await verificationBlock(db(), job, "b"));
+    }
+    const job = roles[0][0];
+    await q.execute({
+      sql: "INSERT INTO jobs(id,title,department,role_type,work_setting,location,summary,description,requirements,created_at,is_active) VALUES(?,'Renamed role','QA','QA','Part-Time','PH','text','text','text',1,1)",
+      args: [job],
+    });
+    const intake = await createEmailedApplicationIntake("admin", {
+      externalMessageRef: "mail:test:verify",
+      senderEmail: "a@example.org",
+      claimedName: "a",
+      claimedPhone: "",
+      jobId: job,
+      submittedResumeRef: "local-fixture://test.pdf",
+      submittedResumeName: "test.pdf",
+    });
+    if (!intake.ok) assert.fail(intake.error);
+    const resolve = () =>
+      resolveEmailedApplication("admin", intake.intake.id, {
+        applicantId: "a",
+        manualReviewConfirmed: true,
+      });
+    await q.execute({
+      sql: "UPDATE verification_cases SET state='Withdrawn' WHERE id=?",
+      args: [job],
+    });
+    const blocked = await resolve();
+    assert.ok(!blocked.ok && blocked.code === "project_verification_required");
+    assert.equal(
+      (await q.execute("SELECT count(*) n FROM applications")).rows[0].n,
+      0,
+    );
+    assert.equal(
+      (await q.execute("SELECT count(*) n FROM resume_versions")).rows[0].n,
+      0,
+    );
+    await q.execute({
+      sql: "UPDATE verification_cases SET state='Approved' WHERE id=?",
+      args: [job],
+    });
+    assert.ok((await resolve()).ok);
+    await perform("a", { action: "withdraw", id: job });
+    assert.ok(await verificationBlock(db(), job, "a"));
+    assert.equal(
+      (await q.execute("SELECT status FROM applications")).rows[0].status,
+      "submitted",
+    );
+  } finally {
     q.close();
     resetDbForTest();
     await rm(dir, { recursive: true, force: true });

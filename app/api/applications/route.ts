@@ -1,3 +1,4 @@
+import { verificationBlock } from "@/lib/verification/application";
 import { clean, validateSubmission, type Snapshot } from "@/lib/intake";
 import { legacyResumeAvailable } from "@/lib/careers-storage";
 import { after, NextRequest } from "next/server";
@@ -38,6 +39,10 @@ export async function POST(request: NextRequest) {
       });
       if (!applicant || applicant.banned)
         return { error: "Unavailable account.", status: 403 };
+      if (job) {
+        const block = await verificationBlock(tx, job.id, applicant.id);
+        if (block) return { error: block.message, status: 422 };
+      }
       const form = job?.intakeForm;
       const input = parsed.data.submission;
       let snapshot: Snapshot | null = null;

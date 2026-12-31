@@ -15,6 +15,7 @@ import {
 } from "@/lib/verification/model";
 import { date, Options } from "../linguists/shared";
 import { Proof, Tags, request, usePanel, s } from "./shared";
+import { requiredVariety, matchesProject } from "@/lib/verification/projects";
 import { Recorder } from "./audio";
 
 const labels = {
@@ -510,7 +511,16 @@ function Editor({ c, close }: { c: Case; close: () => void }) {
     </section>
   );
 }
-export function Applicant({ data }: { data: Dashboard }) {
+export function Applicant({
+  data,
+  project,
+}: {
+  data: Dashboard;
+  project?: string;
+}) {
+  const pending = project && data.cases.some((c) => c.state === "Submitted");
+  const approved = project && data.cases.some((c) => c.state === "Approved");
+  const draft = project && data.cases.some((c) => c.state === "Draft");
   const [selected, choose] = useState(data.templates[0]?.id || ""),
     [editing, edit] = useState<Case | null>(null),
     [accept, consent] = useState(false);
@@ -548,13 +558,37 @@ export function Applicant({ data }: { data: Dashboard }) {
               Email · {data.emailVerified ? "Verified" : "Unverified"} &nbsp; /
               &nbsp; Résumé · {data.resume ? "On file" : "Not uploaded"}
             </p>
-            <p>
-              Optional after signup. Verify your language for a particular
-              project without changing your existing applications.
-            </p>
-            <a href="/careers/languages">
-              View language skills and role certifications →
-            </a>
+            {project ? (
+              <>
+                <strong>{requiredVariety(project)} Audio Evaluator</strong>
+                <p>
+                  {approved
+                    ? "Verification approved. Return to the role to apply."
+                    : pending
+                      ? "Your submission is under review. Applications open for you once ACES approves this assessment."
+                      : draft
+                        ? "Resume your draft below and submit it for review before applying."
+                        : t
+                          ? "Submit this assessment for review. You can apply after ACES approves it. Identity and residence documents are optional."
+                          : "This assessment is currently unavailable. Contact careers@acesintelligence.xyz for help."}
+                </p>
+                <a href={`/careers/jobs/${project}#apply-panel`}>
+                  Return to role →
+                </a>
+                <a href="/careers/verification">All verifications</a>
+              </>
+            ) : (
+              <>
+                <p>
+                  Approval is required before applying for the six regional
+                  English Audio Evaluator roles. Verification is optional for
+                  other jobs. Existing applications stay unchanged.
+                </p>
+                <a href="/careers/languages">
+                  View language skills and role certifications →
+                </a>
+              </>
+            )}
           </section>
           {data.cases.map((c) => (
             <section className={s.box} key={c.id}>
@@ -630,6 +664,15 @@ export function Applicant({ data }: { data: Dashboard }) {
                     Resume draft
                   </button>
                 )}
+                {c.state === "Approved" &&
+                  matchesProject(c.spec, c.spec.job) && (
+                    <a
+                      className={s.primary}
+                      href={`/careers/jobs/${c.spec.job}#apply-panel`}
+                    >
+                      View role and apply →
+                    </a>
+                  )}
                 {c.sharing && (
                   <button
                     onClick={() =>
@@ -679,7 +722,7 @@ export function Applicant({ data }: { data: Dashboard }) {
                 ))}
             </section>
           ))}
-          {t && (
+          {t && !approved && !pending && !draft && (
             <section className={s.box}>
               <h2 id="start-assessment">Start an assessment</h2>
               <label>
