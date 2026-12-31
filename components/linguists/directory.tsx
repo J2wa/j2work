@@ -556,6 +556,7 @@ export function Directory({
         <div>
           <span className="eyebrow">Recruitment</span>
           <h1>Linguist directory</h1>
+          <a href="/admin/verification">Open verification center →</a>
         </div>
       </div>
       {notice}

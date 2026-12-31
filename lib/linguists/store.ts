@@ -1,3 +1,4 @@
+import { badges } from "../verification/model";
 import { db } from "../db";
 import { parseStringListJson } from "../consent";
 import {
@@ -184,22 +185,44 @@ export async function withQualifications<T extends RecruitmentApplicantItem>(
  WHERE x.id IN (${eligible.map(() => "?").join(",")}) AND x.status IN ('shortlisted','hired')`,
     args: eligible.map((i) => i.applicationId),
   });
+  const verified = await db().$client.execute({
+    sql: `SELECT x.id,v.owner,v.spec,v.decisions,v.completed FROM applications x
+    JOIN verification_cases v ON v.owner=x.applicant_id AND json_extract(v.spec,'$.job')=x.job_id
+    WHERE x.id IN (${eligible.map(() => "?").join(",")}) AND x.status IN ('shortlisted','hired') AND v.state='Approved'`,
+    args: eligible.map((i) => i.applicationId),
+  });
   return items.map((i) => {
     const found = rows.filter(
       (r) => r.id === i.applicationId && r.owner === i.applicantId,
     );
-    return !found.length
+    const checks = verified.rows
+      .filter((v) => v.id === i.applicationId && v.owner === i.applicantId)
+      .map((v) => {
+        const t = JSON.parse(String(v.spec));
+        return {
+          language: t.language,
+          variety: t.variety,
+          role: "Verification complete",
+          project: t.title,
+          skills: badges(JSON.parse(String(v.decisions))),
+          date: new Date(Number(v.completed)).toISOString().slice(0, 10),
+        };
+      });
+    return !found.length && !checks.length
       ? i
       : {
           ...i,
-          languageQualifications: found.map((r) => ({
-            language: r.language,
-            variety: r.variety,
-            role: r.role,
-            project: r.project,
-            skills: JSON.parse(String(r.skills)),
-            date: new Date(Number(r.decided)).toISOString().slice(0, 10),
-          })),
+          languageQualifications: [
+            ...checks,
+            ...found.map((r) => ({
+              language: r.language,
+              variety: r.variety,
+              role: r.role,
+              project: r.project,
+              skills: JSON.parse(String(r.skills)),
+              date: new Date(Number(r.decided)).toISOString().slice(0, 10),
+            })),
+          ],
         };
   });
 }

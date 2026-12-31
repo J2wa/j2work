@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Award,
+  ShieldCheck,
   Languages,
   BriefcaseBusiness,
   Files,
@@ -17,6 +18,7 @@ export function PortalNav() {
     { href: "/careers", label: "Open roles", icon: BriefcaseBusiness },
     { href: "/careers/applications", label: "My applications", icon: Files },
     { href: "/careers/languages", label: "Languages", icon: Languages },
+    { href: "/careers/verification", label: "Verification", icon: ShieldCheck },
     { href: "/calibration", label: "Assessments", icon: Award },
     { href: "/careers/profile", label: "Profile", icon: UserRound },
   ];
@@ -35,7 +37,8 @@ export function PortalNav() {
                 : pathname === href || pathname.startsWith(`${href}/`);
           // A document navigation applies the route-specific microphone policy in both directions.
           const Destination =
-            href === "/careers/languages" || pathname === "/careers/languages"
+            href === "/careers/languages" || href === "/careers/verification" ||
+            pathname === "/careers/languages" || pathname === "/careers/verification"
               ? "a"
               : Link;
           return (

@@ -2,7 +2,7 @@
 // fall back to ephemeral filesystem storage in production.
 if (process.env.VERCEL_ENV === "preview") {
   const { execFileSync } = await import("node:child_process");
-  execFileSync(process.execPath, ["--import", "tsx", "--test", "tests/application-consent.test.ts", "tests/unified-recruitment.test.ts", "tests/workzone-account-detection.test.ts", "tests/invitation-relay.test.ts", "tests/password-reset-relay.test.ts", "tests/onboarding-email-preview-sync.test.ts"], {
+  execFileSync(process.execPath, ["--import", "tsx", "--test", "tests/verification.test.ts", "tests/application-consent.test.ts", "tests/unified-recruitment.test.ts", "tests/workzone-account-detection.test.ts", "tests/invitation-relay.test.ts", "tests/password-reset-relay.test.ts", "tests/onboarding-email-preview-sync.test.ts"], {
     stdio: "inherit",
     env: { PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: "test" },
   });
@@ -16,6 +16,12 @@ if (process.env.TURSO_DATABASE_URL) {
     "SELECT name FROM sqlite_master WHERE name IN ('careers_onboarding_sync','careers_workzone_inbox_events','idx_careers_onboarding_status','idx_careers_wz_inbox_applicant')"
   );
   if (objects.rows.length !== 4) throw new Error("Careers migration 0014 is incomplete");
+  await db().$client.execute("SELECT c.state, c.sections, f.slot, t.spec, r.granted, l.digest, e.action FROM verification_cases c, verification_files f, verification_templates t, verification_reviewers r, verification_links l, verification_events e LIMIT 0");
+  if (process.env.VERCEL_ENV === "production") {
+    const { checkVault } = await import("../lib/verification/storage");
+    await checkVault();
+    console.log("Verification 0019 and encrypted evidence storage round trip verified.");
+  }
   // Fail the build before serving a form against an incomplete schema.
   await db().$client.execute("SELECT j.intake_form, a.submitted_answers FROM jobs j, applications a, talent_cards, intake_templates, recruitment_actions, recruitment_searches LIMIT 0");
   await db().$client.execute("SELECT j.opportunity_type, j.pay_unit, j.eligible_country, j.languages_text FROM jobs j, intake_drafts, application_activity_events, careers_funnel_events LIMIT 0");
