@@ -1,3 +1,4 @@
+import { verificationBlock } from "./verification/application";
 import { createHash, randomBytes } from "node:crypto";
 import { Resend } from "resend";
 import { desc, eq, sql } from "drizzle-orm";
@@ -363,6 +364,16 @@ export async function resolveEmailedApplication(
         status: 403,
         code: "applicant_unavailable",
         error: "Target applicant account is unavailable.",
+      };
+    }
+
+    const block = await verificationBlock(tx, intake.jobId, applicant.id);
+    if (block) {
+      return {
+        ok: false as const,
+        status: 422,
+        code: "project_verification_required",
+        error: `The applicant needs approved ${block.variety} verification for this job. This intake remains unresolved.`,
       };
     }
 

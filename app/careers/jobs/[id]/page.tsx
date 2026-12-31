@@ -1,3 +1,6 @@
+import { verificationBlock } from "@/lib/verification/application";
+import { requiredVariety, verificationPath } from "@/lib/verification/projects";
+import { withReturnPath } from "@/lib/return-path";
 import { requirement } from "@/lib/linguists/store";
 import { expired } from "@/lib/intake";
 import type { Metadata } from "next";
@@ -118,6 +121,7 @@ export default async function Page({
       : Promise.resolve({ rows: [] }),
   ]);
   if (!job) notFound();
+  const verification = application ? null : await verificationBlock(db(), job.id, applicant?.id);
   const gate = applicant && !application ? (await db().all<{title:string;language:string}>(requirement(id,applicant.id)))[0] : null;
 
   const relatedRoles = await db().query.jobs.findMany({
@@ -199,17 +203,19 @@ export default async function Page({
 
   const stickyLabel = existingReceipt
     ? "View application"
-    : opportunity.isSupplier
-      ? "Send an inquiry"
-      : !applicant
-        ? "Sign in to apply"
-        : assessmentTrack && !assessmentPassed
-          ? "Take required assessment"
-          : job.intakeForm
-            ? "Start application"
-            : applicant.resumeUrl
-              ? "Review application"
-              : "Add résumé";
+    : verification
+      ? verification.action
+      : opportunity.isSupplier
+        ? "Send an inquiry"
+        : !applicant
+          ? "Sign in to apply"
+          : assessmentTrack && !assessmentPassed
+            ? "Take required assessment"
+            : job.intakeForm
+              ? "Start application"
+              : applicant.resumeUrl
+                ? "Review application"
+                : "Add résumé";
 
   const salaryCurrency = job.hourlyRateUsdCents
     ? "USD"
@@ -236,7 +242,7 @@ export default async function Page({
         .toISOString()
         .slice(0, 10),
     employmentType: mapEmploymentType(job.workSetting),
-    directApply: true,
+    directApply: !requiredVariety(job.id),
     hiringOrganization: {
       "@type": "Organization",
       name: "ACES Intelligence",
@@ -422,8 +428,9 @@ export default async function Page({
             <ol className="list-decimal pl-5 mt-2 space-y-1 text-sm">
               <li>Recruitment reviews your profile and submitted materials.</li>
               <li>
-                Shortlisted candidates may be asked to complete an assessment or
-                credential verification.
+                {requiredVariety(job.id)
+                  ? "Shortlisted candidates may be invited to interviews or a trial recording."
+                  : "Shortlisted candidates may be asked to complete an assessment or credential verification."}
               </li>
               <li>
                 Selected hires receive an ACES Workzone invitation email to sign
@@ -442,6 +449,19 @@ export default async function Page({
               receipt={existingReceipt}
             />
           </aside>
+        ) : verification ? (
+          <aside id="apply-panel" className="apply-panel scroll-mt-24">
+            <h2>Verification required</h2>
+            <p>{verification.message}</p>
+            <p className="text-sm text-muted">
+              Include your education history, spoken introduction and four readings.
+              Identity and residence documents are optional.
+            </p>
+            <a className="button" data-final-submit="true"
+              href={applicant ? verificationPath(job.id) : withReturnPath("/login", verificationPath(job.id))}>
+              {verification.action}
+            </a>
+          </aside>
         ) : gate ? (
           <aside id="apply-panel" className="apply-panel">
             <h2>Language assessment required</h2>
@@ -449,10 +469,11 @@ export default async function Page({
             <a className="button" href="/careers/languages?tab=assess">Open assessments</a>
           </aside>
         ) : job.intakeForm ? (
-          <aside id="apply-panel" className="apply-panel ac-intake">
+          <aside id="apply-panel" className={requiredVariety(job.id) ? "apply-panel ac-intake scroll-mt-24" : "apply-panel ac-intake"}>
             <h2>
               {opportunity.isSupplier ? "Before you inquire" : "Before you apply"}
             </h2>
+            {requiredVariety(job.id) && <p>Verification approved for {requiredVariety(job.id)}.</p>}
             <PreparationChecklist items={checklist} />
             {expired(job.intakeForm) ? (
               <p>Applications closed</p>
