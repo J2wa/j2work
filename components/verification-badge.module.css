@@ -1,0 +1,687 @@
+/* ---------- Badge Frame Keyframes ---------- */
+@keyframes shineSweep {
+  0% {
+    transform: translateX(-220px) rotate(24deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.95;
+  }
+  46% {
+    transform: translateX(220px) rotate(24deg);
+    opacity: 0.95;
+  }
+  54% {
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(220px) rotate(24deg);
+    opacity: 0;
+  }
+}
+
+@keyframes orbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes dashOrbit {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -172;
+  }
+}
+
+@keyframes verifyPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(2.05);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.05);
+    opacity: 0;
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    transform: scale(0.35) rotate(0deg);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scale(1.18) rotate(45deg);
+    opacity: 1;
+  }
+}
+
+@keyframes scanBeam {
+  0% {
+    transform: translateY(-90px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.6;
+  }
+  80% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(105px);
+    opacity: 0;
+  }
+}
+
+@keyframes pillSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-22deg);
+  }
+}
+
+@keyframes unlockFlip {
+  0% {
+    transform: perspective(900px) scale(0.55) rotateY(-195deg) rotateX(14deg);
+    opacity: 0.15;
+    filter: brightness(1.8);
+  }
+  55% {
+    transform: perspective(900px) scale(1.08) rotateY(14deg) rotateX(-4deg);
+    opacity: 1;
+    filter: brightness(1.25);
+  }
+  78% {
+    transform: perspective(900px) scale(0.98) rotateY(-5deg) rotateX(2deg);
+    filter: brightness(1.06);
+  }
+  100% {
+    transform: perspective(900px) scale(1) rotateY(0deg) rotateX(0deg);
+    filter: brightness(1);
+  }
+}
+
+@keyframes unlockFlash {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  35% {
+    opacity: 0.9;
+    transform: scale(1.18);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+
+@keyframes stampPop {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.28);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes burstDot {
+  0% {
+    transform: rotate(var(--ba, 0deg)) translateY(-10px) scale(0.4);
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--ba, 0deg)) translateY(-116px) scale(0);
+    opacity: 0;
+  }
+}
+
+/* ---------- Custom Sculpted Emblem Micro-Animation Keyframes ---------- */
+@keyframes emEcg {
+  0% {
+    stroke-dashoffset: 54;
+    opacity: 0.35;
+  }
+  42% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  72% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -54;
+    opacity: 0.35;
+  }
+}
+
+@keyframes emScan {
+  0%,
+  100% {
+    transform: translateY(-9px);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(9px);
+    opacity: 1;
+  }
+}
+
+@keyframes emBracket {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.92);
+  }
+}
+
+@keyframes emEq {
+  0%,
+  100% {
+    transform: scaleY(0.58);
+  }
+  50% {
+    transform: scaleY(1.14);
+  }
+}
+
+@keyframes emReticle {
+  0% {
+    transform: rotate(0deg);
+  }
+  35% {
+    transform: rotate(90deg);
+  }
+  100% {
+    transform: rotate(90deg);
+  }
+}
+
+@keyframes emBalance {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes emLift {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.4px);
+  }
+}
+
+@keyframes emLoupe {
+  0%,
+  100% {
+    transform: translate(-2px, -1px);
+  }
+  25% {
+    transform: translate(2px, -1.5px);
+  }
+  50% {
+    transform: translate(1.8px, 2px);
+  }
+  75% {
+    transform: translate(-1.8px, 1.5px);
+  }
+}
+
+@keyframes emWave {
+  0%,
+  100% {
+    opacity: 0.28;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes emGripL {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-5.5deg);
+  }
+}
+
+@keyframes emGripR {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(5.5deg);
+  }
+}
+
+@keyframes emGlow {
+  0%,
+  100% {
+    opacity: 0.48;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ---------- 3D Foil Wrapper & Glare ---------- */
+.unlockHost {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.badge3d {
+  perspective: 900px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+}
+
+.foilWrap {
+  position: relative;
+  display: inline-block;
+  transform-style: preserve-3d;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  --px: 50%;
+  --py: 30%;
+  --glare-op: 0;
+}
+
+.foilWrap.isHovering {
+  transition: transform 0.08s ease-out;
+  --glare-op: 1;
+}
+
+.foilWrap svg {
+  display: block;
+  overflow: visible;
+}
+
+.glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--glare-op);
+  transition: opacity 0.22s ease;
+  mix-blend-mode: color-dodge;
+}
+
+.shapeHex {
+  clip-path: polygon(
+    50% 6.36%,
+    86.4% 25.45%,
+    86.4% 63.64%,
+    50% 82.73%,
+    13.6% 63.64%,
+    13.6% 25.45%
+  );
+}
+
+.shapeSeal {
+  clip-path: circle(39% at 50% 44.55%);
+}
+
+.glareSpec {
+  background: radial-gradient(
+    circle at var(--px) var(--py),
+    rgba(255, 255, 255, 0.58) 0%,
+    rgba(255, 255, 255, 0.16) 28%,
+    transparent 60%
+  );
+}
+
+.glareHolo {
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(
+      circle at var(--px) var(--py),
+      rgba(255, 245, 196, 0.52) 0%,
+      transparent 48%
+    ),
+    linear-gradient(
+      var(--angle, 125deg),
+      rgba(255, 115, 179, 0.26) 0%,
+      rgba(255, 224, 130, 0.34) 24%,
+      rgba(110, 231, 183, 0.28) 48%,
+      rgba(96, 165, 250, 0.34) 72%,
+      rgba(196, 181, 253, 0.28) 100%
+    );
+  background-size: 160% 160%;
+}
+
+/* ---------- Internal SVG Animation Classes ---------- */
+.acesShine {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: shineSweep var(--shine-dur, 4.8s) cubic-bezier(0.35, 0, 0.25, 1)
+    infinite;
+  animation-delay: var(--shine-delay, 0s);
+  pointer-events: none;
+}
+
+.acesOrbit {
+  transform-origin: 100px 98px;
+  animation: orbitSpin 36s linear infinite;
+}
+
+.acesOrbitFast {
+  transform-origin: 100px 98px;
+  animation: orbitSpin 18s linear infinite;
+}
+
+.acesDash {
+  animation: dashOrbit 14s linear infinite;
+}
+
+.acesPulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: verifyPulse 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-delay: var(--shine-delay, 0s);
+}
+
+.acesTwinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: twinkle var(--tw-dur, 2.6s) ease-in-out infinite;
+  animation-delay: var(--tw-delay, 0s);
+}
+
+.acesScan {
+  animation: scanBeam 3.2s ease-in-out infinite;
+  animation-delay: var(--shine-delay, 0s);
+}
+
+/* ---------- Emblem Micro-Animation Classes ---------- */
+.emEcg {
+  stroke-dasharray: 54;
+  animation: emEcg 2.6s ease-in-out infinite;
+}
+
+.emScan {
+  animation: emScan 3s ease-in-out infinite;
+}
+
+.emBracket {
+  transform-origin: 24px 24px;
+  animation: emBracket 2.8s ease-in-out infinite;
+}
+
+.emEq1 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: emEq 1.15s ease-in-out infinite;
+}
+
+.emEq2 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: emEq 1.4s ease-in-out 0.18s infinite;
+}
+
+.emEq3 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: emEq 0.98s ease-in-out 0.32s infinite;
+}
+
+.emEq4 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: emEq 1.32s ease-in-out 0.12s infinite;
+}
+
+.emEq5 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: emEq 1.18s ease-in-out 0.44s infinite;
+}
+
+.emReticle {
+  transform-origin: 24px 24px;
+  animation: emReticle 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.emBalance {
+  transform-origin: 24px 13px;
+  animation: emBalance 4.2s ease-in-out infinite;
+}
+
+.emLift {
+  animation: emLift 2.8s ease-in-out infinite;
+}
+
+.emLoupe {
+  animation: emLoupe 4s ease-in-out infinite;
+}
+
+.emWaveRing {
+  animation: emWave 2.2s ease-in-out infinite;
+}
+
+.emWaveRing2 {
+  animation: emWave 2.2s ease-in-out 0.55s infinite;
+}
+
+.emGripL {
+  transform-origin: 28px 16px;
+  animation: emGripL 3.2s ease-in-out infinite;
+}
+
+.emGripR {
+  transform-origin: 28px 16px;
+  animation: emGripR 3.2s ease-in-out infinite;
+}
+
+.emGlowNode {
+  animation: emGlow 2.2s ease-in-out infinite;
+}
+
+/* ---------- Compact Token LOD ---------- */
+.tokenWrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tokenWrap:hover {
+  transform: translateY(-2px) scale(1.06);
+}
+
+.tokenWrap svg {
+  display: block;
+  overflow: visible;
+}
+
+.tokenShine {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: shineSweep 5.2s ease-in-out infinite;
+  animation-delay: var(--shine-delay, 0s);
+}
+
+.tokenWrap:hover .tokenShine {
+  animation-duration: 1.6s;
+}
+
+/* ---------- Inline Pill LOD ---------- */
+.pill {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 5px 11px 5px 6px;
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.62),
+    transparent
+  );
+  transform: translateX(-140%) skewX(-22deg);
+  pointer-events: none;
+}
+
+.pill:hover {
+  transform: translateY(-1px);
+}
+
+.pill:hover::after {
+  animation: pillSweep 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pillTier {
+  opacity: 0.74;
+  font-weight: 500;
+}
+
+/* ---------- Unlock Burst Choreography ---------- */
+.unlockBurst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.unlockRing {
+  position: absolute;
+  width: 164px;
+  height: 164px;
+  border-radius: 999px;
+  border: 2px solid var(--burst-color, #2f7bff);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.unlockDot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--burst-color, #f6d57a);
+  box-shadow: 0 0 10px var(--burst-color, #f6d57a);
+  opacity: 0;
+}
+
+.isUnlocking .foilWrap {
+  animation: unlockFlip 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.isUnlocking .acesStamp {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: stampPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.52s both;
+}
+
+.isUnlocking .unlockRing {
+  animation: unlockFlash 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
+}
+
+.isUnlocking .unlockDot {
+  animation: burstDot 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.18s forwards;
+}
+
+/* ---------- Reduced Motion Compliance ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .acesShine,
+  .acesOrbit,
+  .acesOrbitFast,
+  .acesDash,
+  .acesPulse,
+  .acesTwinkle,
+  .acesScan,
+  .tokenShine,
+  .foilWrap,
+  .unlockRing,
+  .unlockDot,
+  .emEcg,
+  .emScan,
+  .emBracket,
+  .emEq1,
+  .emEq2,
+  .emEq3,
+  .emEq4,
+  .emEq5,
+  .emReticle,
+  .emBalance,
+  .emLift,
+  .emLoupe,
+  .emWaveRing,
+  .emWaveRing2,
+  .emGripL,
+  .emGripR,
+  .emGlowNode,
+  .pill:hover::after {
+    animation: none !important;
+  }
+
+  .acesShine,
+  .tokenShine,
+  .acesPulse,
+  .acesScan,
+  .glare {
+    opacity: 0 !important;
+  }
+
+  .foilWrap {
+    transform: none !important;
+  }
+
+  .emEcg {
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+  }
+}

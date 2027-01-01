@@ -12,6 +12,11 @@ import { ArrowLeft } from "lucide-react";
 import { safeReturnPath } from "@/lib/return-path";
 import { CalibrationWorkspace } from "@/components/calibration-workspace";
 import { SetupNotice } from "@/components/setup-notice";
+import { VerificationBadge } from "@/components/verification-badge";
+import {
+  mapCalibrationDomainToBadgeId,
+  qualityTierToBadgeTier,
+} from "@/lib/verification-badges";
 
 export const metadata = { title: "Assessments" };
 
@@ -99,14 +104,23 @@ export default async function Page({
           </p>
         </div>
         {initialProfile && (
-          <div className="calibration-status-pill">
-            <span className={`status-badge tier-${initialProfile.qualityTier}`}>
-              {QUALITY_TIER_LABELS[initialProfile.qualityTier]}
-            </span>
-            <small>
-              {CALIBRATION_EXAMS[initialProfile.primaryDomain].shortTitle} ·{" "}
-              {SHIFT_LABELS[initialProfile.shiftAvailability]}
-            </small>
+          <div className="flex items-center gap-3">
+            <VerificationBadge
+              variant="token"
+              kind="domain"
+              id={mapCalibrationDomainToBadgeId(initialProfile.primaryDomain)}
+              tier={qualityTierToBadgeTier(initialProfile.qualityTier)}
+              size={54}
+            />
+            <div className="calibration-status-pill">
+              <span className={`status-badge tier-${initialProfile.qualityTier}`}>
+                {QUALITY_TIER_LABELS[initialProfile.qualityTier]}
+              </span>
+              <small>
+                {CALIBRATION_EXAMS[initialProfile.primaryDomain].shortTitle} ·{" "}
+                {SHIFT_LABELS[initialProfile.shiftAvailability]}
+              </small>
+            </div>
           </div>
         )}
       </div>

@@ -27,6 +27,11 @@ import {
   type QualityTier,
   type ShiftAvailability,
 } from "@/lib/calibration-catalog";
+import { VerificationBadge } from "./verification-badge";
+import {
+  mapCalibrationDomainToBadgeId,
+  qualityTierToBadgeTier,
+} from "@/lib/verification-badges";
 
 export interface ApplicantSpecialistProfile {
   id: string;
@@ -230,12 +235,26 @@ export function CalibrationWorkspace({
           <div className="calibration-result-head">
             <div className="calibration-result-title">
               {lastResult.status === "passed" ? (
-                <CheckCircle2 size={22} aria-hidden="true" />
+                <VerificationBadge
+                  variant="hero"
+                  kind="domain"
+                  id={mapCalibrationDomainToBadgeId(domain)}
+                  tier={qualityTierToBadgeTier(lastResult.qualityTier)}
+                  size={132}
+                  unlocking={true}
+                />
               ) : (
                 <Award size={22} aria-hidden="true" />
               )}
               <div>
                 <h2>
+                  {lastResult.status === "passed" ? (
+                    <CheckCircle2
+                      size={18}
+                      className="inline mr-1.5 align-[-3px]"
+                      aria-hidden="true"
+                    />
+                  ) : null}
                   Score: {lastResult.objectiveScore}/{lastResult.maxScore} (
                   {lastResult.correctCount}/{lastResult.totalQuestions} correct)
                 </h2>
@@ -283,9 +302,18 @@ export function CalibrationWorkspace({
         </div>
 
         <div className="calibration-domain-grid" role="tablist">
-          {CALIBRATION_DOMAINS.map((key) => {
+          {CALIBRATION_DOMAINS.map((key, idx) => {
             const item = CALIBRATION_EXAMS[key];
             const selected = key === domain;
+            const passedThisDomain = attempts.some(
+              (a) => a.domain === key && a.status === "passed",
+            );
+            const cardBadgeTier =
+              profile?.primaryDomain === key && profile.qualityTier !== "applicant"
+                ? qualityTierToBadgeTier(profile.qualityTier)
+                : passedThisDomain
+                  ? "calibrated"
+                  : "locked";
             return (
               <button
                 key={key}
@@ -296,7 +324,17 @@ export function CalibrationWorkspace({
                 className={`calibration-domain-card ${selected ? "selected" : ""}`}
               >
                 <div className="calibration-domain-top">
-                  <span className="eyebrow">{item.practiceCode}</span>
+                  <div className="flex items-center gap-2.5">
+                    <VerificationBadge
+                      variant="token"
+                      kind="domain"
+                      id={mapCalibrationDomainToBadgeId(key)}
+                      tier={cardBadgeTier}
+                      size={46}
+                      delayIndex={idx}
+                    />
+                    <span className="eyebrow">{item.practiceCode}</span>
+                  </div>
                   {selected && (
                     <span className="status-badge">Active exam</span>
                   )}

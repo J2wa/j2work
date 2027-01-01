@@ -27,6 +27,11 @@ import {
   type ShiftAvailability,
 } from "@/lib/calibration-catalog";
 import type { SpecialistBenchRow } from "@/lib/admin-specialists";
+import { VerificationBadge } from "./verification-badge";
+import {
+  mapCalibrationDomainToBadgeId,
+  qualityTierToBadgeTier,
+} from "@/lib/verification-badges";
 
 function formatManilaDate(iso: string) {
   return new Date(iso).toLocaleString("en-PH", {
@@ -415,20 +420,31 @@ export function AdminSpecialistsBench({
           >
             <div className="bench-card-header">
               <div className="bench-card-identity">
-                <div className="bench-card-name-row">
-                  <strong>{s.applicantName}</strong>
-                  <span className={`status-badge tier-${s.qualityTier}`}>
-                    {QUALITY_TIER_LABELS[s.qualityTier]}
-                  </span>
-                  {s.podReady && (
-                    <span className="status-badge shortlisted">Pod-Ready</span>
-                  )}
+                <div className="flex items-center gap-3">
+                  <VerificationBadge
+                    variant="token"
+                    kind="domain"
+                    id={mapCalibrationDomainToBadgeId(s.primaryDomain)}
+                    tier={qualityTierToBadgeTier(s.qualityTier)}
+                    size={44}
+                  />
+                  <div className="min-w-0">
+                    <div className="bench-card-name-row">
+                      <strong>{s.applicantName}</strong>
+                      <span className={`status-badge tier-${s.qualityTier}`}>
+                        {QUALITY_TIER_LABELS[s.qualityTier]}
+                      </span>
+                      {s.podReady && (
+                        <span className="status-badge shortlisted">Pod-Ready</span>
+                      )}
+                    </div>
+                    <span className="bench-card-sub">
+                      {s.applicantEmail}
+                      {s.credentialType ? ` · ${s.credentialType}` : ""}
+                      {s.hasResume ? " · Resume on file" : ""}
+                    </span>
+                  </div>
                 </div>
-                <span className="bench-card-sub">
-                  {s.applicantEmail}
-                  {s.credentialType ? ` · ${s.credentialType}` : ""}
-                  {s.hasResume ? " · Resume on file" : ""}
-                </span>
               </div>
 
               <div className="bench-card-metrics">

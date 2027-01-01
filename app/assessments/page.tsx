@@ -9,6 +9,8 @@ import {
   QUALITY_TIER_LABELS,
   getPublicCalibrationExam,
 } from "@/lib/calibration-catalog";
+import { VerificationBadge } from "@/components/verification-badge";
+import { mapCalibrationDomainToBadgeId } from "@/lib/verification-badges";
 import styles from "../roles-footer.module.css";
 
 export const metadata = {
@@ -76,10 +78,19 @@ export default async function AssessmentsPage() {
             const preview = exam.questions[0];
             return (
               <article className={styles.trackCard} key={exam.domain}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className={styles.trackMeta}>
-                    {exam.practiceCode} · ~{exam.estimatedMinutes} min
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <VerificationBadge
+                      variant="token"
+                      kind="domain"
+                      id={mapCalibrationDomainToBadgeId(exam.domain)}
+                      tier="verified_specialist"
+                      size={56}
+                    />
+                    <span className={styles.trackMeta}>
+                      {exam.practiceCode} · ~{exam.estimatedMinutes} min
+                    </span>
+                  </div>
                   <span className="status-badge">Pass ≥{exam.passingScore}%</span>
                 </div>
                 <h2>{exam.title}</h2>
