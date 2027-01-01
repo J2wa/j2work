@@ -1,18 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { requireApplicant } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { user as applicantTable } from "@/lib/db/schema";
+import { domainExpertProofs, user as applicantTable } from "@/lib/db/schema";
 import { parseStringListJson, resolveConsentState } from "@/lib/consent";
 import { isRecruiterResolutionEnabled, isUnifiedRecruitmentEnabled } from "@/lib/p3-flags";
 import { pilot } from "@/lib/p5-local";
 import { query, recruiter } from "@/lib/p5-bench";
+import { talentCard } from "@/lib/talent-card";
 import { Brand, Footer } from "@/components/brand";
 import { PortalNav } from "@/components/portal-nav";
 import { AdminNav } from "@/components/admin-nav";
 import { SessionRefresh } from "@/components/session-refresh";
+import { SignOutButton } from "@/components/sign-out-button";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Talent } from "@/components/p5-talent";
 
 export const dynamic = "force-dynamic";
@@ -105,31 +108,50 @@ export default async function Page() {
     };
   }
 
+  let pendingCount = 0;
+  let pendingProofsCount = 0;
+  try {
+    if (isStaff) {
+      const [row] = await db()
+        .select({ total: count() })
+        .from(domainExpertProofs)
+        .where(eq(domainExpertProofs.status, "pending"));
+      pendingProofsCount = Number(row?.total ?? 0);
+    } else {
+      const card = await talentCard(sessionUser.id);
+      pendingCount = (card?.assessments.length ?? 0) + (card?.invited.length ?? 0);
+    }
+  } catch {
+    // Fallback counts remain 0 when optional metadata queries fail.
+  }
+
   return (
     <>
       <SessionRefresh />
-      <header className="site-header">
-        <div className="shell header-row">
+      <header className="site-header site-header-portal">
+        <div className="shell portal-header-row">
           <Brand />
           {isStaff ? (
-            <Link href="/admin" className="button small secondary">
-              Admin dashboard <ArrowUpRight size={15} aria-hidden="true" />
-            </Link>
-          ) : null}
-        </div>
-      </header>
-      <div className="portal-subnav-bar">
-        <div className="shell">
-          {isStaff ? (
             <AdminNav
+              inline
               talentEnabled
               recruiterResolutionEnabled={isRecruiterResolutionEnabled()}
+              pendingProofsCount={pendingProofsCount}
             />
           ) : (
-            <PortalNav />
+            <PortalNav inline pendingCount={pendingCount} />
           )}
+          <div className="portal-header-tools">
+            <ThemeToggle compact />
+            {isStaff ? (
+              <Link href="/admin" className="portal-tool-link">
+                Admin <ArrowUpRight size={14} aria-hidden="true" />
+              </Link>
+            ) : null}
+            <SignOutButton compact />
+          </div>
         </div>
-      </div>
+      </header>
       <main id="main" className="shell portal-main">
         <Talent
           staff={isStaff}

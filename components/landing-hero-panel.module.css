@@ -807,7 +807,7 @@
   color: #53647e;
 }
 
-/* Keep the kinetic V3 badges panel a rich Royal Obsidian jewel-box in Light Mode */
+/* Keep the kinetic verification badges panel a rich Royal Obsidian jewel-box in Light Mode */
 :global(html[data-theme="light"]) .panel {
   border-color: rgba(10, 53, 148, 0.28);
   background: linear-gradient(165deg, #07142e 0%, #0a245c 100%);

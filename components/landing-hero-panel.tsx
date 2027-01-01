@@ -335,7 +335,7 @@ export function LandingHeroPanel({
               Live Verification Credentials
             </span>
             <span className={styles.panelCount}>
-              {tracks.length} domain tracks · V3 sculpted
+              {tracks.length} live domain tracks
             </span>
           </div>
 

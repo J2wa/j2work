@@ -6,14 +6,18 @@ import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { SignOutButton } from "./sign-out-button";
 
-type NavItem = { href: string; label: string; description?: string };
+type NavItem = { href: string; label: string; description?: string; badge?: number };
 
 export function AdminNav({
   talentEnabled = false,
   recruiterResolutionEnabled = false,
+  pendingProofsCount = 0,
+  inline = false,
 }: {
   talentEnabled?: boolean;
   recruiterResolutionEnabled?: boolean;
+  pendingProofsCount?: number;
+  inline?: boolean;
 }) {
   const path = usePathname();
   const [openMenu, setOpenMenu] = useState<"talent" | "outreach" | null>(null);
@@ -26,6 +30,12 @@ export function AdminNav({
   ];
 
   const talentItems: NavItem[] = [
+    {
+      href: "/admin/specialists?view=proofs",
+      label: "Domain proofs",
+      description: "Review applicant photos and Medical/Legal credentials",
+      badge: pendingProofsCount,
+    },
     {
       href: "/admin/verification",
       label: "Verification center",
@@ -78,7 +88,10 @@ export function AdminNav({
       : []),
   ];
 
-  const talentActive = talentItems.some((item) => path === item.href);
+  const talentActive = talentItems.some((item) => {
+    const base = item.href.split("?")[0];
+    return path === base;
+  });
   const outreachActive = outreachItems.some((item) => path === item.href);
 
   useEffect(() => {
@@ -99,41 +112,105 @@ export function AdminNav({
     };
   }, [openMenu]);
 
-  return (
-    <div className="portal-nav-wrap" ref={navRef}>
-      <nav className="portal-nav admin-nav-grouped" aria-label="Administration">
-        {primaryItems.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={path === item.href ? "active" : ""}
-            aria-current={path === item.href ? "page" : undefined}
-            onClick={() => setOpenMenu(null)}
-          >
-            {item.label}
-          </Link>
-        ))}
+  const navContent = (
+    <nav
+      className={`portal-nav admin-nav-grouped${inline ? " portal-nav-inline" : ""}`}
+      aria-label="Administration"
+    >
+      {primaryItems.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          className={path === item.href ? "active" : ""}
+          aria-current={path === item.href ? "page" : undefined}
+          onClick={() => setOpenMenu(null)}
+        >
+          {item.label}
+        </Link>
+      ))}
 
+      <div className="admin-nav-group">
+        <button
+          type="button"
+          className={`admin-nav-trigger${talentActive ? " active" : ""}`}
+          aria-haspopup="menu"
+          aria-expanded={openMenu === "talent"}
+          onClick={() =>
+            setOpenMenu((current) => (current === "talent" ? null : "talent"))
+          }
+        >
+          <span>Talent</span>
+          {pendingProofsCount > 0 ? (
+            <span
+              className="nav-count-pill nav-count-pill-warn"
+              aria-label={`${pendingProofsCount} pending domain proofs`}
+            >
+              {pendingProofsCount}
+            </span>
+          ) : null}
+          <ChevronDown
+            size={15}
+            aria-hidden="true"
+            className={openMenu === "talent" ? "rotate-180" : undefined}
+          />
+        </button>
+        {openMenu === "talent" && (
+          <div className="admin-nav-dropdown" role="menu" aria-label="Talent destinations">
+            {talentItems.map((item) => {
+              const base = item.href.split("?")[0];
+              const isItemActive = path === base && !item.href.includes("?");
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  role="menuitem"
+                  className={isItemActive ? "active" : ""}
+                  aria-current={isItemActive ? "page" : undefined}
+                  onClick={() => setOpenMenu(null)}
+                >
+                  <strong className="flex items-center justify-between gap-2">
+                    <span>{item.label}</span>
+                    {item.badge && item.badge > 0 ? (
+                      <span className="nav-count-pill nav-count-pill-warn">
+                        {item.badge}
+                      </span>
+                    ) : null}
+                  </strong>
+                  {item.description && <span>{item.description}</span>}
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {outreachItems.length > 0 && (
         <div className="admin-nav-group">
           <button
             type="button"
-            className={`admin-nav-trigger${talentActive ? " active" : ""}`}
+            className={`admin-nav-trigger${outreachActive ? " active" : ""}`}
             aria-haspopup="menu"
-            aria-expanded={openMenu === "talent"}
+            aria-expanded={openMenu === "outreach"}
             onClick={() =>
-              setOpenMenu((current) => (current === "talent" ? null : "talent"))
+              setOpenMenu((current) =>
+                current === "outreach" ? null : "outreach",
+              )
             }
           >
-            Talent{" "}
+            Outreach{" "}
             <ChevronDown
               size={15}
               aria-hidden="true"
-              className={openMenu === "talent" ? "rotate-180" : undefined}
+              className={openMenu === "outreach" ? "rotate-180" : undefined}
             />
           </button>
-          {openMenu === "talent" && (
-            <div className="admin-nav-dropdown" role="menu" aria-label="Talent destinations">
-              {talentItems.map((item) => (
+          {openMenu === "outreach" && (
+            <div
+              className="admin-nav-dropdown"
+              role="menu"
+              aria-label="Outreach destinations"
+            >
+              {outreachItems.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
@@ -149,60 +226,30 @@ export function AdminNav({
             </div>
           )}
         </div>
+      )}
 
-        {outreachItems.length > 0 && (
-          <div className="admin-nav-group">
-            <button
-              type="button"
-              className={`admin-nav-trigger${outreachActive ? " active" : ""}`}
-              aria-haspopup="menu"
-              aria-expanded={openMenu === "outreach"}
-              onClick={() =>
-                setOpenMenu((current) =>
-                  current === "outreach" ? null : "outreach",
-                )
-              }
-            >
-              Outreach{" "}
-              <ChevronDown
-                size={15}
-                aria-hidden="true"
-                className={openMenu === "outreach" ? "rotate-180" : undefined}
-              />
-            </button>
-            {openMenu === "outreach" && (
-              <div
-                className="admin-nav-dropdown"
-                role="menu"
-                aria-label="Outreach destinations"
-              >
-                {outreachItems.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    role="menuitem"
-                    className={path === item.href ? "active" : ""}
-                    aria-current={path === item.href ? "page" : undefined}
-                    onClick={() => setOpenMenu(null)}
-                  >
-                    <strong>{item.label}</strong>
-                    {item.description && <span>{item.description}</span>}
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+      <Link
+        href="/admin/settings"
+        className={path === "/admin/settings" ? "active" : ""}
+        aria-current={path === "/admin/settings" ? "page" : undefined}
+        onClick={() => setOpenMenu(null)}
+      >
+        Settings
+      </Link>
+    </nav>
+  );
 
-        <Link
-          href="/admin/settings"
-          className={path === "/admin/settings" ? "active" : ""}
-          aria-current={path === "/admin/settings" ? "page" : undefined}
-          onClick={() => setOpenMenu(null)}
-        >
-          Settings
-        </Link>
-      </nav>
+  if (inline) {
+    return (
+      <div className="admin-nav-inline-host" ref={navRef}>
+        {navContent}
+      </div>
+    );
+  }
+
+  return (
+    <div className="portal-nav-wrap" ref={navRef}>
+      {navContent}
       <SignOutButton />
     </div>
   );

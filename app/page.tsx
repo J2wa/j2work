@@ -68,9 +68,9 @@ const verificationSteps = [
   {
     code: "03 BADGE",
     icon: Award,
-    title: "Calibrate & earn V3 tier",
+    title: "Calibrate & earn badges",
     description:
-      "Pass ≥ 80% to promote immediately to Calibrated with animated V3 credentials displayed on your ACES profile.",
+      "Pass ≥ 80% to promote immediately to Calibrated with verified credentials displayed on your ACES profile.",
   },
   {
     code: "04 DEPLOY",

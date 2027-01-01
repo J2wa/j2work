@@ -12,6 +12,7 @@ import {
   ArrowUpRight,
   Briefcase,
   Calendar,
+  ChevronRight,
   Clock,
   Languages,
   MapPin,
@@ -302,8 +303,18 @@ export default async function Page({
         jobId={job.id}
         flowType={job.intakeForm ? "project" : "standard"}
       />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <BackToRolesLink />
+      <div className="role-breadcrumb-row">
+        <nav className="role-breadcrumb" aria-label="Breadcrumb">
+          <BackToRolesLink />
+          <ChevronRight size={14} className="role-breadcrumb-sep" aria-hidden="true" />
+          <span className="role-breadcrumb-dept">
+            {formatRoleLabel(job.department)}
+          </span>
+          <ChevronRight size={14} className="role-breadcrumb-sep" aria-hidden="true" />
+          <span className="role-breadcrumb-current" aria-current="page">
+            {job.title}
+          </span>
+        </nav>
         <ShareRoleButton />
       </div>
       <div className="role-layout">
@@ -440,6 +451,70 @@ export default async function Page({
           </div>
         </article>
 
+        <div className="role-sticky-rail">
+          <section className="role-spec-card" aria-label="Role snapshot">
+            <div className="role-spec-head">
+              <RoleHourlyRates job={job} />
+              {job.isUrgent ? (
+                <span className="urgent-badge">
+                  <Zap size={12} aria-hidden="true" /> Urgent
+                </span>
+              ) : null}
+            </div>
+            <dl className="role-spec-grid">
+              <div>
+                <dt>Location</dt>
+                <dd>{cleanLocation}</dd>
+              </div>
+              <div>
+                <dt>Format</dt>
+                <dd>{roleType}</dd>
+              </div>
+              {languageSummary ? (
+                <div>
+                  <dt>Languages</dt>
+                  <dd>{languageSummary}</dd>
+                </div>
+              ) : null}
+              <div>
+                <dt>Deadline</dt>
+                <dd>{job.intakeForm?.deadline || "Open until filled"}</dd>
+              </div>
+            </dl>
+            <div className="role-spec-gate">
+              <span className="text-muted font-medium">Readiness</span>
+              {existingReceipt ? (
+                <span className="status-badge shortlisted">Applied</span>
+              ) : verification ? (
+                <span className="status-badge attempt-needs_review">
+                  Voice verification required
+                </span>
+              ) : gate ? (
+                <span className="status-badge attempt-needs_review">
+                  Language test required
+                </span>
+              ) : assessmentTrack && assessmentPassed ? (
+                <span className="status-badge shortlisted">
+                  Assessment passed
+                </span>
+              ) : assessmentTrack && !assessmentPassed ? (
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="status-badge attempt-needs_review">
+                    Calibration required
+                  </span>
+                  <Link
+                    href={`/calibration?domain=${encodeURIComponent(assessmentTrack)}`}
+                    className="text-link text-xs"
+                  >
+                    Unlock
+                  </Link>
+                </span>
+              ) : (
+                <span className="status-badge shortlisted">Direct apply</span>
+              )}
+            </div>
+          </section>
+
         {existingReceipt ? (
           <aside id="apply-panel" className="apply-panel">
             <ApplicationReceipt
@@ -536,6 +611,7 @@ export default async function Page({
             </div>
           </aside>
         )}
+        </div>
       </div>
 
       {!existingReceipt && (

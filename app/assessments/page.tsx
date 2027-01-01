@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ShieldCheck, Zap } from "lucide-react";
 import { Footer, PublicHeader } from "@/components/brand";
 import { SessionRefresh } from "@/components/session-refresh";
 import { getSession } from "@/lib/auth";
+import { isDomainProofRequired } from "@/lib/assessment-gates";
 import {
   CALIBRATION_DOMAINS,
   QUALITY_TIERS,
@@ -73,9 +74,30 @@ export default async function AssessmentsPage() {
           ))}
         </div>
 
+        <div
+          className="mb-6 rounded-xl border border-[var(--line)] bg-[var(--paper)] px-4 py-3 text-sm text-[var(--ink-secondary)] flex flex-wrap items-center gap-x-6 gap-y-2"
+          role="note"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck size={15} className="text-[var(--warning)] shrink-0" aria-hidden="true" />
+            <span>
+              <strong className="text-[var(--ink)]">Medical &amp; Legal:</strong>{" "}
+              Encrypted photo once + manual admin proof review (~24–48h)
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Zap size={15} className="text-[var(--success)] shrink-0" aria-hidden="true" />
+            <span>
+              <strong className="text-[var(--ink)]">Multimodal QA &amp; Speech/VLA:</strong>{" "}
+              Encrypted photo once + unlock immediately
+            </span>
+          </span>
+        </div>
+
         <div className={styles.trackGrid}>
           {calibrationTracks.map((exam) => {
             const preview = exam.questions[0];
+            const needsProof = isDomainProofRequired(exam.domain);
             return (
               <article className={styles.trackCard} key={exam.domain}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -91,7 +113,24 @@ export default async function AssessmentsPage() {
                       {exam.practiceCode} · ~{exam.estimatedMinutes} min
                     </span>
                   </div>
-                  <span className="status-badge">Pass ≥{exam.passingScore}%</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`status-badge inline-flex items-center gap-1 ${
+                        needsProof ? "attempt-needs_review" : "shortlisted"
+                      }`}
+                    >
+                      {needsProof ? (
+                        <>
+                          <ShieldCheck size={12} aria-hidden="true" /> Admin proof review
+                        </>
+                      ) : (
+                        <>
+                          <Zap size={12} aria-hidden="true" /> Instant skill track
+                        </>
+                      )}
+                    </span>
+                    <span className="status-badge">Pass ≥{exam.passingScore}%</span>
+                  </div>
                 </div>
                 <h2>{exam.title}</h2>
                 <p>{exam.summary}</p>

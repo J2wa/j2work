@@ -2,12 +2,14 @@ import Link from "next/link";
 import { desc, eq, inArray } from "drizzle-orm";
 import { ArrowUpRight, CalendarClock, CheckCircle2, FileText, Files } from "lucide-react";
 import { ApplicationConsent } from "@/components/application-consent";
+import { ApplicationMilestoneRail } from "@/components/application-milestone-rail";
 import { Answers } from "@/components/intake-fields";
 import { ApplicantEmailHistory } from "@/components/applicant-email-history";
 import {
   describeApplicationStatus,
   describeWorkzoneTransition,
 } from "@/lib/applicant-portal";
+import { buildApplicationMilestones } from "@/lib/application-milestones";
 import { sentApplicantEmailsByApplication } from "@/lib/applicant-email-history";
 import { getActivityByApplications } from "@/lib/application-activity";
 import { requireApplicant } from "@/lib/auth";
@@ -350,6 +352,15 @@ export default async function Page({
                       {formatCleanLocation(a.location, a.remote)} — {a.summary}
                     </p>
                   ) : null}
+
+                  <ApplicationMilestoneRail
+                    steps={buildApplicationMilestones({
+                      status: a.status,
+                      submittedAtIso: a.date.toISOString(),
+                      onboarding: appOnboarding,
+                      timeline: described.timeline,
+                    })}
+                  />
 
                   <div className="application-status-summary">
                     <p className="m-0">{described.explanation}</p>
