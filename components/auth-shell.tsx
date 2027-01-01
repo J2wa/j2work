@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Brand, Footer } from "./brand";
+import { ThemeToggle } from "./theme-toggle";
 
 export function AuthShell({
   children,
@@ -13,9 +14,12 @@ export function AuthShell({
     <div className="auth-page-bg">
       <header className="shell auth-header">
         <Brand />
-        <Link href="/careers" className="text-link role-back">
-          <ArrowLeft size={15} aria-hidden="true" /> Open roles
-        </Link>
+        <div className="header-actions-group">
+          <ThemeToggle />
+          <Link href="/careers" className="text-link role-back">
+            <ArrowLeft size={15} aria-hidden="true" /> Open roles
+          </Link>
+        </div>
       </header>
       <main id="main" className={`auth-main ${wide ? "auth-main-wide" : ""}`}>
         <section className="auth-panel">{children}</section>

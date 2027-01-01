@@ -2,7 +2,7 @@
   width: min(100%, 1020px);
   margin: 0 auto 48px;
   overflow-wrap: anywhere;
-  color: var(--foreground, #12294d);
+  color: var(--ink);
   line-height: 1.5;
 }
 .root :is(fieldset, form, div, section, label) {
@@ -20,23 +20,26 @@
   font-size: clamp(1.7rem, 5vw, 2.65rem);
   line-height: 1.16;
   letter-spacing: -0.035em;
+  color: var(--ink);
 }
 .root h2 {
   font-size: 1.35rem;
   font-weight: 700;
+  color: var(--ink);
 }
 .root h3 {
   font-size: 1.06rem;
   font-weight: 650;
+  color: var(--ink);
 }
 .root p {
-  color: #425777;
+  color: var(--ink-secondary);
   white-space: pre-line;
 }
 .root small {
   display: block;
   font-size: 0.89rem;
-  color: #526581;
+  color: var(--muted);
 }
 .head {
   padding-block: 12px 24px;
@@ -54,13 +57,13 @@
 }
 .box,
 .inset {
-  background: white;
-  border: 1px solid #d9e2f2;
+  background: var(--paper);
+  border: 1px solid var(--line);
   border-radius: 18px;
   padding: clamp(16px, 3vw, 26px);
 }
 .inset {
-  background: #f3f7fd;
+  background: var(--surface);
   padding: 16px;
   gap: 10px;
   border-radius: 12px;
@@ -74,7 +77,7 @@
 }
 .line {
   justify-content: space-between;
-  border-top: 1px solid #e0e8f4;
+  border-top: 1px solid var(--line);
   padding-top: 14px;
 }
 .line > div:first-child {
@@ -93,12 +96,12 @@
 .stats strong {
   font-size: 1.7rem;
   line-height: 1.1;
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 .root :is(button, a, summary) {
   display: inline-flex;
   align-items: center;
-  color: var(--primary);
+  color: var(--primary-ink);
   min-height: 44px;
   font-size: 0.97rem;
   font-weight: 650;
@@ -110,19 +113,20 @@
   padding-block: 10px;
 }
 .root button {
-  background: white;
-  border: 1px solid #c8d6eb;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
   padding: 10px 16px;
   border-radius: 12px;
   justify-content: center;
   max-width: 100%;
 }
 .root button:hover {
-  background: #eef5ff;
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
 }
 .root button.primary,
 .root button[aria-pressed="true"] {
-  color: white;
+  color: var(--btn-text, #ffffff);
   background: var(--primary);
   border-color: var(--primary);
 }
@@ -134,6 +138,7 @@
 .root legend {
   font-weight: 600;
   font-size: 0.94rem;
+  color: var(--ink);
 }
 .root label {
   display: flex;
@@ -148,14 +153,14 @@
   cursor: pointer;
 }
 .root :is(input:not([type="checkbox"]), textarea, select) {
-  background: #fff;
-  color: #12294d;
+  background: var(--paper);
+  color: var(--ink);
   font-size: 16px;
   font-weight: 400;
   width: 100%;
   min-width: 0;
   min-height: 46px;
-  border: 1px solid #bacbe1;
+  border: 1px solid var(--line-strong);
   border-radius: 10px;
   padding: 10px;
 }
@@ -173,30 +178,33 @@
   width: 100%;
 }
 .root :focus-visible {
-  outline: 3px solid #4281db;
+  outline: 3px solid var(--primary);
   outline-offset: 2px;
 }
 .ok,
 .tag {
   padding: 5px 10px;
-  background: #eef3fb;
-  color: #284c87;
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+  border: 1px solid var(--primary-border);
   border-radius: 10px;
   font-weight: 600;
   font-size: 0.86rem;
 }
 .ok {
-  background: #dcf6eb;
-  color: #0b6147;
+  background: var(--success-bg);
+  color: var(--success);
+  border-color: var(--success-border);
 }
 .root .notice {
   position: fixed;
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  background: #092957;
-  color: #fff;
-  box-shadow: 0 4px 30px #081f5333;
+  background: #0a245c;
+  color: #ffffff;
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  box-shadow: 0 12px 32px rgba(2, 6, 18, 0.42);
   z-index: 1000;
   border-radius: 14px;
   display: flex;

@@ -227,10 +227,10 @@ export function DomainProofPanel({
 
       {proof?.status === "pending" ? (
         <div
-          className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-sm text-amber-950 flex items-start gap-2.5"
+          className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3.5 text-sm text-[var(--ink)] flex items-start gap-2.5"
           role="status"
         >
-          <Clock size={17} className="shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
+          <Clock size={17} className="shrink-0 mt-0.5 text-[var(--warning)]" aria-hidden="true" />
           <div>
             <strong>Awaiting manual admin review.</strong> Our specialist
             operations team is checking your submitted evidence. You can still
@@ -241,10 +241,10 @@ export function DomainProofPanel({
 
       {proof?.status === "needs_revision" || proof?.status === "rejected" ? (
         <div
-          className="rounded-xl border border-red-200 bg-red-50/70 p-3.5 text-sm text-red-950 flex items-start gap-2.5"
+          className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3.5 text-sm text-[var(--ink)] flex items-start gap-2.5"
           role="alert"
         >
-          <ShieldAlert size={17} className="shrink-0 mt-0.5 text-red-700" aria-hidden="true" />
+          <ShieldAlert size={17} className="shrink-0 mt-0.5 text-[var(--danger)]" aria-hidden="true" />
           <div>
             <strong>
               {proof.status === "needs_revision"
@@ -259,10 +259,10 @@ export function DomainProofPanel({
 
       {isApproved ? (
         <div
-          className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-sm text-emerald-950 flex items-start gap-2.5"
+          className="rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] p-3.5 text-sm text-[var(--ink)] flex items-start gap-2.5"
           role="status"
         >
-          <CheckCircle2 size={17} className="shrink-0 mt-0.5 text-emerald-700" aria-hidden="true" />
+          <CheckCircle2 size={17} className="shrink-0 mt-0.5 text-[var(--success)]" aria-hidden="true" />
           <div>
             <strong>Proof approved.</strong> Your {exam.shortTitle} domain exam
             is unlocked below.
@@ -337,7 +337,7 @@ export function DomainProofPanel({
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm"
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <FileText size={16} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
+                      <FileText size={16} className="text-[var(--primary-ink)] shrink-0" aria-hidden="true" />
                       <span className="truncate font-medium">{f.fileName}</span>
                       <span className="text-xs text-muted shrink-0">
                         {formatBytes(f.sizeBytes)}
@@ -356,7 +356,7 @@ export function DomainProofPanel({
                         type="button"
                         disabled={removingId === f.id}
                         onClick={() => handleRemoveExisting(f.id)}
-                        className="text-xs font-semibold text-red-700 hover:underline inline-flex items-center gap-1"
+                        className="text-xs font-semibold text-[var(--danger)] hover:underline inline-flex items-center gap-1"
                       >
                         <Trash2 size={12} aria-hidden="true" />
                         {removingId === f.id ? "Removing…" : "Remove"}
@@ -372,7 +372,7 @@ export function DomainProofPanel({
                 {selectedFiles.map((f, idx) => (
                   <li
                     key={`${f.name}-${idx}`}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50/50 px-3 py-1.5 text-sm"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[var(--primary-border)] bg-[var(--primary-soft)] px-3 py-1.5 text-sm text-[var(--ink)]"
                   >
                     <span className="truncate">
                       Ready: <strong>{f.name}</strong> ({formatBytes(f.size)})

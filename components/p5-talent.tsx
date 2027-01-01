@@ -349,7 +349,7 @@ export function Talent({
   const body = (
     <>
       {message && (
-        <p role="status" className="break-all text-blue-800 font-medium">
+        <p role="status" className="break-all text-[var(--primary-ink)] font-medium">
           {message}
         </p>
       )}
@@ -499,8 +499,8 @@ export function Talent({
                 {m.available} h · Confirmed {formatManila(m.confirmed)}
               </p>
               {unifiedRecruitmentEnabled && (
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                  <small className="block font-semibold text-slate-600 mb-1">Workzone Account</small>
+                <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3">
+                  <small className="block font-semibold text-muted mb-1">Workzone Account</small>
                   <WorkzoneStatusBadge
                     item={wzByKey[m.id]}
                     loading={wzChecking}
@@ -581,7 +581,7 @@ export function Talent({
               {outreach.map((row) => (
                 <div
                   key={row.id}
-                  className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3"
+                  className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-3"
                 >
                   <div className="text-sm">
                     <strong>{row.applicantName || shortId(row.applicant)}</strong>{" "}
@@ -659,7 +659,7 @@ export function Talent({
               {receipts.map((rec) => (
                 <div
                   key={rec.receiptId}
-                  className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3"
+                  className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-3"
                 >
                   <div className="text-sm">
                     <strong>
@@ -791,7 +791,7 @@ export function Talent({
                       )}
                     </div>
                     {confirmDeclineId === offerId && (
-                      <div className="border border-amber-300 bg-amber-50 rounded-md p-3 grid gap-2">
+                      <div className="border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--ink)] rounded-md p-3 grid gap-2">
                         <p className="text-sm">
                           Decline version {version} for {project}? This decision
                           is recorded with a receipt.

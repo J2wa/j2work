@@ -1,36 +1,25 @@
 import { SiteAnalytics } from "@/components/site-analytics";
 import type { Metadata } from "next";
 import Script from "next/script";
-import {
-  Atkinson_Hyperlegible_Next,
-  Bricolage_Grotesque,
-  Instrument_Serif,
-  JetBrains_Mono,
-} from "next/font/google";
-import { Toaster } from "sonner";
+import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { EcosystemBar } from "@/components/brand";
 import { MotionEngine } from "@/components/motion-engine";
+import { ThemedToaster } from "@/components/theme-toggle";
 import "./globals.css";
 import "./intake.css";
 import "./ecosystem-frame.css";
 
-const bodyFont = Atkinson_Hyperlegible_Next({
+const interFont = Inter({
   subsets: ["latin"],
-  variable: "--font-atkinson",
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-inter",
   display: "swap",
   adjustFontFallback: false,
 });
-const headingFont = Bricolage_Grotesque({
+const jakartaFont = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-bricolage",
-  display: "swap",
-  adjustFontFallback: false,
-});
-const serifFont = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
-  variable: "--font-serif",
+  weight: ["500", "600", "700", "800"],
+  variable: "--font-jakarta",
   display: "swap",
   adjustFontFallback: false,
 });
@@ -41,6 +30,8 @@ const monoFont = JetBrains_Mono({
   display: "swap",
   adjustFontFallback: false,
 });
+
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("aces-theme");var m=t==="light"?"light":"dark";document.documentElement.dataset.theme=m;document.documentElement.style.colorScheme=m;}catch(e){document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark";}})();`;
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://careers.acesintelligence.xyz"),
@@ -82,8 +73,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${bodyFont.variable} ${headingFont.variable} ${serifFont.variable} ${monoFont.variable}`}
+      data-theme="dark"
+      suppressHydrationWarning
+      className={`${interFont.variable} ${jakartaFont.variable} ${monoFont.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>
         <a className="skip-link" href="#main">
           Skip to content
@@ -91,7 +87,7 @@ export default function RootLayout({
         <EcosystemBar />
         {children}
         <MotionEngine />
-        <Toaster position="bottom-right" richColors closeButton />
+        <ThemedToaster />
         <Script src="/aces-logo.js" strategy="afterInteractive" />
         <SiteAnalytics />
       </body>

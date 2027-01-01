@@ -699,3 +699,119 @@
     animation: none !important;
   }
 }
+
+/* ---------- Luminous Ceramic Light Mode ---------- */
+
+:global(html[data-theme="light"]) .hero {
+  border-bottom-color: #dfe7f2;
+  background:
+    radial-gradient(
+      760px 440px at 84% 18%,
+      rgba(47, 123, 255, 0.08),
+      transparent 64%
+    ),
+    radial-gradient(
+      520px 340px at 10% 90%,
+      rgba(10, 53, 148, 0.06),
+      transparent 65%
+    ),
+    #ffffff;
+}
+
+:global(html[data-theme="light"]) .kicker {
+  color: #0a3594;
+}
+
+:global(html[data-theme="light"]) .kicker::before {
+  background: #0a3594;
+}
+
+:global(html[data-theme="light"]) .headline {
+  color: #0b1528;
+}
+
+:global(html[data-theme="light"]) .lead {
+  color: #475569;
+}
+
+:global(html[data-theme="light"]) .searchIcon {
+  color: #64748b;
+}
+
+:global(html[data-theme="light"]) .searchInput {
+  border-color: #c7d3e4;
+  background: #ffffff;
+  color: #0b1528;
+}
+
+:global(html[data-theme="light"]) .searchInput::placeholder {
+  color: #64748b;
+}
+
+:global(html[data-theme="light"]) .searchInput:focus {
+  border-color: #0a3594;
+  box-shadow: 0 0 0 3px rgba(10, 53, 148, 0.14);
+  background: #ffffff;
+}
+
+:global(html[data-theme="light"]) .searchBtn {
+  border-color: #0a3594;
+  background: #0a3594;
+  color: #ffffff;
+}
+
+:global(html[data-theme="light"]) .searchBtn:hover {
+  border-color: #07276e;
+  background: #07276e;
+  box-shadow: 0 10px 24px -8px rgba(10, 53, 148, 0.35);
+}
+
+:global(html[data-theme="light"]) .quickLabel {
+  color: #64748b;
+}
+
+:global(html[data-theme="light"]) .quickChip {
+  border-color: #dfe7f2;
+  background: #f6f8fc;
+  color: #334155;
+}
+
+:global(html[data-theme="light"]) .quickChip:hover {
+  border-color: #0a3594;
+  background: #edf3fc;
+  color: #0a3594;
+}
+
+:global(html[data-theme="light"]) .heroLinkPrimary {
+  color: #0a3594;
+}
+
+:global(html[data-theme="light"]) .heroLinkPrimary:hover {
+  color: #07276e;
+}
+
+:global(html[data-theme="light"]) .heroLinkGhost {
+  border-color: #c7d3e4;
+  background: #ffffff;
+  color: #0b1528;
+}
+
+:global(html[data-theme="light"]) .heroLinkGhost:hover {
+  border-color: #0a3594;
+  background: #edf3fc;
+  color: #0a3594;
+}
+
+:global(html[data-theme="light"]) .specStrip {
+  border-top-color: #dfe7f2;
+  color: #53647e;
+}
+
+/* Keep the kinetic V3 badges panel a rich Royal Obsidian jewel-box in Light Mode */
+:global(html[data-theme="light"]) .panel {
+  border-color: rgba(10, 53, 148, 0.28);
+  background: linear-gradient(165deg, #07142e 0%, #0a245c 100%);
+  box-shadow:
+    0 24px 56px -22px rgba(10, 29, 68, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}

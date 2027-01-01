@@ -21,7 +21,7 @@
     monospace;
   letter-spacing: 0.115em;
   text-transform: uppercase;
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 .kicker::before {
   content: "";
@@ -38,12 +38,9 @@
 }
 .copy em {
   margin-left: 0.055em;
-  font:
-    italic 1.08em/0.9 var(--font-serif),
-    Georgia,
-    serif;
-  letter-spacing: -0.018em;
-  color: #1548ed;
+  font-style: normal;
+  font-weight: 800;
+  color: var(--primary-ink);
   white-space: nowrap;
 }
 .copy p {
@@ -90,11 +87,11 @@
   width: 9%;
   aspect-ratio: 1;
   border-radius: 27%;
-  background: linear-gradient(135deg, #fff, #eff6ff);
-  color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
   box-shadow:
-    0 12px 30px -6px #19438e38,
-    inset 0 0 0 2px #ffffff;
+    0 12px 30px -6px #19438e24,
+    inset 0 0 0 1px var(--primary-border);
 }
 .network svg {
   width: 50%;
@@ -168,7 +165,7 @@
   border: 1px solid var(--line);
 }
 .evpCard svg {
-  color: #1548ed;
+  color: var(--primary-ink);
   margin-bottom: 12px;
 }
 .evpCard h3 {
@@ -193,9 +190,9 @@
 .tierPill {
   padding: 4px 11px;
   border-radius: 999px;
-  background: #edf3ff;
-  border: 1px solid #d1e0f8;
-  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--primary-ink);
   font-weight: 600;
 }
 .trackGrid {
@@ -225,7 +222,7 @@
 .trackMeta {
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 .sampleBox {
   padding: 13px 15px;
@@ -244,7 +241,7 @@
     monospace;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #1548ed;
+  color: var(--primary-ink);
 }
 .trackCard a {
   margin-top: auto;
@@ -284,7 +281,7 @@ section.specialists {
   border-top: 1px solid var(--line-strong);
 }
 .steps li svg {
-  color: #1548ed;
+  color: var(--primary-ink);
 }
 .steps h3 {
   font-size: 18px;
@@ -313,7 +310,7 @@ section.specialists {
   list-style: revert;
 }
 .faqItem summary:hover {
-  color: #1548ed;
+  color: var(--primary-ink);
 }
 .faqItem p {
   margin: 0;
@@ -437,7 +434,7 @@ section.specialists {
   border-top: 1px solid var(--line-strong);
 }
 .compactSteps li svg {
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 .compactSteps h3 {
   font-size: 17px;

@@ -67,7 +67,7 @@ export function ApplicationConsent({ applicationId, status, withdrawn }: {
             onClick={() => void save()}>
             {busy ? "Saving…" : current ? "Withdraw permission" : "Approve onboarding"}
           </button>
-          {error && <p role="alert" className="text-red-600">{error}</p>}
+          {error && <p role="alert" className="text-[var(--danger)]">{error}</p>}
         </>
       )}
     </section>

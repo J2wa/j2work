@@ -313,8 +313,8 @@
 }
 
 .quickLink:hover {
-  color: var(--primary);
-  border-color: #b6cdef;
+  color: var(--primary-ink);
+  border-color: var(--primary-border);
   background: var(--primary-soft);
 }
 
@@ -408,7 +408,7 @@
 
 .toggleAllBtn:hover {
   border-color: var(--primary);
-  color: var(--primary);
+  color: var(--primary-ink);
   background: var(--primary-soft);
 }
 
@@ -434,7 +434,7 @@
 }
 
 .tierReached {
-  border-color: #c2d7f6;
+  border-color: var(--primary-border);
   background: var(--primary-soft);
   color: var(--ink);
 }
@@ -703,7 +703,7 @@
 
 .hubCard:hover {
   transform: translateY(-2px);
-  border-color: #b7cef2;
+  border-color: var(--primary-border);
   box-shadow: var(--shadow-sm);
 }
 
@@ -721,8 +721,8 @@
   display: grid;
   place-items: center;
   background: var(--primary-soft);
-  color: var(--primary);
-  border: 1px solid #d0e1fc;
+  color: var(--primary-ink);
+  border: 1px solid var(--primary-border);
 }
 
 .hubStatus,
@@ -765,7 +765,7 @@
   gap: 6px;
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 /* ---------- ProfileForm Enhancements ---------- */
@@ -898,7 +898,7 @@
   padding: 3px 9px;
   border-radius: 999px;
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 .checklistList {
@@ -963,7 +963,7 @@
   flex-shrink: 0;
   font-size: 12px;
   font-weight: 600;
-  color: var(--primary);
+  color: var(--primary-ink);
   white-space: nowrap;
 }
 

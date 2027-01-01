@@ -154,7 +154,11 @@ export function ProfilePhotoUploader({
   return (
     <section
       id="profile-photo-gate"
-      className={`panel ${compact ? "mb-5" : "mb-6"} border-amber-300/80 bg-gradient-to-br from-amber-50/70 via-white to-blue-50/40`}
+      className={`panel ${compact ? "mb-5" : "mb-6"} ${
+        hasPhoto
+          ? "border-[var(--success-border)] bg-[var(--paper)]"
+          : "border-[var(--warning-border)] bg-[var(--paper)]"
+      }`}
       role="region"
       aria-label="Profile photo required"
     >
@@ -168,15 +172,21 @@ export function ProfilePhotoUploader({
       />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-start gap-3.5 min-w-0 max-w-[68ch]">
-          <div className="w-12 h-12 rounded-2xl shrink-0 bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center">
+          <div
+            className={`w-12 h-12 rounded-2xl shrink-0 border flex items-center justify-center ${
+              hasPhoto
+                ? "bg-[var(--success-bg)] border-[var(--success-border)] text-[var(--success)]"
+                : "bg-[var(--warning-bg)] border-[var(--warning-border)] text-[var(--warning)]"
+            }`}
+          >
             {hasPhoto ? (
-              <CheckCircle2 size={22} className="text-emerald-700" aria-hidden="true" />
+              <CheckCircle2 size={22} aria-hidden="true" />
             ) : (
               <ShieldAlert size={22} aria-hidden="true" />
             )}
           </div>
           <div className="min-w-0">
-            <span className="eyebrow">Step 1 · Identity Prerequisite</span>
+            <span className="eyebrow">Required Prerequisite · Identity Photo</span>
             <h2 className="mt-0.5 text-lg font-bold">
               {hasPhoto
                 ? "Profile photo uploaded"

@@ -176,7 +176,7 @@ export function BenchContacts({request,onCount,setBusy,busy,workzoneDetectionEna
     {preview ? <section className={styles.preview} aria-label="Bulk invitation preview">
       <h2>Review {preview.recipients.length} Careers invitations</h2>
       <p>Each contact will receive a separate email. {preview.skipped} skipped after rechecking accounts and prior invitations. This review expires in 10 minutes.</p>
-      {!!flagged && <p className="font-semibold text-amber-800">{flagged} selected contacts have review notes or an inactive Leads status. Check these before sending.</p>}
+      {!!flagged && <p className="font-semibold text-[var(--warning)]">{flagged} selected contacts have review notes or an inactive Leads status. Check these before sending.</p>}
       <ul>{preview.recipients.map(p=><li key={p.email} className="py-1">{p.name} · {p.email}
         {p.status==="Inactive" && <strong> · Inactive in Leads</strong>}
         {p.warning && <small className="block">{p.warning}</small>}</li>)}</ul>

@@ -1,5 +1,6 @@
 import { HomeSectionLink } from "./home-section-link";
 import { PublicNavigation } from "./public-navigation";
+import { ThemeToggle } from "./theme-toggle";
 import Link from "next/link";
 
 const BODY_PATH =
@@ -20,7 +21,7 @@ export function AcesLogoMark({
   track?: "on" | "off";
   className?: string;
 }) {
-  const fill = theme === "dark" ? "#FFFFFF" : "#0A3594";
+  const fill = theme === "dark" ? "#FFFFFF" : "var(--aces-color, #FFFFFF)";
   return (
     <aces-logo
       className={`aces-logo-el ${className}`.trim()}
@@ -75,17 +76,20 @@ export function Brand({ light = false }: { light?: boolean }) {
 
 export function PublicHeader({
   accountRole,
-  surface = "light",
+  surface,
 }: {
   accountRole?: string | null;
   surface?: "light" | "dark";
 }) {
-  const dark = surface === "dark";
+  const forceDark = surface === "dark";
   return (
-    <header className={dark ? "site-header site-header-dark" : "site-header"}>
+    <header className={forceDark ? "site-header site-header-dark" : "site-header"}>
       <div className="shell header-row">
-        <Brand light={dark} />
-        <PublicNavigation accountRole={accountRole} />
+        <Brand light={forceDark} />
+        <div className="header-actions-group">
+          <ThemeToggle />
+          <PublicNavigation accountRole={accountRole} />
+        </div>
       </div>
       <div className="scroll-progress" id="scrollProgress" aria-hidden="true" />
     </header>

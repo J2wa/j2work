@@ -453,7 +453,7 @@ export function ReviewExistingAccountModal({
                                 : `Agreement required before activation${p.unsignedContracts ? ` (${p.unsignedContracts} unsigned contract(s) remain)` : ""}. An agreement-completion notice will be sent instead of granting active access.`
                               : null}
                             {p.blockers.length > 0 && (
-                              <div className="text-red-600">
+                              <div className="text-[var(--danger)]">
                                 Blockers: {p.blockers.join(", ")}
                               </div>
                             )}

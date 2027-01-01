@@ -287,19 +287,19 @@ export function AdminIntakeClient({
                 </p>
               )}
               {item.resolvedApplicationId && (
-                <p className="text-xs text-emerald-700">
+                <p className="text-xs text-[var(--success)]">
                   Resolved applicant <code>{item.resolvedApplicantId}</code> ·
                   Application <code>{item.resolvedApplicationId}</code> · Résumé
                   version <code>{item.resolvedResumeVersionId}</code>
                 </p>
               )}
               {item.preparedInvitationId && (
-                <p className="text-xs text-blue-700">
+                <p className="text-xs text-[var(--primary-ink)]">
                   Prepared invitation <code>{item.preparedInvitationId}</code>
                 </p>
               )}
               {open && (
-                <div className="grid gap-3 border-t border-slate-200 pt-3">
+                <div className="grid gap-3 border-t border-[var(--line)] pt-3">
                   <div className="flex flex-wrap items-end gap-3">
                     <label className="field">
                       <span>Existing applicant ID</span>
@@ -356,7 +356,7 @@ export function AdminIntakeClient({
                     </label>
                   )}
                   {confirmInviteId === item.id && (
-                    <div className="border border-amber-300 bg-amber-50 rounded-md p-3 flex flex-wrap items-center gap-3">
+                    <div className="border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--ink)] rounded-md p-3 flex flex-wrap items-center gap-3">
                       <span className="text-sm flex-1">
                         Prepare a single-use mock intake invitation to{" "}
                         {item.senderEmailNormalized}? No employment or project

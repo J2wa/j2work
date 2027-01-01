@@ -403,3 +403,179 @@
     padding: 22px;
   }
 }
+
+/* ---------- Luminous Ceramic Light Mode ---------- */
+
+:global(html[data-theme="light"]) .page {
+  background: #f6f8fc;
+  color: #0b1528;
+}
+
+:global(html[data-theme="light"]) .rolesSection {
+  background: #f6f8fc;
+}
+
+:global(html[data-theme="light"]) .rolesFallbackTitle {
+  color: #0b1528;
+}
+
+:global(html[data-theme="light"]) .rolesEmpty {
+  border-color: #dfe7f2;
+  background: #ffffff;
+  color: #3f5069;
+}
+
+:global(html[data-theme="light"]) .poolBar {
+  color: #53647e;
+}
+
+:global(html[data-theme="light"]) .poolBar :global(.text-link) {
+  color: #0a3594;
+}
+
+:global(html[data-theme="light"]) .poolBar :global(.text-link:hover) {
+  color: #07276e;
+}
+
+:global(html[data-theme="light"]) .band {
+  border-top-color: #dfe7f2;
+  background: #ffffff;
+}
+
+:global(html[data-theme="light"]) .bandAlt {
+  background: #f6f8fc;
+}
+
+:global(html[data-theme="light"]) .kicker {
+  color: #0a3594;
+}
+
+:global(html[data-theme="light"]) .kicker::before {
+  background: #0a3594;
+}
+
+:global(html[data-theme="light"]) .sectionHead h2,
+:global(html[data-theme="light"]) .faqHeading h2 {
+  color: #0b1528;
+}
+
+:global(html[data-theme="light"]) .sectionLead,
+:global(html[data-theme="light"]) .faqHeading p {
+  color: #53647e;
+}
+
+:global(html[data-theme="light"]) .darkBtnOutline {
+  border-color: #c7d3e4;
+  background: #ffffff;
+  color: #0b1528;
+}
+
+:global(html[data-theme="light"]) .darkBtnOutline:hover {
+  border-color: #0a3594;
+  background: #edf3fc;
+  color: #0a3594;
+}
+
+:global(html[data-theme="light"]) .whyCard {
+  border-top-color: #0a3594;
+}
+
+:global(html[data-theme="light"]) .whyCardAmber {
+  border-top-color: #b45309;
+}
+
+:global(html[data-theme="light"]) .whyCardEmerald {
+  border-top-color: #047857;
+}
+
+:global(html[data-theme="light"]) .whyCode {
+  color: #0a3594;
+}
+
+:global(html[data-theme="light"]) .whyCardAmber .whyCode {
+  color: #92400e;
+}
+
+:global(html[data-theme="light"]) .whyCardEmerald .whyCode {
+  color: #065f46;
+}
+
+:global(html[data-theme="light"]) .whyCard h3 {
+  color: #0b1528;
+}
+
+:global(html[data-theme="light"]) .whyCard p {
+  color: #475569;
+}
+
+:global(html[data-theme="light"]) .stepCard {
+  border-color: #dfe7f2;
+  background: #f6f8fc;
+}
+
+:global(html[data-theme="light"]) .stepMeta,
+:global(html[data-theme="light"]) .stepMeta svg {
+  color: #0a3594;
+}
+
+:global(html[data-theme="light"]) .stepCard h3 {
+  color: #0b1528;
+}
+
+:global(html[data-theme="light"]) .stepCard p {
+  color: #53647e;
+}
+
+:global(html[data-theme="light"]) .trackPanel {
+  border-color: #dfe7f2;
+  background: #ffffff;
+  box-shadow: 0 4px 16px -8px rgba(11, 21, 40, 0.08);
+}
+
+:global(html[data-theme="light"]) .trackPanel h2 {
+  color: #0b1528;
+}
+
+:global(html[data-theme="light"]) .trackPanel p {
+  color: #53647e;
+}
+
+:global(html[data-theme="light"]) .sampleCollapse {
+  border-color: #dfe7f2;
+  background: #f6f8fc;
+}
+
+:global(html[data-theme="light"]) .sampleCollapse summary {
+  color: #0a3594;
+}
+
+:global(html[data-theme="light"]) .sampleBox {
+  background: #ffffff;
+  border-color: #dfe7f2;
+  color: #334155;
+}
+
+:global(html[data-theme="light"]) .sampleBox small {
+  color: #0a3594;
+}
+
+:global(html[data-theme="light"]) .faqList {
+  border-top-color: #dfe7f2;
+  border-bottom-color: #dfe7f2;
+}
+
+:global(html[data-theme="light"]) .faqItem {
+  border-top-color: #dfe7f2;
+}
+
+:global(html[data-theme="light"]) .faqItem summary {
+  color: #0b1528;
+}
+
+:global(html[data-theme="light"]) .faqItem summary:hover {
+  color: #0a3594;
+}
+
+:global(html[data-theme="light"]) .faqItem p {
+  color: #53647e;
+}

@@ -154,21 +154,21 @@ export function Contacts({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold text-blue-700">Recruitment · Private</p>
+          <p className="text-sm font-semibold text-[var(--primary-ink)]">Recruitment · Private</p>
           <h1 className="text-3xl font-semibold tracking-tight">Recruiter contacts</h1>
         </div>
         <Link className="button secondary small" href="/talent">Careers accounts</Link>
       </div>
       <p>These contacts are visible only to authorized recruiters. A contact leaves this list when the email matches a Careers account. Source availability does not establish consent or employment.</p>
-      <details className="rounded-xl border border-slate-200 bg-white p-4">
-        <summary className="cursor-pointer font-semibold text-blue-800">Import contacts</summary>
+      <details className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-4">
+        <summary className="cursor-pointer font-semibold text-[var(--primary-ink)]">Import contacts</summary>
         <form action={action} onReset={() => validate("")} className="mt-4 grid gap-3">
           <p>Paste a JSON array of up to 100 contacts. Use Leads, Email or Leads + Email for the source. Existing addresses are skipped. No invitations, logins or applications will be created.</p>
           <details><summary className="cursor-pointer">Example format</summary>
-            <pre className="overflow-auto rounded-lg bg-slate-50 p-3 text-xs">{example}</pre>
+            <pre className="overflow-auto rounded-lg bg-[var(--surface)] border border-[var(--line)] p-3 text-xs text-[var(--ink)]">{example}</pre>
           </details>
           <label className="grid gap-2 font-medium">Contact records
-            <textarea name="records" className="w-full rounded-lg border border-slate-300 p-3 font-mono text-sm" rows={6}
+            <textarea name="records" className="w-full rounded-lg border border-[var(--line-strong)] bg-[var(--paper)] text-[var(--ink)] p-3 font-mono text-sm" rows={6}
               required autoComplete="off" maxLength={250000} spellCheck={false}
               onChange={e => validate(e.currentTarget.value)} />
           </label>
@@ -182,12 +182,12 @@ export function Contacts({
           </button>
         </form>
       </details>
-      {message && <p role="status" className="rounded-xl bg-blue-50 p-4 font-medium">{message}</p>}
+      {message && <p role="status" className="rounded-xl border border-[var(--primary-border)] bg-[var(--primary-soft)] text-[var(--ink)] p-4 font-medium">{message}</p>}
       <div className="flex flex-wrap items-center gap-3">
-        <input className="min-w-0 grow rounded-lg border border-slate-300 bg-white p-3" type="search"
+        <input className="min-w-0 grow rounded-lg border border-[var(--line-strong)] bg-[var(--paper)] text-[var(--ink)] p-3" type="search"
           aria-label="Search contacts" placeholder="Search name, email, role or skills"
           value={search} onChange={e => { setSearch(e.target.value); setSelectedNoAccount([]); }} />
-        <select className="rounded-lg border border-slate-300 bg-white p-3" aria-label="Source"
+        <select className="rounded-lg border border-[var(--line-strong)] bg-[var(--paper)] text-[var(--ink)] p-3" aria-label="Source"
           value={source} onChange={e => { setSource(e.target.value); setSelectedNoAccount([]); }}>
           <option value="">All sources</option><option>Leads</option><option>Email</option>
         </select>
@@ -294,11 +294,11 @@ export function Contacts({
                   )}
                   <td data-label="Details">
                     <details className="[overflow-wrap:anywhere]">
-                      <summary className="cursor-pointer text-sm font-medium text-blue-700">
+                      <summary className="cursor-pointer text-sm font-medium text-[var(--primary-ink)]">
                         View contact details
                       </summary>
                       {row.check && (
-                        <p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                        <p className="mt-2 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3 text-sm text-[var(--ink)]">
                           {row.check}
                         </p>
                       )}
@@ -318,7 +318,7 @@ export function Contacts({
                               href={url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-sm text-blue-700 underline"
+                              className="text-sm text-[var(--primary-ink)] underline"
                             >
                               {label}
                             </a>

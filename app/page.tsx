@@ -127,7 +127,7 @@ export default async function Home() {
   return (
     <>
       {session && <SessionRefresh />}
-      <PublicHeader accountRole={session?.user.role} surface="dark" />
+      <PublicHeader accountRole={session?.user.role} />
       <main id="main" className={styles.page}>
         <LandingHeroPanel tracks={heroTracks} signedIn={Boolean(session)} />
 
@@ -146,7 +146,7 @@ export default async function Home() {
                 </>
               }
             >
-              <OpenRoles home theme="dark" />
+              <OpenRoles home />
             </Suspense>
           ) : (
             <>

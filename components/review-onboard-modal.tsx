@@ -437,7 +437,7 @@ export function ReviewOnboardButton({
                           </p>
                         )}
                         {item.blockers.length > 0 && (
-                          <div className="text-xs text-red-600">
+                          <div className="text-xs text-[var(--danger)]">
                             Blockers: {item.blockers.map(formatOnboardingBlocker).join(", ")}
                           </div>
                         )}

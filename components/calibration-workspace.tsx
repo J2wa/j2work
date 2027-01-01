@@ -116,9 +116,13 @@ export function CalibrationWorkspace({
   const [domain, setDomain] = useState<CalibrationDomain>(
     requestedDomain ?? initialProfile?.primaryDomain ?? "medical_clinical",
   );
-  const [credentialType, setCredentialType] = useState<string>(
-    initialProfile?.credentialType ?? "",
-  );
+  const [credentialType, setCredentialType] = useState<string>(() => {
+    if (initialProfile?.credentialType) return initialProfile.credentialType;
+    const startDomain =
+      requestedDomain ?? initialProfile?.primaryDomain ?? "medical_clinical";
+    const startProof = initialDomainProofs.find((p) => p.domain === startDomain);
+    return startProof?.status === "approved" ? startProof.credentialTitle : "";
+  });
   const [shiftAvailability, setShiftAvailability] = useState<ShiftAvailability>(
     initialProfile?.shiftAvailability ?? "manila_overnight",
   );
@@ -176,6 +180,12 @@ export function CalibrationWorkspace({
     setAnswers({});
     setRationaleText("");
     setError("");
+    if (!credentialType.trim()) {
+      const nextProof = getDomainProof(next);
+      if (nextProof?.status === "approved" && nextProof.credentialTitle) {
+        setCredentialType(nextProof.credentialTitle);
+      }
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -436,18 +446,7 @@ export function CalibrationWorkspace({
       </section>
 
       {/* Gate Panels or Exam Form */}
-      {!hasPhoto ? (
-        <section className="panel" role="note">
-          <span className="eyebrow">Locked · Step 1 required</span>
-          <h2 className="mt-1">Upload your profile photo to unlock {exam.shortTitle}</h2>
-          <p className="text-muted m-0">
-            Use the upload card above to add your encrypted headshot. Once saved,{" "}
-            {proofRequiredForActive
-              ? "you can submit your domain expert proof for manual admin review."
-              : "this skill assessment unlocks immediately."}
-          </p>
-        </section>
-      ) : proofRequiredForActive && !activeGate.allowed ? (
+      {!hasPhoto ? null : proofRequiredForActive && !activeGate.allowed ? (
         <DomainProofPanel
           key={domain}
           domain={domain}
@@ -489,7 +488,7 @@ export function CalibrationWorkspace({
       ) : (
         <form className="panel calibration-form" onSubmit={handleSubmit}>
           {!proofRequiredForActive ? (
-            <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-sm text-blue-950">
+            <div className="rounded-xl border border-[var(--primary-border)] bg-[var(--primary-soft)] px-3.5 py-2.5 text-sm text-[var(--ink)]">
               <strong>Performance-Gated Skill Track:</strong> No pre-approval
               needed. Passing ≥ 80% unlocks <strong>Calibrated</strong> immediately;
               manual admin review unlocks <strong>Verified Specialist</strong>{" "}
@@ -497,7 +496,7 @@ export function CalibrationWorkspace({
               attempts per 7 days).
             </div>
           ) : activeProof?.status === "approved" ? (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-sm text-emerald-950">
+            <div className="rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] px-3.5 py-2.5 text-sm text-[var(--ink)]">
               <strong>Domain proof approved</strong> ({activeProof.credentialTitle}).
               Passing this exam automatically marks your credential verified.
             </div>
@@ -505,7 +504,9 @@ export function CalibrationWorkspace({
           <div className="calibration-section-head">
           <div>
             <span className="eyebrow">
-              Step 2 · Credentials & Shift Availability
+              {proofRequiredForActive
+                ? "Step 3 · Calibration Assessment"
+                : "Step 2 · Calibration Assessment"}
             </span>
             <h2>{exam.title} Assessment</h2>
           </div>

@@ -270,7 +270,7 @@ export function AdminDomainProofs({
                             href={fileUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center gap-2.5 rounded-xl border border-[var(--line-strong)] bg-white p-2 pr-3 hover:border-[var(--primary)] transition-colors max-w-[280px]"
+                            className="flex items-center gap-2.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] p-2 pr-3 hover:border-[var(--primary)] transition-colors max-w-[280px]"
                           >
                             {isImage ? (
                               // eslint-disable-next-line @next/next/no-img-element
@@ -280,7 +280,7 @@ export function AdminDomainProofs({
                                 className="w-12 h-12 rounded-lg object-cover border border-[var(--line)] shrink-0"
                               />
                             ) : (
-                              <span className="w-12 h-12 rounded-lg bg-blue-50 text-[var(--primary)] flex items-center justify-center shrink-0">
+                              <span className="w-12 h-12 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-ink)] flex items-center justify-center shrink-0">
                                 <FileText size={20} aria-hidden="true" />
                               </span>
                             )}
@@ -345,7 +345,7 @@ export function AdminDomainProofs({
                       type="button"
                       disabled={busy}
                       onClick={() => decide(p.id, "rejected")}
-                      className="button small secondary text-red-700"
+                      className="button small secondary text-[var(--danger)]"
                     >
                       <XCircle size={14} aria-hidden="true" />
                       Reject
