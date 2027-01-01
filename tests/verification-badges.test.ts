@@ -184,6 +184,7 @@ test("computeProfileReadiness reflects emailVerificationEnabled flag and progres
     name: "Maria Reyes",
     timeZone: "Asia/Manila",
     availableHoursPerWeek: 30,
+    hasProfilePhoto: true,
     emailVerificationEnabled: false,
     emailVerified: false,
     resumeName: "maria.pdf",
@@ -194,8 +195,8 @@ test("computeProfileReadiness reflects emailVerificationEnabled flag and progres
     qualityTier: "calibrated",
     talentPoolOptedIn: true,
   });
-  assert.equal(withEmailDisabled.totalCount, 6);
-  assert.equal(withEmailDisabled.completedCount, 6);
+  assert.equal(withEmailDisabled.totalCount, 7);
+  assert.equal(withEmailDisabled.completedCount, 7);
   assert.equal(withEmailDisabled.percent, 100);
   assert.equal(withEmailDisabled.nextStep, null);
 
@@ -203,6 +204,7 @@ test("computeProfileReadiness reflects emailVerificationEnabled flag and progres
     name: "Maria Reyes",
     timeZone: "Asia/Manila",
     availableHoursPerWeek: 30,
+    hasProfilePhoto: false,
     emailVerificationEnabled: true,
     emailVerified: false,
     resumeName: null,
@@ -213,8 +215,8 @@ test("computeProfileReadiness reflects emailVerificationEnabled flag and progres
     qualityTier: "applicant",
     talentPoolOptedIn: false,
   });
-  assert.equal(withEmailEnabled.totalCount, 7);
+  assert.equal(withEmailEnabled.totalCount, 8);
   assert.equal(withEmailEnabled.completedCount, 1);
-  assert.equal(withEmailEnabled.percent, 14);
-  assert.equal(withEmailEnabled.nextStep?.id, "email_verified");
+  assert.equal(withEmailEnabled.percent, 13);
+  assert.equal(withEmailEnabled.nextStep?.id, "profile_photo");
 });

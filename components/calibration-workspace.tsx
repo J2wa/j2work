@@ -32,6 +32,14 @@ import {
   mapCalibrationDomainToBadgeId,
   qualityTierToBadgeTier,
 } from "@/lib/verification-badges";
+import {
+  DOMAIN_PROOF_STATUS_LABELS,
+  evaluateDomainGate,
+  isDomainProofRequired,
+  type ApplicantDomainProofDTO,
+} from "@/lib/assessment-gates";
+import { ProfilePhotoUploader } from "./profile-photo-uploader";
+import { DomainProofPanel } from "./domain-proof-panel";
 
 export interface ApplicantSpecialistProfile {
   id: string;
@@ -79,11 +87,19 @@ function formatManilaDate(iso: string) {
 export function CalibrationWorkspace({
   requestedDomain,
   returnPath,
+  applicantName = "Applicant",
+  initialHasProfilePhoto = true,
+  basicProfile = { ok: true, missing: [] },
+  initialDomainProofs = [],
   initialProfile,
   initialAttempts,
 }: {
   requestedDomain?: CalibrationDomain;
   returnPath?: string;
+  applicantName?: string;
+  initialHasProfilePhoto?: boolean;
+  basicProfile?: { ok: boolean; missing: string[] };
+  initialDomainProofs?: ApplicantDomainProofDTO[];
   initialProfile: ApplicantSpecialistProfile | null;
   initialAttempts: ApplicantCalibrationAttempt[];
 }) {
@@ -93,6 +109,9 @@ export function CalibrationWorkspace({
   );
   const [attempts, setAttempts] =
     useState<ApplicantCalibrationAttempt[]>(initialAttempts);
+  const [hasPhoto, setHasPhoto] = useState(initialHasProfilePhoto);
+  const [domainProofs, setDomainProofs] =
+    useState<ApplicantDomainProofDTO[]>(initialDomainProofs);
 
   const [domain, setDomain] = useState<CalibrationDomain>(
     requestedDomain ?? initialProfile?.primaryDomain ?? "medical_clinical",
@@ -114,6 +133,43 @@ export function CalibrationWorkspace({
   const exam = CALIBRATION_EXAMS[domain];
   const answeredCount = exam.questions.filter((q) => Boolean(answers[q.id])).length;
   const rationaleLength = rationaleText.trim().length;
+
+  function getDomainProof(targetDomain: CalibrationDomain) {
+    return domainProofs.find((p) => p.domain === targetDomain) ?? null;
+  }
+
+  function getDomainGate(targetDomain: CalibrationDomain) {
+    const targetProof = getDomainProof(targetDomain);
+    const alreadyPassed = attempts.some(
+      (a) => a.domain === targetDomain && a.status === "passed",
+    );
+    const failedTimestampsMs = attempts
+      .filter((a) => a.domain === targetDomain && a.status === "failed")
+      .map((a) => new Date(a.createdAt).getTime());
+    return evaluateDomainGate({
+      domain: targetDomain,
+      hasProfilePhoto: hasPhoto,
+      basicProfile,
+      proofStatus: targetProof?.status ?? null,
+      failedTimestampsMs,
+      alreadyPassedDomain: alreadyPassed,
+      specialistCredentialVerified:
+        profile?.primaryDomain === targetDomain
+          ? profile.credentialVerified
+          : false,
+    });
+  }
+
+  const activeProof = getDomainProof(domain);
+  const activeGate = getDomainGate(domain);
+  const proofRequiredForActive = isDomainProofRequired(domain);
+
+  function handleProofUpdated(nextProof: ApplicantDomainProofDTO) {
+    setDomainProofs((prev) => [
+      ...prev.filter((p) => p.domain !== nextProof.domain),
+      nextProof,
+    ]);
+  }
 
   function selectDomain(next: CalibrationDomain) {
     setDomain(next);
@@ -288,6 +344,16 @@ export function CalibrationWorkspace({
         </div>
       )}
 
+      {!hasPhoto ? (
+        <ProfilePhotoUploader
+          name={applicantName}
+          initialHasPhoto={false}
+          variant="gate"
+          context="Domain & Skill Assessments"
+          onUploaded={() => setHasPhoto(true)}
+        />
+      ) : null}
+
       {/* Domain Selector */}
       <section className="panel" aria-labelledby="select-domain-heading">
         <div className="calibration-section-head">
@@ -314,6 +380,17 @@ export function CalibrationWorkspace({
                 : passedThisDomain
                   ? "calibrated"
                   : "locked";
+            const proofNeeded = isDomainProofRequired(key);
+            const domProof = getDomainProof(key);
+            const gatePillText = proofNeeded
+              ? passedThisDomain ||
+                (profile?.primaryDomain === key && profile.credentialVerified) ||
+                domProof?.status === "approved"
+                ? "Proof approved"
+                : domProof
+                  ? DOMAIN_PROOF_STATUS_LABELS[domProof.status]
+                  : "Proof required"
+              : "Open skill track";
             return (
               <button
                 key={key}
@@ -335,9 +412,20 @@ export function CalibrationWorkspace({
                     />
                     <span className="eyebrow">{item.practiceCode}</span>
                   </div>
-                  {selected && (
-                    <span className="status-badge">Active exam</span>
-                  )}
+                  <span
+                    className={`status-badge ${
+                      gatePillText === "Proof approved"
+                        ? "shortlisted"
+                        : gatePillText === "Pending review"
+                          ? "attempt-needs_review"
+                          : gatePillText === "Needs revision" ||
+                              gatePillText === "Rejected"
+                            ? "attempt-failed"
+                            : ""
+                    }`}
+                  >
+                    {gatePillText}
+                  </span>
                 </div>
                 <h3>{item.title}</h3>
                 <p>{item.summary}</p>
@@ -347,9 +435,74 @@ export function CalibrationWorkspace({
         </div>
       </section>
 
-      {/* Exam Form */}
-      <form className="panel calibration-form" onSubmit={handleSubmit}>
-        <div className="calibration-section-head">
+      {/* Gate Panels or Exam Form */}
+      {!hasPhoto ? (
+        <section className="panel" role="note">
+          <span className="eyebrow">Locked · Step 1 required</span>
+          <h2 className="mt-1">Upload your profile photo to unlock {exam.shortTitle}</h2>
+          <p className="text-muted m-0">
+            Use the upload card above to add your encrypted headshot. Once saved,{" "}
+            {proofRequiredForActive
+              ? "you can submit your domain expert proof for manual admin review."
+              : "this skill assessment unlocks immediately."}
+          </p>
+        </section>
+      ) : proofRequiredForActive && !activeGate.allowed ? (
+        <DomainProofPanel
+          key={domain}
+          domain={domain}
+          initialProof={activeProof}
+          onUpdated={handleProofUpdated}
+        />
+      ) : activeGate.reason === "profile_details_required" ? (
+        <section className="panel grid gap-3" role="note">
+          <div>
+            <span className="eyebrow">Skill Track Prerequisite</span>
+            <h2 className="mt-1">Complete your basic profile to start {exam.shortTitle}</h2>
+            <p className="text-muted mt-1 m-0">
+              Non-domain skill tracks require no admin wait — just add your{" "}
+              <strong>{activeGate.missing?.join(", ")}</strong> on your profile
+              to begin immediately.
+            </p>
+          </div>
+          <div>
+            <Link href="/careers/profile#profile-details" className="button small">
+              Complete profile details
+            </Link>
+          </div>
+        </section>
+      ) : activeGate.reason === "cooldown" ? (
+        <section className="panel grid gap-2" role="status">
+          <span className="eyebrow">Performance-Gated Ladder · Retry Cooldown</span>
+          <h2 className="mt-0.5">Retry window temporarily paused for {exam.shortTitle}</h2>
+          <p className="text-muted m-0">
+            {activeGate.message}{" "}
+            {activeGate.retryAfterMs ? (
+              <strong>
+                Next attempt available{" "}
+                {formatManilaDate(new Date(activeGate.retryAfterMs).toISOString())}{" "}
+                (Manila time).
+              </strong>
+            ) : null}
+          </p>
+        </section>
+      ) : (
+        <form className="panel calibration-form" onSubmit={handleSubmit}>
+          {!proofRequiredForActive ? (
+            <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-sm text-blue-950">
+              <strong>Performance-Gated Skill Track:</strong> No pre-approval
+              needed. Passing ≥ 80% unlocks <strong>Calibrated</strong> immediately;
+              manual admin review unlocks <strong>Verified Specialist</strong>{" "}
+              and <strong>Senior Adjudicator</strong> tiers (max 2 failed
+              attempts per 7 days).
+            </div>
+          ) : activeProof?.status === "approved" ? (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-sm text-emerald-950">
+              <strong>Domain proof approved</strong> ({activeProof.credentialTitle}).
+              Passing this exam automatically marks your credential verified.
+            </div>
+          ) : null}
+          <div className="calibration-section-head">
           <div>
             <span className="eyebrow">
               Step 2 · Credentials & Shift Availability
@@ -507,6 +660,7 @@ export function CalibrationWorkspace({
           </small>
         </div>
       </form>
+      )}
 
       {/* Past Attempts */}
       <section className="panel" aria-labelledby="past-attempts-heading">

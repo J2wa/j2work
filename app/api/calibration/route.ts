@@ -1,20 +1,35 @@
 import { NextRequest } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   calibrationAttempts,
+  domainExpertProofFiles,
+  domainExpertProofs,
   specialistProfiles,
   user,
 } from "@/lib/db/schema";
-import { CALIBRATION_EXAMS } from "@/lib/calibration-catalog";
+import {
+  CALIBRATION_DOMAINS,
+  CALIBRATION_EXAMS,
+  type CalibrationDomain,
+} from "@/lib/calibration-catalog";
 import {
   calibrationSubmissionSchema,
   gradeCalibrationSubmission,
   resolveTierAfterCalibration,
 } from "@/lib/calibration-grading";
+import { parseStringListJson } from "@/lib/consent";
 import { allowCalibrationSubmit } from "@/lib/limits";
 import { fail, sameOrigin, serviceError } from "@/lib/http";
+import {
+  evaluateDomainGate,
+  evaluateSkillCooldown,
+  hasBasicSkillProfile,
+  hasProfilePhoto,
+  isDomainProofRequired,
+  type ApplicantDomainProofDTO,
+} from "@/lib/assessment-gates";
 
 function toApplicantProfile(
   profile: typeof specialistProfiles.$inferSelect | undefined,
@@ -35,12 +50,38 @@ function toApplicantProfile(
   };
 }
 
+function mapProofDTO(
+  proof: typeof domainExpertProofs.$inferSelect,
+  files: (typeof domainExpertProofFiles.$inferSelect)[],
+): ApplicantDomainProofDTO {
+  return {
+    id: proof.id,
+    domain: proof.domain,
+    credentialTitle: proof.credentialTitle,
+    proofSummary: proof.proofSummary,
+    supportingUrl: proof.supportingUrl,
+    status: proof.status,
+    reviewerNotes: proof.reviewerNotes,
+    reviewedAt: proof.reviewedAt ? proof.reviewedAt.toISOString() : null,
+    createdAt: proof.createdAt.toISOString(),
+    updatedAt: proof.updatedAt.toISOString(),
+    files: files.map((f) => ({
+      id: f.id,
+      proofId: f.proofId,
+      fileName: f.fileName,
+      mimeType: f.mimeType,
+      sizeBytes: f.sizeBytes,
+      createdAt: f.createdAt.toISOString(),
+    })),
+  };
+}
+
 export async function GET() {
   try {
     const session = await getSession();
     if (!session) return fail("Please sign in.", 401);
 
-    const [account, profile, attempts] = await Promise.all([
+    const [account, profile, attempts, proofs, proofFiles] = await Promise.all([
       db().query.user.findFirst({ where: eq(user.id, session.user.id) }),
       db().query.specialistProfiles.findFirst({
         where: eq(specialistProfiles.applicantId, session.user.id),
@@ -51,11 +92,40 @@ export async function GET() {
         .where(eq(calibrationAttempts.applicantId, session.user.id))
         .orderBy(desc(calibrationAttempts.createdAt))
         .limit(25),
+      db()
+        .select()
+        .from(domainExpertProofs)
+        .where(eq(domainExpertProofs.applicantId, session.user.id))
+        .orderBy(desc(domainExpertProofs.updatedAt)),
+      db()
+        .select()
+        .from(domainExpertProofFiles)
+        .where(eq(domainExpertProofFiles.applicantId, session.user.id)),
     ]);
 
     if (!account || account.banned) {
       return fail("Account access is unavailable.", 403);
     }
+
+    const skills = parseStringListJson(account.skillsJson);
+    const languages = parseStringListJson(account.languagesJson);
+    const basicProfile = hasBasicSkillProfile({
+      name: account.name,
+      timeZone: account.timeZone,
+      skills,
+      languages,
+    });
+    const cooldowns = Object.fromEntries(
+      CALIBRATION_DOMAINS.map((domainKey) => {
+        const failedTs = attempts
+          .filter((a) => a.domain === domainKey && a.status === "failed")
+          .map((a) => a.createdAt.getTime());
+        return [domainKey, evaluateSkillCooldown(failedTs)];
+      }),
+    ) as Record<
+      CalibrationDomain,
+      ReturnType<typeof evaluateSkillCooldown>
+    >;
 
     return Response.json({
       profile: toApplicantProfile(profile),
@@ -70,6 +140,17 @@ export async function GET() {
         createdAt: a.createdAt.toISOString(),
       })),
       exams: CALIBRATION_EXAMS,
+      gateStatus: {
+        hasProfilePhoto: hasProfilePhoto(account.image),
+        basicProfile,
+        domainProofs: proofs.map((p) =>
+          mapProofDTO(
+            p,
+            proofFiles.filter((f) => f.proofId === p.id),
+          ),
+        ),
+        cooldowns,
+      },
     });
   } catch (error) {
     return serviceError(error);
@@ -103,6 +184,84 @@ export async function POST(request: NextRequest) {
       return fail(parsed.error.issues[0].message, 400);
     }
 
+    const [existingProfile, domainAttempts, domainProof] = await Promise.all([
+      db().query.specialistProfiles.findFirst({
+        where: eq(specialistProfiles.applicantId, account.id),
+      }),
+      db()
+        .select({
+          status: calibrationAttempts.status,
+          createdAt: calibrationAttempts.createdAt,
+        })
+        .from(calibrationAttempts)
+        .where(
+          and(
+            eq(calibrationAttempts.applicantId, account.id),
+            eq(calibrationAttempts.domain, parsed.data.domain),
+          ),
+        )
+        .orderBy(desc(calibrationAttempts.createdAt))
+        .limit(30),
+      db().query.domainExpertProofs.findFirst({
+        where: and(
+          eq(domainExpertProofs.applicantId, account.id),
+          eq(domainExpertProofs.domain, parsed.data.domain),
+        ),
+      }),
+    ]);
+
+    const skills = parseStringListJson(account.skillsJson);
+    const languages = parseStringListJson(account.languagesJson);
+    const basicProfile = hasBasicSkillProfile({
+      name: account.name,
+      timeZone: account.timeZone,
+      skills,
+      languages,
+    });
+    const alreadyPassedDomain = domainAttempts.some(
+      (a) => a.status === "passed",
+    );
+    const failedTimestampsMs = domainAttempts
+      .filter((a) => a.status === "failed")
+      .map((a) => a.createdAt.getTime());
+
+    const gate = evaluateDomainGate({
+      domain: parsed.data.domain,
+      hasProfilePhoto: hasProfilePhoto(account.image),
+      basicProfile,
+      proofStatus: domainProof?.status ?? null,
+      failedTimestampsMs,
+      alreadyPassedDomain,
+      specialistCredentialVerified:
+        existingProfile?.primaryDomain === parsed.data.domain
+          ? existingProfile.credentialVerified
+          : false,
+    });
+
+    if (!gate.allowed) {
+      if (gate.reason === "cooldown") {
+        return Response.json(
+          {
+            error: gate.message,
+            code: "assessment_cooldown",
+            retryAfterIso: gate.retryAfterMs
+              ? new Date(gate.retryAfterMs).toISOString()
+              : null,
+          },
+          { status: 429 },
+        );
+      }
+      return Response.json(
+        {
+          error: gate.message,
+          code: gate.reason,
+          proofStatus: gate.proofStatus ?? null,
+          missing: gate.missing ?? [],
+        },
+        { status: 403 },
+      );
+    }
+
     let graded;
     try {
       graded = gradeCalibrationSubmission(
@@ -117,6 +276,11 @@ export async function POST(request: NextRequest) {
     }
 
     const now = new Date();
+    const approvedDomainProof =
+      isDomainProofRequired(parsed.data.domain) &&
+      domainProof?.status === "approved"
+        ? domainProof
+        : null;
     const credentialValue = parsed.data.credentialType
       ? parsed.data.credentialType.trim() || null
       : null;
@@ -163,7 +327,11 @@ export async function POST(request: NextRequest) {
             credentialType:
               credentialValue !== null
                 ? credentialValue
-                : existing.credentialType,
+                : existing.credentialType ??
+                  approvedDomainProof?.credentialTitle ??
+                  null,
+            credentialVerified:
+              existing.credentialVerified || Boolean(approvedDomainProof),
             shiftAvailability: parsed.data.shiftAvailability,
             calibrationScore: nextCalibrationScore,
             updatedAt: now,
@@ -179,8 +347,9 @@ export async function POST(request: NextRequest) {
             applicantId: account.id,
             primaryDomain: parsed.data.domain,
             qualityTier: nextTier,
-            credentialType: credentialValue,
-            credentialVerified: false,
+            credentialType:
+              credentialValue ?? approvedDomainProof?.credentialTitle ?? null,
+            credentialVerified: Boolean(approvedDomainProof),
             ndaSigned: false,
             shiftAvailability: parsed.data.shiftAvailability,
             calibrationScore: graded.objectiveScore,

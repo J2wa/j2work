@@ -916,6 +916,58 @@ test(
         assert.equal(forgedRes.status, 400);
       }
 
+      // Missing profile photo blocks calibration submission (403)
+      const noPhotoRes = await post(
+        "/api/calibration",
+        {
+          domain: "medical_clinical",
+          credentialType: "PRC MD",
+          shiftAvailability: "manila_overnight",
+          answers: medAnswers,
+          rationaleText: medRationale,
+        },
+        secondCookie,
+      );
+      assert.equal(noPhotoRes.status, 403);
+      assert.equal((await noPhotoRes.json()).code, "profile_photo_required");
+
+      // Seed encrypted photo reference for applicant
+      await client.execute({
+        sql: "UPDATE applicants SET image='vault:00000000-0000-4000-8000-000000000001:jpg' WHERE id=?",
+        args: [secondId],
+      });
+
+      // Credentialed domain blocks submission until admin approves domain proof (403)
+      const noProofRes = await post(
+        "/api/calibration",
+        {
+          domain: "medical_clinical",
+          credentialType: "PRC MD",
+          shiftAvailability: "manila_overnight",
+          answers: medAnswers,
+          rationaleText: medRationale,
+        },
+        secondCookie,
+      );
+      assert.equal(noProofRes.status, 403);
+      assert.equal((await noProofRes.json()).code, "domain_proof_required");
+
+      // Seed approved domain proof for medical_clinical
+      await client.execute({
+        sql: "INSERT INTO domain_expert_proofs(id,applicant_id,domain,credential_title,proof_summary,supporting_url,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+        args: [
+          "proof-med-second",
+          secondId,
+          "medical_clinical",
+          "PRC MD",
+          "Verified PRC licensed physician in internal medicine.",
+          "https://www.linkedin.com/in/example-md",
+          "approved",
+          Date.now(),
+          Date.now(),
+        ],
+      });
+
       // Valid applicant calibration exam submission auto-promotes applicant -> calibrated
       const calSubmit = await post(
         "/api/calibration",
@@ -935,6 +987,7 @@ test(
       assert.equal(calBody.summary.status, "passed");
       assert.equal(calBody.summary.qualityTier, "calibrated");
       assert.equal(calBody.summary.promoted, true);
+      assert.equal(calBody.profile.credentialVerified, true);
       const attemptId = String(calBody.attempt.id);
 
       assert.equal(

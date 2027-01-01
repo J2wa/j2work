@@ -26,7 +26,8 @@ if (process.env.TURSO_DATABASE_URL) {
   await db().$client.execute("SELECT j.intake_form, a.submitted_answers FROM jobs j, applications a, talent_cards, intake_templates, recruitment_actions, recruitment_searches LIMIT 0");
   await db().$client.execute("SELECT j.opportunity_type, j.pay_unit, j.eligible_country, j.languages_text FROM jobs j, intake_drafts, application_activity_events, careers_funnel_events LIMIT 0");
   await db().$client.execute("SELECT c.revision, e.required, a.double_review, r.result, v.expires FROM linguist_cards c, linguist_exams e, linguist_attempts a, linguist_reviews r, linguist_audio v LIMIT 0");
-  console.log("Database migrations applied. Careers migrations 0014, 0016, 0017 and 0018 verified.");
+  await db().$client.execute("SELECT p.status, f.mime_type FROM domain_expert_proofs p, domain_expert_proof_files f LIMIT 0");
+  console.log("Database migrations applied. Careers migrations 0014, 0016, 0017, 0018, 0019 and 0020 verified.");
   if (process.env.VERCEL_ENV === "production" && process.env.P5_WORKFORCE_ENABLED === "1") {
     // Verify the directory migration without logging individual applicant information.
     const result = await db().$client.execute(

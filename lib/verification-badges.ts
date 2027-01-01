@@ -137,6 +137,7 @@ export interface ProfileReadinessInput {
   name: string;
   timeZone: string;
   availableHoursPerWeek: number | null;
+  hasProfilePhoto?: boolean;
   emailVerificationEnabled: boolean;
   emailVerified: boolean;
   resumeName: string | null;
@@ -941,20 +942,31 @@ function earnedLabel(tier: BadgeTier, fallback: string) {
 export function computeProfileReadiness(
   input: ProfileReadinessInput,
 ): ProfileReadiness {
-  const items: ReadinessItem[] = [
-    {
-      id: "contact_schedule",
-      label: "Contact & schedule",
-      detail: "Name, time zone, and weekly hours",
-      complete: Boolean(
-        input.name.trim() &&
-          input.timeZone.trim() &&
-          (input.availableHoursPerWeek ?? 0) > 0,
-      ),
-      href: "#profile-details",
-      actionLabel: "Complete details",
-    },
-  ];
+  const items: ReadinessItem[] = [];
+
+  if (input.hasProfilePhoto !== undefined) {
+    items.push({
+      id: "profile_photo",
+      label: "Profile photo",
+      detail: "Required before assessments & verification",
+      complete: Boolean(input.hasProfilePhoto),
+      href: "#profile-photo",
+      actionLabel: "Upload photo",
+    });
+  }
+
+  items.push({
+    id: "contact_schedule",
+    label: "Contact & schedule",
+    detail: "Name, time zone, and weekly hours",
+    complete: Boolean(
+      input.name.trim() &&
+        input.timeZone.trim() &&
+        (input.availableHoursPerWeek ?? 0) > 0,
+    ),
+    href: "#profile-details",
+    actionLabel: "Complete details",
+  });
 
   if (input.emailVerificationEnabled) {
     items.push({

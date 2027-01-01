@@ -1,12 +1,25 @@
 import { desc, eq } from "drizzle-orm";
 import { requireApplicant } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { calibrationAttempts, specialistProfiles } from "@/lib/db/schema";
 import {
-  CALIBRATION_EXAMS,isCalibrationDomain,
+  calibrationAttempts,
+  domainExpertProofFiles,
+  domainExpertProofs,
+  specialistProfiles,
+  user,
+} from "@/lib/db/schema";
+import {
+  CALIBRATION_EXAMS,
   QUALITY_TIER_LABELS,
   SHIFT_LABELS,
+  isCalibrationDomain,
 } from "@/lib/calibration-catalog";
+import { parseStringListJson } from "@/lib/consent";
+import {
+  hasBasicSkillProfile,
+  hasProfilePhoto,
+  type ApplicantDomainProofDTO,
+} from "@/lib/assessment-gates";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { safeReturnPath } from "@/lib/return-path";
@@ -33,7 +46,17 @@ export default async function Page({
   if (!process.env.TURSO_DATABASE_URL) return <SetupNotice />;
   const applicant = await requireApplicant(false);
 
-  const [profile, attempts] = await Promise.all([
+  const [account, profile, attempts] = await Promise.all([
+    db().query.user.findFirst({
+      where: eq(user.id, applicant.id),
+      columns: {
+        name: true,
+        image: true,
+        timeZone: true,
+        skillsJson: true,
+        languagesJson: true,
+      },
+    }),
     db().query.specialistProfiles.findFirst({
       where: eq(specialistProfiles.applicantId, applicant.id),
     }),
@@ -44,6 +67,46 @@ export default async function Page({
       .orderBy(desc(calibrationAttempts.createdAt))
       .limit(25),
   ]);
+
+  let domainProofs: ApplicantDomainProofDTO[] = [];
+  try {
+    const [proofRows, fileRows] = await Promise.all([
+      db()
+        .select()
+        .from(domainExpertProofs)
+        .where(eq(domainExpertProofs.applicantId, applicant.id))
+        .orderBy(desc(domainExpertProofs.updatedAt)),
+      db()
+        .select()
+        .from(domainExpertProofFiles)
+        .where(eq(domainExpertProofFiles.applicantId, applicant.id))
+        .orderBy(desc(domainExpertProofFiles.createdAt)),
+    ]);
+    domainProofs = proofRows.map((p) => ({
+      id: p.id,
+      domain: p.domain,
+      credentialTitle: p.credentialTitle,
+      proofSummary: p.proofSummary,
+      supportingUrl: p.supportingUrl,
+      status: p.status,
+      reviewerNotes: p.reviewerNotes,
+      reviewedAt: p.reviewedAt ? p.reviewedAt.toISOString() : null,
+      createdAt: p.createdAt.toISOString(),
+      updatedAt: p.updatedAt.toISOString(),
+      files: fileRows
+        .filter((f) => f.proofId === p.id)
+        .map((f) => ({
+          id: f.id,
+          proofId: f.proofId,
+          fileName: f.fileName,
+          mimeType: f.mimeType,
+          sizeBytes: f.sizeBytes,
+          createdAt: f.createdAt.toISOString(),
+        })),
+    }));
+  } catch {
+    // domain_expert_proofs table unavailable before migration 0020
+  }
 
   const initialProfile = profile
     ? {
@@ -72,6 +135,13 @@ export default async function Page({
     createdAt: a.createdAt.toISOString(),
   }));
 
+  const basicProfile = hasBasicSkillProfile({
+    name: account?.name ?? applicant.name,
+    timeZone: account?.timeZone ?? "",
+    skills: account ? parseStringListJson(account.skillsJson) : [],
+    languages: account ? parseStringListJson(account.languagesJson) : [],
+  });
+
   return (
     <>
       {returnPath ? (
@@ -97,10 +167,12 @@ export default async function Page({
           <span className="eyebrow">Applicant portal</span>
           <h1>Assessments</h1>
           <p>
-            Complete a <strong>Domain Calibration</strong> assessment to earn{" "}
-            <strong>Calibrated</strong> status and unlock specialist pod
-            consideration across Medical, Legal, VLM/Finance, and Speech/VLA
-            practices.
+            Upload your profile photo first to unlock{" "}
+            <strong>Domain Calibration</strong> assessments.{" "}
+            <strong>Medical &amp; Legal</strong> exams require manual
+            admin-approved domain proof, while{" "}
+            <strong>VLM &amp; Speech/VLA</strong> follow our performance-gated
+            skill ladder (Calibrated on passing ≥ 80%).
           </p>
         </div>
         {initialProfile && (
@@ -125,10 +197,17 @@ export default async function Page({
         )}
       </div>
 
-      <a className="button secondary mb-5" href="/careers/languages?tab=assess">Language assessments and results →</a>
+      {/* Plain <a> required so route-specific microphone Permissions-Policy applies. */}
+      <a className="button secondary mb-5" href="/careers/languages?tab=assess">
+        Language assessments and results →
+      </a>
       <CalibrationWorkspace
         requestedDomain={selectedDomain}
         returnPath={returnPath}
+        applicantName={account?.name ?? applicant.name}
+        initialHasProfilePhoto={hasProfilePhoto(account?.image)}
+        basicProfile={basicProfile}
+        initialDomainProofs={domainProofs}
         initialProfile={initialProfile}
         initialAttempts={initialAttempts}
       />

@@ -737,3 +737,61 @@ export const careersFunnelEvents = sqliteTable(
   ],
 );
 
+export const domainExpertProofs = sqliteTable(
+  "domain_expert_proofs",
+  {
+    id: text("id").primaryKey(),
+    applicantId: text("applicant_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    domain: text("domain", {
+      enum: CALIBRATION_DOMAINS,
+    }).notNull(),
+    credentialTitle: text("credential_title").notNull(),
+    proofSummary: text("proof_summary").notNull(),
+    supportingUrl: text("supporting_url").notNull().default(""),
+    status: text("status", {
+      enum: ["pending", "approved", "needs_revision", "rejected"],
+    })
+      .notNull()
+      .default("pending"),
+    reviewerNotes: text("reviewer_notes"),
+    reviewedBy: text("reviewed_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    reviewedAt: time("reviewed_at"),
+    createdAt: time("created_at").notNull(),
+    updatedAt: time("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("domain_proofs_applicant_domain_uidx").on(
+      t.applicantId,
+      t.domain,
+    ),
+    index("domain_proofs_status_idx").on(t.status, t.updatedAt),
+  ],
+);
+
+export type DomainExpertProof = typeof domainExpertProofs.$inferSelect;
+
+export const domainExpertProofFiles = sqliteTable(
+  "domain_expert_proof_files",
+  {
+    id: text("id").primaryKey(),
+    proofId: text("proof_id")
+      .notNull()
+      .references(() => domainExpertProofs.id, { onDelete: "cascade" }),
+    applicantId: text("applicant_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    fileName: text("file_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    createdAt: time("created_at").notNull(),
+  },
+  (t) => [index("domain_proof_files_proof_idx").on(t.proofId)],
+);
+
+export type DomainExpertProofFile = typeof domainExpertProofFiles.$inferSelect;
+
+

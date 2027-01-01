@@ -29,7 +29,9 @@ import {
 import { parseInterestedRoles } from "@/lib/role-catalog";
 import { ProfileForm } from "@/components/profile-form";
 import { ProfileBadgesShowcase } from "@/components/profile-badges-showcase";
+import { ProfilePhotoUploader } from "@/components/profile-photo-uploader";
 import { VerificationBadge } from "@/components/verification-badge";
+import { hasProfilePhoto } from "@/lib/assessment-gates";
 import {
   parseStringListJson,
   resolveConsentState,
@@ -44,16 +46,6 @@ import {
 import styles from "./profile.module.css";
 
 export const metadata = { title: "Profile" };
-
-function initialsFor(name: string): string {
-  const parts = name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length === 0) return "AC";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 export default async function Page() {
   const applicant = await requireApplicant(false);
@@ -179,10 +171,12 @@ export default async function Page() {
     passedLinguistAssessment,
   });
 
+  const photoUploaded = hasProfilePhoto(freshApplicant?.image);
   const readiness = computeProfileReadiness({
     name: record.name,
     timeZone,
     availableHoursPerWeek,
+    hasProfilePhoto: photoUploaded,
     emailVerificationEnabled,
     emailVerified,
     resumeName: record.resumeName ?? null,
@@ -213,9 +207,11 @@ export default async function Page() {
             </span>
 
             <div className={styles.heroIdentityRow}>
-              <div className={styles.avatar} aria-hidden="true">
-                {initialsFor(record.name)}
-              </div>
+              <ProfilePhotoUploader
+                name={record.name}
+                initialHasPhoto={photoUploaded}
+                variant="avatar"
+              />
               <div className={styles.heroIdentityText}>
                 <h1 id="profile-hero-heading">{record.name}</h1>
                 <div className={styles.heroMeta}>
