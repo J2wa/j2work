@@ -45,6 +45,7 @@ export function JobBoard({
   resumeReady,
   resumeName,
   home,
+  theme = "light",
 }: {
   jobs: ListedJob[];
   appliedIds: string[];
@@ -56,6 +57,7 @@ export function JobBoard({
   resumeReady: boolean;
   resumeName?: string;
   home: boolean;
+  theme?: "light" | "dark";
 }) {
   const [audience, setAudience] = useState<AudienceMode>("roles");
   const [query, setQuery] = useState("");
@@ -201,6 +203,28 @@ export function JobBoard({
       // Ignore storage errors.
     }
   }
+
+  useEffect(() => {
+    function onHeroFilter(event: Event) {
+      const detail = (
+        event as CustomEvent<{ query?: string; audience?: AudienceMode }>
+      ).detail;
+      if (!detail) return;
+      if (detail.audience === "organizations" && partnerOpportunities.length > 0) {
+        setAudience("organizations");
+      } else {
+        setAudience("roles");
+      }
+      if (typeof detail.query === "string") {
+        setQuery(detail.query);
+        if (detail.query.trim()) {
+          setExpanded(true);
+        }
+      }
+    }
+    window.addEventListener("aces:filter-roles", onHeroFilter);
+    return () => window.removeEventListener("aces:filter-roles", onHeroFilter);
+  }, [partnerOpportunities.length]);
 
   const audienceJobs =
     audience === "organizations" ? partnerOpportunities : individualRoles;
@@ -350,7 +374,7 @@ export function JobBoard({
   }
 
   return (
-    <div className={styles.board}>
+    <div className={styles.board} data-theme={theme}>
       <div className={styles.title}>
         <Heading id="open-roles">
           {audience === "organizations" ? "For organizations" : "Open roles"}

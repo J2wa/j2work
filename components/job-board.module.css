@@ -499,3 +499,334 @@
     gap: 6px;
   }
 }
+
+/* ---------- Gate Readiness Pills ---------- */
+
+.gateBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.gateBadge[data-gate="proof"] {
+  background: #fef8eb;
+  border-color: #f5d697;
+  color: #8f5006;
+}
+
+.gateBadge[data-gate="skill"] {
+  background: #eefbf3;
+  border-color: #b8e6ca;
+  color: #0f6938;
+}
+
+.gateBadge[data-gate="voice"] {
+  background: #edf3fc;
+  border-color: #c2d7f6;
+  color: #0a3594;
+}
+
+/* ---------- Graphite & Signal Dark Theme (Landing Page) ---------- */
+
+.board[data-theme="dark"] {
+  --edge: rgba(148, 174, 212, 0.2);
+  --blue: #60a5fa;
+  color: #f8fafc;
+}
+
+.board[data-theme="dark"] .title :is(h1, h2) {
+  color: #f8fafc;
+}
+
+.board[data-theme="dark"] .count {
+  color: #93c5fd;
+  background: rgba(47, 123, 255, 0.18);
+  border: 1px solid rgba(96, 165, 250, 0.34);
+}
+
+.board[data-theme="dark"] .switcher {
+  background: #0b1528;
+  border-color: rgba(148, 174, 212, 0.22);
+}
+
+.board[data-theme="dark"] .switcher button {
+  color: #93a8c7;
+}
+
+.board[data-theme="dark"] .switcher button:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+}
+
+.board[data-theme="dark"] .switcher button[aria-pressed="true"] {
+  background: #2f7bff;
+  color: #ffffff;
+}
+
+.board[data-theme="dark"] .audienceTab {
+  background: #0b1528;
+  border-color: rgba(148, 174, 212, 0.22);
+  color: #cbd5e1;
+}
+
+.board[data-theme="dark"] .audienceTab:hover {
+  border-color: rgba(148, 174, 212, 0.45);
+  color: #ffffff;
+}
+
+.board[data-theme="dark"] .audienceTab[aria-selected="true"] {
+  background: rgba(47, 123, 255, 0.2);
+  border-color: rgba(96, 165, 250, 0.55);
+  color: #ffffff;
+}
+
+.board[data-theme="dark"] .search label,
+.board[data-theme="dark"] .toggle {
+  background: #0b1528;
+  border-color: rgba(148, 174, 212, 0.24);
+  color: #93a8c7;
+  box-shadow: none;
+}
+
+.board[data-theme="dark"] .search label:hover {
+  border-color: rgba(148, 174, 212, 0.46);
+}
+
+.board[data-theme="dark"] .search label:focus-within {
+  border-color: #2f7bff;
+  box-shadow: 0 0 0 3px rgba(47, 123, 255, 0.24);
+}
+
+.board[data-theme="dark"] .search input,
+.board[data-theme="dark"] .search select {
+  color: #f8fafc;
+}
+
+.board[data-theme="dark"] .search input::placeholder {
+  color: #7f95b5;
+}
+
+.board[data-theme="dark"] .search select option {
+  background: #0b1528;
+  color: #f8fafc;
+}
+
+.board[data-theme="dark"] .toggle {
+  color: #e2e8f0;
+}
+
+.board[data-theme="dark"] .results {
+  color: #93a8c7;
+}
+
+.board[data-theme="dark"] .results .text-link,
+.board[data-theme="dark"] .partnerHint .text-link {
+  color: #93c5fd;
+}
+
+.board[data-theme="dark"] .filterTag {
+  background: rgba(47, 123, 255, 0.16);
+  border-color: rgba(96, 165, 250, 0.4);
+  color: #dbeafe;
+}
+
+.board[data-theme="dark"] .filterTag:hover {
+  background: rgba(47, 123, 255, 0.26);
+  border-color: #60a5fa;
+}
+
+.board[data-theme="dark"] .partnerHint {
+  background: #0b1528;
+  border-color: rgba(148, 174, 212, 0.2);
+  color: #cbd5e1;
+}
+
+.board[data-theme="dark"] .card {
+  background: #0b1528;
+  border-color: rgba(148, 174, 212, 0.18);
+  box-shadow: 0 6px 20px -10px rgba(2, 6, 18, 0.55);
+}
+
+.board[data-theme="dark"] .card:hover,
+.board[data-theme="dark"] .card:focus-within {
+  background: #0f1d38;
+  border-color: #2f7bff;
+  box-shadow: 0 14px 32px -12px rgba(47, 123, 255, 0.26);
+}
+
+.board[data-theme="dark"] .icon {
+  background: rgba(47, 123, 255, 0.16);
+  color: #60a5fa;
+}
+
+.board[data-theme="dark"] .opportunityBadge {
+  background: rgba(47, 123, 255, 0.16);
+  border-color: rgba(96, 165, 250, 0.34);
+  color: #93c5fd;
+}
+
+.board[data-theme="dark"] .opportunityBadge[data-category="supplier"] {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.36);
+  color: #fde68a;
+}
+
+.board[data-theme="dark"] .opportunityBadge[data-category="hiring_now"] {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.36);
+  color: #a7f3d0;
+}
+
+.board[data-theme="dark"] .opportunityBadge[data-category="audition"] {
+  background: rgba(148, 174, 212, 0.16);
+  border-color: rgba(148, 174, 212, 0.36);
+  color: #e2e8f0;
+}
+
+.board[data-theme="dark"] .gateBadge[data-gate="proof"] {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.36);
+  color: #fde68a;
+}
+
+.board[data-theme="dark"] .gateBadge[data-gate="skill"] {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.36);
+  color: #a7f3d0;
+}
+
+.board[data-theme="dark"] .gateBadge[data-gate="voice"] {
+  background: rgba(47, 123, 255, 0.16);
+  border-color: rgba(96, 165, 250, 0.36);
+  color: #bfdbfe;
+}
+
+.board[data-theme="dark"] .card :global(.urgent-badge) {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.38);
+  color: #fca5a5;
+}
+
+.board[data-theme="dark"] .card :is(h2, h3),
+.board[data-theme="dark"] .card :is(h2, h3) a {
+  color: #f8fafc;
+}
+
+.board[data-theme="dark"] .card :is(h2, h3) a:hover {
+  color: #93c5fd;
+}
+
+.board[data-theme="dark"] .card :global(.job-meta) {
+  color: #93a8c7;
+}
+
+.board[data-theme="dark"] .card :global(.role-summary) {
+  color: #cbd5e1;
+}
+
+.board[data-theme="dark"] .actions {
+  border-top-color: rgba(148, 174, 212, 0.14);
+}
+
+.board[data-theme="dark"] .actions :global(.role-pay strong) {
+  color: #f8fafc;
+}
+
+.board[data-theme="dark"] .actions :global(.role-pay span),
+.board[data-theme="dark"] .actions :global(.role-pay-note) {
+  color: #93a8c7;
+}
+
+.board[data-theme="dark"] .actionButtons :global(.button.small) {
+  background: #2f7bff;
+  border-color: #2f7bff;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.board[data-theme="dark"] .actionButtons :global(.button.small:hover:not(:disabled)) {
+  background: #1f67e5;
+  border-color: #1f67e5;
+}
+
+.board[data-theme="dark"] .actionButtons :global(.button.secondary.small) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(148, 174, 212, 0.3);
+  color: #f8fafc;
+}
+
+.board[data-theme="dark"] .actionButtons :global(.text-link) {
+  color: #93c5fd;
+}
+
+.board[data-theme="dark"] .actionButtons :global(.text-link:hover) {
+  color: #ffffff;
+}
+
+.board[data-theme="dark"] .more {
+  background: #0b1528;
+  border-color: rgba(148, 174, 212, 0.3);
+  color: #f8fafc;
+}
+
+.board[data-theme="dark"] .more:hover:not(:disabled) {
+  background: #12264f;
+  border-color: #2f7bff;
+  color: #ffffff;
+}
+
+.board[data-theme="dark"] :global(.empty-roles) {
+  background: #0b1528;
+  border-color: rgba(148, 174, 212, 0.22);
+  color: #cbd5e1;
+}
+
+.board[data-theme="dark"] :global(.empty-roles .button.secondary.small) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(148, 174, 212, 0.3);
+  color: #f8fafc;
+}
+
+.board[data-theme="dark"] :global(.empty-roles .text-link) {
+  color: #93c5fd;
+}
+
+/* Preserve crisp light contrast inside ApplicationReviewModal when opened from dark landing */
+.board[data-theme="dark"] :global(.email-modal) {
+  background: #ffffff;
+  color: #0c1b36;
+}
+
+.board[data-theme="dark"] :global(.email-modal) :is(h1, h2, h3, p, label, strong) {
+  color: #0c1b36;
+}
+
+.board[data-theme="dark"] :global(.email-modal) :is(input, textarea, select) {
+  background: #ffffff;
+  color: #0c1b36;
+  border-color: #bcc8da;
+}
+
+.board[data-theme="dark"] :global(.email-modal .button) {
+  background: #0a3594;
+  border-color: #0a3594;
+  color: #ffffff;
+}
+
+.board[data-theme="dark"] :global(.email-modal .button.secondary) {
+  background: #ffffff;
+  border-color: #c7d3e4;
+  color: #0c1b36;
+}
+
+.board[data-theme="dark"] :global(.email-modal .text-link) {
+  color: #0a3594;
+}
+

@@ -23,6 +23,7 @@ import {
   formatLanguagesSummary,
   oneSentenceSummary,
 } from "@/lib/role-metadata";
+import { isDomainProofRequired } from "@/lib/assessment-gates";
 import { requiredVariety } from "@/lib/verification/projects";
 import { ApplyButton } from "./apply-button";
 import { RoleHourlyRates } from "./hourly-rates";
@@ -116,7 +117,19 @@ export function RoleRow({
           >
             {opportunity.label}
           </span>
-          {requiredVariety(job.id) && !applied && <span>Verification required</span>}
+          {assessmentTrack && isDomainProofRequired(assessmentTrack) ? (
+            <span className={styles.gateBadge} data-gate="proof">
+              Domain proof · 24–48h
+            </span>
+          ) : assessmentTrack ? (
+            <span className={styles.gateBadge} data-gate="skill">
+              Instant skill track
+            </span>
+          ) : requiredVariety(job.id) && !applied ? (
+            <span className={styles.gateBadge} data-gate="voice">
+              Voice verification
+            </span>
+          ) : null}
           {job.isUrgent && (
             <span className="urgent-badge">
               <Zap size={12} aria-hidden="true" /> Urgent hiring

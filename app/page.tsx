@@ -1,19 +1,17 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
-  ArrowDown,
   ArrowRight,
-  AudioLines,
   Award,
   BriefcaseBusiness,
-  Languages,
-  ListChecks,
-  ScanLine,
-  Send,
-  UserRoundPlus,
+  Camera,
+  ShieldCheck,
 } from "lucide-react";
 import { PublicHeader, Footer } from "@/components/brand";
+import {
+  LandingHeroPanel,
+  type HeroTrackSummary,
+} from "@/components/landing-hero-panel";
 import { OpenRoles } from "@/components/open-roles";
 import { RoleRowsSkeleton } from "@/components/role-rows-skeleton";
 import { SessionRefresh } from "@/components/session-refresh";
@@ -23,35 +21,63 @@ import {
   getPublicCalibrationExam,
 } from "@/lib/calibration-catalog";
 import { pilot } from "@/lib/p5-local";
-import styles from "./roles-footer.module.css";
+import styles from "./landing-dark.module.css";
 
 export const metadata = { alternates: { canonical: "/" } };
 export const dynamic = "force-dynamic";
 
-const steps = [
+const whyItems = [
   {
-    icon: UserRoundPlus,
-    title: "Create profile",
+    code: "01 / BEYOND INTERNET DATA",
+    tone: "",
+    title: "Original reasoning beats scraping",
     description:
-      "Add your interests and availability. Upload a résumé only when a role asks for one.",
+      "Frontier models have already ingested the open web. Measurable progress now depends on expert-authored rubrics, edge cases, and multi-step error corrections.",
   },
   {
-    icon: Send,
-    title: "Apply & review",
+    code: "02 / HIGH-STAKES ACCURACY",
+    tone: "amber",
+    title: "Safety cannot be guessed",
     description:
-      "Confirm your details and optional note before submitting, then keep your receipt in My applications.",
+      "Clinical dosing, statutory citations, financial analysis, and safety refusals require licensed domain specialists who catch subtle hallucinations.",
   },
   {
-    icon: ListChecks,
-    title: "Review & assessment",
+    code: "03 / REGIONAL & MULTIMODAL FLUENCY",
+    tone: "emerald",
+    title: "Local nuance & visual grounding",
     description:
-      "Our team reviews your submission and requests any needed assessment inside your account.",
+      "Natural Taglish and SEA speech, local compliance contexts, and complex chart or document QA cannot be reliably evaluated synthetically.",
+  },
+] as const;
+
+const verificationSteps = [
+  {
+    code: "01 VAULT",
+    icon: Camera,
+    title: "Encrypted photo",
+    description:
+      "Upload a one-time headshot (JPG, PNG, or WebP) stored AES-256-GCM encrypted in ACES private storage — never shown publicly.",
   },
   {
+    code: "02 GATE",
+    icon: ShieldCheck,
+    title: "Two-track access",
+    description:
+      "Medical and Legal require manual admin proof review (~24–48h). VLM, Speech/VLA, and Languages unlock immediately.",
+  },
+  {
+    code: "03 BADGE",
+    icon: Award,
+    title: "Calibrate & earn V3 tier",
+    description:
+      "Pass ≥ 80% to promote immediately to Calibrated with animated V3 credentials displayed on your ACES profile.",
+  },
+  {
+    code: "04 DEPLOY",
     icon: BriefcaseBusiness,
     title: "ACES Workzone invite",
     description:
-      "Selected hires receive an ACES Workzone invitation email to sign agreements and start work.",
+      "Selected specialists receive an invitation to workplace.acesintelligence.xyz to sign agreements and join assigned pods.",
   },
 ];
 
@@ -69,12 +95,12 @@ const faqs = [
     a: "Roles display PHP or USD hourly ranges or project payment bases when set. When terms are pending, ACES shares them before you accept an assignment.",
   },
   {
-    q: "What is the difference between Open roles, the Talent pool, and Assessments?",
-    a: "Open roles are active listings you can apply to with an account. The Talent pool lets you express interest for future projects (full profile or quick specialist registration). Assessments are short Domain Calibration tracks inside your account.",
+    q: "Why do Medical and Legal require proof before the assessment?",
+    a: "High-stakes clinical and legal evaluations require verified practitioners. Upload any supporting proof (redacted license/PRC/Bar ID, hospital or firm badge, diploma, or public registry link) for manual admin review before unlocking MED-2026 or LEG-2026. Non-domain tracks like VLM, Speech/VLA, and Languages unlock immediately.",
   },
   {
-    q: "How is my résumé and personal information protected?",
-    a: "Your résumé is stored in private storage accessible only to authorized ACES recruitment staff. Talent-pool matching requires explicit, versioned consent that you can change at any time.",
+    q: "How are my profile photo, proof documents, and résumé protected?",
+    a: "Your profile photo and domain proof files are encrypted with AES-256-GCM inside private ACES storage and accessible only to you and authorized ACES reviewers. Résumés are stored privately, and talent-pool matching requires explicit, versioned consent you can withdraw anytime.",
   },
   {
     q: "What happens after I am shortlisted or hired?",
@@ -88,85 +114,52 @@ export default async function Home() {
   const calibrationTracks = CALIBRATION_DOMAINS.map((domain) =>
     getPublicCalibrationExam(domain),
   );
+  const heroTracks: HeroTrackSummary[] = calibrationTracks.map((exam) => ({
+    domain: exam.domain,
+    title: exam.title,
+    shortTitle: exam.shortTitle,
+    practiceCode: exam.practiceCode,
+    estimatedMinutes: exam.estimatedMinutes,
+    passingScore: exam.passingScore,
+    summary: exam.summary,
+  }));
 
   return (
     <>
       {session && <SessionRefresh />}
-      <PublicHeader accountRole={session?.user.role} />
-      <main id="main">
-        <section className={styles.hero} aria-labelledby="careers-title">
-          <div className={`shell ${styles.intro}`}>
-            <div className={styles.copy}>
-              <span className={styles.kicker}>
-                Careers at ACES Intelligence
-              </span>
-              <h1 id="careers-title">
-                Find AI projects that fit <em>your skills.</em>
-              </h1>
-              <p>
-                Evaluate AI responses, record conversations, contribute data or
-                review work in your field.
-              </p>
-              <div className={styles.actions}>
-                <a href="#open-roles" className="button">
-                  Browse open roles <ArrowDown size={17} aria-hidden="true" />
-                </a>
-                <Link
-                  href={session ? "/careers/expertise" : "/talent-pool"}
-                  className="button secondary"
-                >
-                  Join the talent pool
-                </Link>
-              </div>
-            </div>
-            <div className={styles.network} aria-hidden="true">
-              {/* Orthographic projection centered on Asia using Natural Earth land outlines. */}
-              <Image
-                src="/global-network.avif"
-                alt=""
-                width={1330}
-                height={998}
-                unoptimized
-                preload
-              />
-              <span>
-                <AudioLines />
-              </span>
-              <span>
-                <Languages />
-              </span>
-              <span>
-                <ScanLine />
-              </span>
-            </div>
-          </div>
-        </section>
+      <PublicHeader accountRole={session?.user.role} surface="dark" />
+      <main id="main" className={styles.page}>
+        <LandingHeroPanel tracks={heroTracks} signedIn={Boolean(session)} />
 
         <section
-          className={`shell ${styles.roles}`}
+          className={`shell ${styles.rolesSection}`}
           aria-labelledby="open-roles"
         >
           {process.env.TURSO_DATABASE_URL ? (
             <Suspense
               fallback={
                 <>
-                  <h2 id="open-roles">Open roles</h2>
+                  <h2 id="open-roles" className={styles.rolesFallbackTitle}>
+                    Open roles
+                  </h2>
                   <RoleRowsSkeleton variant="grid" />
                 </>
               }
             >
-              <OpenRoles home />
+              <OpenRoles home theme="dark" />
             </Suspense>
           ) : (
             <>
-              <h2 id="open-roles">Open roles</h2>
-              <p className="empty-roles">
+              <h2 id="open-roles" className={styles.rolesFallbackTitle}>
+                Open roles
+              </h2>
+              <p className={styles.rolesEmpty}>
                 Openings are temporarily unavailable. Please check back soon.
               </p>
             </>
           )}
           {pilot() && admin ? (
-            <div className={styles.pool}>
+            <div className={styles.poolBar}>
               <span>Recruiter tools</span>
               <Link className="text-link" href="/admin">
                 Open admin dashboard
@@ -176,34 +169,72 @@ export default async function Home() {
           ) : null}
         </section>
 
-        {/* Short "How it works" directly below results */}
+        {/* Why Human Expertise Is In Demand */}
         <section
           className={`${styles.band} ${styles.bandAlt}`}
-          aria-labelledby="how-to-apply"
+          aria-labelledby="why-human-expertise"
         >
           <div className="shell">
-            <div className="section-header">
+            <div className={styles.sectionHead}>
               <div>
-                <span className={styles.kicker}>How it works</span>
-                <h2 id="how-to-apply" className="mt-2">
-                  From application to ACES Workzone
+                <span className={styles.kicker}>Why Human Expertise</span>
+                <h2 id="why-human-expertise">
+                  Why frontier AI labs pay for verified human judgment
+                </h2>
+              </div>
+              <p className={styles.sectionLead}>
+                Evaluation quality drives model reliability. Every ACES pod
+                pairs vetted subject-matter specialists with clear rubrics and
+                transparent hourly rates.
+              </p>
+            </div>
+            <div className={styles.whyGrid}>
+              {whyItems.map((item) => (
+                <article
+                  key={item.code}
+                  className={`${styles.whyCard} ${
+                    item.tone === "amber"
+                      ? styles.whyCardAmber
+                      : item.tone === "emerald"
+                        ? styles.whyCardEmerald
+                        : ""
+                  }`}
+                >
+                  <span className={styles.whyCode}>{item.code}</span>
+                  <h3>{item.title}</h3>
+                  <p>{item.description}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 4-Step Verification Architecture */}
+        <section className={styles.band} aria-labelledby="how-to-apply">
+          <div className="shell">
+            <div className={styles.sectionHead}>
+              <div>
+                <span className={styles.kicker}>Security &amp; Process</span>
+                <h2 id="how-to-apply">
+                  From profile photo to ACES Workzone
                 </h2>
               </div>
               <Link
                 href={session ? "/careers/profile" : "/signup"}
-                className="button secondary small"
+                className={styles.darkBtnOutline}
               >
-                {session ? "My profile" : "Create profile"}{" "}
+                {session ? "My profile" : "Create profile"}
                 <ArrowRight size={15} aria-hidden="true" />
               </Link>
             </div>
-            <ol className={styles.compactSteps}>
-              {steps.map(({ icon: Icon, title, description }, index) => (
-                <li key={title}>
-                  <Icon size={20} aria-hidden="true" />
-                  <h3>
-                    {index + 1}. {title}
-                  </h3>
+            <ol className={styles.stepsGrid}>
+              {verificationSteps.map(({ code, icon: Icon, title, description }) => (
+                <li key={code} className={styles.stepCard}>
+                  <span className={styles.stepMeta}>
+                    <span>{code}</span>
+                    <Icon size={17} aria-hidden="true" />
+                  </span>
+                  <h3>{title}</h3>
                   <p>{description}</p>
                 </li>
               ))}
@@ -211,23 +242,23 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* Compact Assessments & Talent Pool summary cards */}
-        <section className={styles.band} aria-label="Assessments and talent pool">
-          <div className={`shell ${styles.homeSummaryGrid}`}>
-            <article
-              id="calibration-tracks"
-              className="panel flex flex-col gap-3"
-            >
+        {/* Calibration Tracks & Talent Pool Split */}
+        <section
+          className={`${styles.band} ${styles.bandAlt}`}
+          aria-label="Assessments and talent pool"
+        >
+          <div className={`shell ${styles.tracksGrid}`}>
+            <article id="calibration-tracks" className={styles.trackPanel}>
               <span className={styles.kicker}>Assessments</span>
-              <h2 className="text-2xl">Domain Calibration tracks</h2>
-              <p className="text-muted">
+              <h2>Domain Calibration tracks</h2>
+              <p>
                 Preview the 4 specialist assessment tracks (Medical, Legal,
-                Multimodal QA, and Speech &amp; VLA). Sample scenarios are
-                collapsed below so this page stays easy to scan.
+                Multimodal QA, and Speech &amp; VLA). Sample scenarios stay
+                collapsed so you can scan active roles first.
               </p>
-              <details className="sample-collapse">
+              <details className={styles.sampleCollapse}>
                 <summary>View sample scenarios</summary>
-                <div className="grid gap-3 mt-3">
+                <div className={styles.sampleList}>
                   {calibrationTracks.map((exam) => {
                     const preview = exam.questions[0];
                     const snippet = preview
@@ -245,35 +276,32 @@ export default async function Home() {
                   })}
                 </div>
               </details>
-              <div className="mt-auto pt-2 flex flex-wrap gap-3">
-                <Link href="/assessments" className="button secondary small">
-                  <Award size={15} aria-hidden="true" /> Explore assessments
+              <div className={styles.panelFooter}>
+                <Link href="/assessments" className={styles.darkBtnOutline}>
+                  <Award size={15} aria-hidden="true" />
+                  Explore assessments
                 </Link>
               </div>
             </article>
 
-            <article
-              id="specialist-pool"
-              className="panel flex flex-col gap-3"
-            >
-              <span className={styles.kicker}>Talent pool</span>
-              <h2 className="text-2xl">Help AI understand your field</h2>
-              <p className="text-muted">
+            <article id="specialist-pool" className={styles.trackPanel}>
+              <span className={styles.kicker}>Talent Pool</span>
+              <h2>Help AI understand your field</h2>
+              <p>
                 Not seeing an exact match today? Join the talent pool with a
                 full applicant profile or submit a quick specialist registration
                 for Medicine, Law, Engineering, Finance, Languages, and more.
               </p>
-              <p className="text-sm text-muted">
-                Joining through the talent pool page explains what is saved,
-                whether an account is created, and how future matching consent
-                works.
+              <p>
+                Joining through the talent pool explains what is saved, whether
+                an account is created, and how future matching consent works.
               </p>
-              <div className="mt-auto pt-2 flex flex-wrap gap-3">
+              <div className={styles.panelFooter}>
                 <Link
                   href={session ? "/careers/expertise" : "/talent-pool"}
-                  className="button secondary small"
+                  className={styles.darkBtnOutline}
                 >
-                  Join the talent pool{" "}
+                  Join the talent pool
                   <ArrowRight size={15} aria-hidden="true" />
                 </Link>
               </div>
@@ -281,21 +309,19 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* Compact FAQ */}
+        {/* FAQ */}
         <section
           id="careers-faq"
-          className={`${styles.band} ${styles.bandAlt}`}
+          className={styles.band}
           aria-labelledby="careers-faq-heading"
         >
-          <div className="shell">
-            <div className={styles.bandHead}>
-              <div>
-                <span className={styles.kicker}>FAQ</span>
-                <h2 id="careers-faq-heading">Questions candidates ask</h2>
-              </div>
+          <div className={`shell ${styles.faqLayout}`}>
+            <div className={styles.faqHeading}>
+              <span className={styles.kicker}>FAQ</span>
+              <h2 id="careers-faq-heading">Questions candidates ask</h2>
               <p>
-                Quick answers about eligibility, pay terms, privacy, and ACES
-                Workzone onboarding.
+                Clear answers about eligibility, pay terms, encrypted proof
+                review, and ACES Workzone onboarding.
               </p>
             </div>
             <div className={styles.faqList}>

@@ -6664,3 +6664,75 @@ input[type="checkbox"] {
   }
   .applicant-nav-wrap .portal-nav svg { flex-shrink: 0; }
 }
+
+/* ==========================================================================
+   Dark Surface Variant for PublicHeader (Landing Page — Graphite & Signal)
+   ========================================================================== */
+
+header.site-header.site-header-dark {
+  background: rgba(6, 13, 28, 0.9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(148, 174, 212, 0.16);
+}
+
+header.site-header.site-header-dark .public-nav .company-link,
+header.site-header.site-header-dark .public-nav .text-link {
+  color: #cbd5e1;
+}
+
+header.site-header.site-header-dark .public-nav .company-link:hover,
+header.site-header.site-header-dark .public-nav .text-link:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+header.site-header.site-header-dark .public-nav .button.small {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #060d1c;
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+}
+
+header.site-header.site-header-dark .public-nav .button.small:hover:not(:disabled) {
+  background: #dbeafe;
+  border-color: #dbeafe;
+  color: #060d1c;
+}
+
+header.site-header.site-header-dark .public-nav .button.secondary {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(148, 174, 212, 0.28);
+  color: #f8fafc;
+}
+
+header.site-header.site-header-dark .public-nav .button.secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(148, 174, 212, 0.48);
+  color: #ffffff;
+}
+
+header.site-header.site-header-dark .nav-toggle {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(148, 174, 212, 0.26);
+  color: #f8fafc;
+}
+
+header.site-header.site-header-dark .signout {
+  color: #cbd5e1;
+}
+
+header.site-header.site-header-dark .signout:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 960px) {
+  header.site-header.site-header-dark .public-nav.site-nav {
+    background: #0b1528;
+    border-color: rgba(148, 174, 212, 0.24);
+    box-shadow: 0 20px 48px -12px rgba(2, 6, 18, 0.72);
+  }
+}
+

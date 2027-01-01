@@ -73,11 +73,18 @@ export function Brand({ light = false }: { light?: boolean }) {
   );
 }
 
-export function PublicHeader({ accountRole }: { accountRole?: string | null }) {
+export function PublicHeader({
+  accountRole,
+  surface = "light",
+}: {
+  accountRole?: string | null;
+  surface?: "light" | "dark";
+}) {
+  const dark = surface === "dark";
   return (
-    <header className="site-header">
+    <header className={dark ? "site-header site-header-dark" : "site-header"}>
       <div className="shell header-row">
-        <Brand />
+        <Brand light={dark} />
         <PublicNavigation accountRole={accountRole} />
       </div>
       <div className="scroll-progress" id="scrollProgress" aria-hidden="true" />

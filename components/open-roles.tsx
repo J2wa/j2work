@@ -5,7 +5,13 @@ import { db } from "@/lib/db";
 import { applications, calibrationAttempts, jobs } from "@/lib/db/schema";
 import { JobBoard } from "./job-board";
 
-export async function OpenRoles({ home = false }: { home?: boolean }) {
+export async function OpenRoles({
+  home = false,
+  theme = "light",
+}: {
+  home?: boolean;
+  theme?: "light" | "dark";
+}) {
   const session = await getSession();
   const uid = session?.user.id;
   // Both views filter the full set of openings. Keep long descriptions on the detail page.
@@ -72,6 +78,7 @@ export async function OpenRoles({ home = false }: { home?: boolean }) {
   return (
     <JobBoard
       home={home}
+      theme={theme}
       jobs={roles.filter((j) => !j.intakeForm || !expired(j.intakeForm))}
       appliedIds={submitted.map((a) => a.jobId)}
       appliedByJobId={appliedByJobId}
