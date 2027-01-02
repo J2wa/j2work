@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle2,
   Circle,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Field, ResumePicker } from "./fields";
@@ -16,7 +17,8 @@ import { ResumePreview } from "./resume-preview";
 import { RoleChecklist } from "./role-checklist";
 import { TagInput } from "./tag-input";
 import { TimeZonePicker } from "./timezone-picker";
-import { profileSchema, settings } from "@/lib/validation";
+import { profileSchema, resumeError, settings } from "@/lib/validation";
+import { trackCareersEvent } from "@/lib/analytics-client";
 import { uploadResume } from "@/lib/upload-client";
 import { formatRoleLabel } from "@/lib/role-display";
 import { CURRENT_PRIVACY_NOTICE_VERSION } from "@/lib/consent-constants";
@@ -209,7 +211,7 @@ export function ProfileForm({
   }
 
   return (
-    <div className="profile-grid">
+    <div className={styles.profileProcedure}>
       <form className="profile-panel form-stack" onSubmit={save} noValidate>
         {/* Section 1: Identity & contact */}
         <section className={styles.formSection} aria-labelledby="sec-identity">
@@ -323,10 +325,13 @@ export function ProfileForm({
           ) : null}
         </section>
 
-        {/* Section 2: Work & availability */}
+        {/* Section 2: Résumé */}
+        <ProfileResumeControl initialResumeName={profile.resumeName} />
+
+        {/* Section 3: Work & availability */}
         <section className={styles.formSection} aria-labelledby="sec-work">
           <div className={styles.formSectionHead}>
-            <span className="eyebrow">02 · Availability</span>
+            <span className="eyebrow">03 · Availability</span>
             <h2 id="sec-work">Work setting &amp; schedule</h2>
             <p>
               Help recruiters match you with pods that fit your time zone and
@@ -389,10 +394,10 @@ export function ProfileForm({
           </div>
         </section>
 
-        {/* Section 3: Skills, languages & roles */}
+        {/* Section 4: Skills, languages & roles */}
         <section className={styles.formSection} aria-labelledby="sec-skills">
           <div className={styles.formSectionHead}>
-            <span className="eyebrow">03 · Fit &amp; Tags</span>
+            <span className="eyebrow">04 · Fit &amp; Tags</span>
             <h2 id="sec-skills">Skills, languages &amp; target roles</h2>
             <p>
               Add concise tags to improve project recommendations. Badges unlock
@@ -426,10 +431,10 @@ export function ProfileForm({
           />
         </section>
 
-        {/* Section 4: Talent-pool matching */}
+        {/* Section 5: Talent-pool matching */}
         <section className={styles.formSection} aria-labelledby="sec-consent">
           <div className={styles.formSectionHead}>
-            <span className="eyebrow">04 · Matching</span>
+            <span className="eyebrow">05 · Matching</span>
             <h2 id="sec-consent">Talent-pool preferences</h2>
           </div>
 
@@ -512,104 +517,256 @@ export function ProfileForm({
         </div>
       </form>
 
-      <div className={styles.sideColumn}>
-        <div id="profile-resume" className="profile-panel">
-          <div className={styles.resumeHead}>
-            <h2>Your résumé</h2>
-            <span
-              className={
-                profile.resumeName ? styles.hubStatusDone : styles.hubStatus
-              }
-            >
-              {profile.resumeName ? "On file" : "Recommended"}
+      {readiness ? (
+        <aside
+          className={styles.checklistCard}
+          aria-labelledby="readiness-checklist-heading"
+        >
+          <div className={styles.checklistHead}>
+            <h3 id="readiness-checklist-heading">Readiness checklist</h3>
+            <span className={styles.checklistScore}>
+              {readiness.completedCount}/{readiness.totalCount} done
             </span>
           </div>
-          {profile.resumeName ? (
-            <>
-              <div className="saved-resume">
-                <FileText size={22} aria-hidden="true" />
-                <span>{profile.resumeName || "Saved résumé"}</span>
-                <a
-                  href="/api/resume/download"
-                  aria-label="Download your résumé"
+          <ul className={styles.checklistList}>
+            {readiness.items.map((item) => {
+              const isHash = item.href.startsWith("#");
+              return (
+                <li
+                  key={item.id}
+                  className={`${styles.checklistItem} ${item.complete ? styles.checklistItemDone : ""}`}
                 >
-                  <Download size={18} aria-hidden="true" />
-                </a>
-              </div>
-              <ResumePreview name={profile.resumeName} />
-            </>
-          ) : (
-            <p className="text-muted">
-              Upload a résumé when a project requires one.
-            </p>
-          )}
-          <p className="text-sm text-muted my-5">
-            A new résumé will be used for future applications. Previous
-            applications keep the version you submitted.
-          </p>
-          <ResumeForm savedFileName={profile.resumeName} />
-        </div>
-
-        {readiness ? (
-          <aside
-            className={styles.checklistCard}
-            aria-labelledby="readiness-checklist-heading"
-          >
-            <div className={styles.checklistHead}>
-              <h3 id="readiness-checklist-heading">Readiness checklist</h3>
-              <span className={styles.checklistScore}>
-                {readiness.completedCount}/{readiness.totalCount} done
-              </span>
-            </div>
-            <ul className={styles.checklistList}>
-              {readiness.items.map((item) => {
-                const isHash = item.href.startsWith("#");
-                return (
-                  <li
-                    key={item.id}
-                    className={`${styles.checklistItem} ${item.complete ? styles.checklistItemDone : ""}`}
-                  >
-                    <div className={styles.checklistItemLeft}>
-                      {item.complete ? (
-                        <CheckCircle2
-                          size={16}
-                          className={styles.checkIconDone}
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Circle
-                          size={16}
-                          className={styles.checkIconPending}
-                          aria-hidden="true"
-                        />
-                      )}
-                      <div>
-                        <strong>{item.label}</strong>
-                        <small>{item.detail}</small>
-                      </div>
+                  <div className={styles.checklistItemLeft}>
+                    {item.complete ? (
+                      <CheckCircle2
+                        size={16}
+                        className={styles.checkIconDone}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Circle
+                        size={16}
+                        className={styles.checkIconPending}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <div>
+                      <strong>{item.label}</strong>
+                      <small>{item.detail}</small>
                     </div>
-                    {!item.complete ? (
-                      isHash ? (
-                        <a href={item.href} className={styles.checklistAction}>
-                          {item.actionLabel}
-                        </a>
-                      ) : (
-                        <Link
-                          href={item.href}
-                          className={styles.checklistAction}
-                        >
-                          {item.actionLabel}
-                        </Link>
-                      )
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          </aside>
-        ) : null}
-      </div>
+                  </div>
+                  {!item.complete ? (
+                    isHash ? (
+                      <a href={item.href} className={styles.checklistAction}>
+                        {item.actionLabel}
+                      </a>
+                    ) : (
+                      <Link
+                        href={item.href}
+                        className={styles.checklistAction}
+                      >
+                        {item.actionLabel}
+                      </Link>
+                    )
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </aside>
+      ) : null}
     </div>
+  );
+}
+
+function ProfileResumeControl({
+  initialResumeName,
+}: {
+  initialResumeName?: string | null;
+}) {
+  const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadedName, setUploadedName] = useState<string | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [error, setError] = useState("");
+  const [dragging, setDragging] = useState(false);
+
+  const currentName = uploadedName ?? initialResumeName ?? null;
+
+  async function uploadSelectedFile(selected: File | null) {
+    const validationError = resumeError(selected);
+    if (validationError || !selected) {
+      if (selected) {
+        trackCareersEvent({
+          eventName: "upload_failure",
+          flowType: "standard",
+        });
+      }
+      setError(validationError || "Choose a PDF or DOCX résumé.");
+      return;
+    }
+
+    setPendingFile(selected);
+    setBusy(true);
+    setProgress(0);
+    setError("");
+    try {
+      await uploadResume(selected, setProgress);
+      setUploadedName(selected.name);
+      setPendingFile(null);
+      toast.success("Your résumé is saved.");
+      router.refresh();
+    } catch (e) {
+      const message =
+        e instanceof Error ? e.message : "Upload failed. Please retry.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section
+      id="profile-resume"
+      className={styles.formSection}
+      aria-labelledby="sec-resume"
+    >
+      <div className={styles.formSectionHead}>
+        <span className="eyebrow">02 · Résumé</span>
+        <div className={styles.resumeTitleRow}>
+          <h2 id="sec-resume">Your résumé</h2>
+          <span
+            className={currentName ? styles.hubStatusDone : styles.hubStatus}
+          >
+            {currentName ? "On file" : "Recommended"}
+          </span>
+        </div>
+        <p>
+          Upload or replace your PDF/DOCX résumé (up to 5 MB). Future
+          applications use the latest version; previous applications keep what
+          you submitted.
+        </p>
+      </div>
+
+      <div
+        className={`${styles.resumeBar} ${dragging ? styles.resumeBarDragging : ""}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!busy) setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          if (!busy) void uploadSelectedFile(e.dataTransfer.files[0] || null);
+        }}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          className="sr-only"
+          disabled={busy}
+          aria-label={currentName ? "Replace résumé file" : "Upload résumé file"}
+          onChange={(e) => {
+            const selected = e.currentTarget.files?.[0] || null;
+            e.currentTarget.value = "";
+            if (selected) void uploadSelectedFile(selected);
+          }}
+        />
+        <div className={styles.resumeBarInfo}>
+          <span className={styles.resumeBarIcon} aria-hidden="true">
+            <FileText size={20} />
+          </span>
+          <div className={styles.resumeBarText}>
+            <strong>{currentName || "No résumé uploaded yet"}</strong>
+            <small>
+              {currentName
+                ? "Saved privately · Ready for future applications"
+                : "PDF or DOCX · Up to 5 MB · Drag a file here or click Upload"}
+            </small>
+          </div>
+        </div>
+        <div className={styles.resumeBarActions}>
+          {currentName ? (
+            <a
+              href="/api/resume/download"
+              className="button secondary small"
+            >
+              <Download size={15} aria-hidden="true" /> Download
+            </a>
+          ) : null}
+          <button
+            type="button"
+            className={
+              currentName ? "button secondary small" : "button small"
+            }
+            disabled={busy}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {busy ? (
+              <>
+                <LoaderCircle
+                  size={15}
+                  className="animate-spin"
+                  aria-hidden="true"
+                />{" "}
+                Uploading…
+              </>
+            ) : currentName ? (
+              <>
+                <Upload size={15} aria-hidden="true" /> Replace résumé
+              </>
+            ) : (
+              <>
+                <Upload size={15} aria-hidden="true" /> Upload résumé
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {busy ? (
+        <div className="upload-progress" role="status">
+          <span>
+            {progress === 100
+              ? "Verifying your résumé…"
+              : `Uploading… ${progress}%`}
+          </span>
+          <progress
+            max={100}
+            value={progress}
+            aria-label="Résumé upload progress"
+          />
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className={styles.resumeErrorRow}>
+          <p role="alert" className="field-error">
+            {error}
+          </p>
+          {pendingFile && !busy ? (
+            <button
+              type="button"
+              className="text-link"
+              onClick={() => void uploadSelectedFile(pendingFile)}
+            >
+              Retry upload
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {currentName ? (
+        <div className={styles.resumePreviewRow}>
+          <ResumePreview name={currentName} />
+        </div>
+      ) : null}
+    </section>
   );
 }
 

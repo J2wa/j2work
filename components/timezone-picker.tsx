@@ -101,20 +101,10 @@ export function TimeZonePicker({
 
   return (
     <div className="field tz-picker-field">
-      <div className="tz-picker-head">
-        <label htmlFor={inputId}>
-          {label}
-          {required ? " *" : optional ? <span>Optional</span> : null}
-        </label>
-        <button
-          type="button"
-          className="text-link tz-detect-btn"
-          disabled={disabled}
-          onClick={useDeviceZone}
-        >
-          Use my device time zone
-        </button>
-      </div>
+      <label htmlFor={inputId}>
+        {label}
+        {required ? " *" : optional ? <span>Optional</span> : null}
+      </label>
       <input
         id={inputId}
         type="text"
@@ -131,17 +121,27 @@ export function TimeZonePicker({
           <option key={tz} value={tz} />
         ))}
       </datalist>
-      <p id={`${inputId}-help`} className={error ? "field-error" : "field-help"}>
-        {error ? (
-          error
-        ) : preview ? (
-          <span className="tz-preview">
-            <Clock size={13} aria-hidden="true" /> {preview}
-          </span>
-        ) : (
-          helpText || "Start typing a city or region (for example, Asia/Manila)."
-        )}
-      </p>
+      <div className="tz-picker-foot">
+        <p id={`${inputId}-help`} className={error ? "field-error" : "field-help"}>
+          {error ? (
+            error
+          ) : preview ? (
+            <span className="tz-preview">
+              <Clock size={13} aria-hidden="true" /> {preview}
+            </span>
+          ) : (
+            helpText || "Start typing a city or region (for example, Asia/Manila)."
+          )}
+        </p>
+        <button
+          type="button"
+          className="text-link tz-detect-btn"
+          disabled={disabled}
+          onClick={useDeviceZone}
+        >
+          Use device time zone
+        </button>
+      </div>
     </div>
   );
 }
