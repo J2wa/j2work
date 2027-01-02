@@ -87,8 +87,8 @@ export function PublicHeader({
       <div className="shell header-row">
         <Brand light={forceDark} />
         <div className="header-actions-group">
-          <ThemeToggle />
           <PublicNavigation accountRole={accountRole} />
+          <ThemeToggle compact />
         </div>
       </div>
       <div className="scroll-progress" id="scrollProgress" aria-hidden="true" />

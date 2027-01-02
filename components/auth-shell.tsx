@@ -15,10 +15,10 @@ export function AuthShell({
       <header className="shell auth-header">
         <Brand />
         <div className="header-actions-group">
-          <ThemeToggle />
           <Link href="/careers" className="text-link role-back">
             <ArrowLeft size={15} aria-hidden="true" /> Open roles
           </Link>
+          <ThemeToggle compact />
         </div>
       </header>
       <main id="main" className={`auth-main ${wide ? "auth-main-wide" : ""}`}>

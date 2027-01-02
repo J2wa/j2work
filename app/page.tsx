@@ -1,83 +1,87 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import {
-  ArrowRight,
-  Award,
-  BriefcaseBusiness,
-  Camera,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { PublicHeader, Footer } from "@/components/brand";
-import {
-  LandingHeroPanel,
-  type HeroTrackSummary,
-} from "@/components/landing-hero-panel";
+import { LandingHeroPanel } from "@/components/landing-hero-panel";
 import { OpenRoles } from "@/components/open-roles";
 import { RoleRowsSkeleton } from "@/components/role-rows-skeleton";
 import { SessionRefresh } from "@/components/session-refresh";
+import { VerificationBadge } from "@/components/verification-badge";
 import { getSession } from "@/lib/auth";
+import { isDomainProofRequired } from "@/lib/assessment-gates";
 import {
   CALIBRATION_DOMAINS,
   getPublicCalibrationExam,
+  type CalibrationDomain,
 } from "@/lib/calibration-catalog";
 import { pilot } from "@/lib/p5-local";
+import { mapCalibrationDomainToBadgeId } from "@/lib/verification-badges";
 import styles from "./landing-dark.module.css";
 
 export const metadata = { alternates: { canonical: "/" } };
 export const dynamic = "force-dynamic";
 
+const trackDemand: Record<
+  CalibrationDomain,
+  { badge: string; shortDesc: string }
+> = {
+  medical_clinical: {
+    badge: "HIGH",
+    shortDesc: "Clinical notes and ECG-style reasoning scenarios.",
+  },
+  legal_compliance: {
+    badge: "HIGH",
+    shortDesc: "Review AI-written legal memos and verify citations.",
+  },
+  vlm_multimodal: {
+    badge: "HIRING",
+    shortDesc: "Chart, margin-data and finance reasoning checks.",
+  },
+  speech_vla: {
+    badge: "OPEN",
+    shortDesc:
+      "Side-by-side voice comparisons on a 7-point scale, plus egocentric vision tasks.",
+  },
+};
+
+const processSteps = [
+  {
+    code: "01 · VAULT",
+    title: "Upload your photo",
+    description: "A one-time headshot, encrypted with AES-256-GCM.",
+  },
+  {
+    code: "02 · GATE",
+    title: "Verify if needed",
+    description:
+      "Medical and Legal proofs are reviewed by a person. Other tracks open right away.",
+  },
+  {
+    code: "03 · BADGE",
+    title: "Pass calibration",
+    description: "Score at least 80% to earn your Calibrated badge.",
+  },
+  {
+    code: "04 · DEPLOY",
+    title: "Get your invite",
+    description: "Selected specialists are invited to ACES Workzone.",
+  },
+];
+
 const whyItems = [
   {
-    code: "01 / BEYOND INTERNET DATA",
-    tone: "",
-    title: "Original reasoning beats scraping",
+    title: "Original reasoning",
     description:
-      "Frontier models have already ingested the open web. Measurable progress now depends on expert-authored rubrics, edge cases, and multi-step error corrections.",
+      "Models need fresh expert thinking, which scraped data can't supply.",
   },
   {
-    code: "02 / HIGH-STAKES ACCURACY",
-    tone: "amber",
-    title: "Safety cannot be guessed",
-    description:
-      "Clinical dosing, statutory citations, financial analysis, and safety refusals require licensed domain specialists who catch subtle hallucinations.",
+    title: "High-stakes accuracy",
+    description: "Medical and legal work calls for licensed specialists.",
   },
   {
-    code: "03 / REGIONAL & MULTIMODAL FLUENCY",
-    tone: "emerald",
-    title: "Local nuance & visual grounding",
+    title: "Regional fluency",
     description:
-      "Natural Taglish and SEA speech, local compliance contexts, and complex chart or document QA cannot be reliably evaluated synthetically.",
-  },
-] as const;
-
-const verificationSteps = [
-  {
-    code: "01 VAULT",
-    icon: Camera,
-    title: "Encrypted photo",
-    description:
-      "Upload a one-time headshot (JPG, PNG, or WebP) stored AES-256-GCM encrypted in ACES private storage — never shown publicly.",
-  },
-  {
-    code: "02 GATE",
-    icon: ShieldCheck,
-    title: "Two-track access",
-    description:
-      "Medical and Legal require manual admin proof review (~24–48h). VLM, Speech/VLA, and Languages unlock immediately.",
-  },
-  {
-    code: "03 BADGE",
-    icon: Award,
-    title: "Calibrate & earn badges",
-    description:
-      "Pass ≥ 80% to promote immediately to Calibrated with verified credentials displayed on your ACES profile.",
-  },
-  {
-    code: "04 DEPLOY",
-    icon: BriefcaseBusiness,
-    title: "ACES Workzone invite",
-    description:
-      "Selected specialists receive an invitation to workplace.acesintelligence.xyz to sign agreements and join assigned pods.",
+      "Local language and multimodal skill catch what others miss.",
   },
 ];
 
@@ -99,7 +103,7 @@ const faqs = [
     a: "High-stakes clinical and legal evaluations require verified practitioners. Upload any supporting proof (redacted license/PRC/Bar ID, hospital or firm badge, diploma, or public registry link) for manual admin review before unlocking MED-2026 or LEG-2026. Non-domain tracks like VLM, Speech/VLA, and Languages unlock immediately.",
   },
   {
-    q: "How are my profile photo, proof documents, and résumé protected?",
+    q: "How are my photo, proof documents and résumé protected?",
     a: "Your profile photo and domain proof files are encrypted with AES-256-GCM inside private ACES storage and accessible only to you and authorized ACES reviewers. Résumés are stored privately, and talent-pool matching requires explicit, versioned consent you can withdraw anytime.",
   },
   {
@@ -114,211 +118,180 @@ export default async function Home() {
   const calibrationTracks = CALIBRATION_DOMAINS.map((domain) =>
     getPublicCalibrationExam(domain),
   );
-  const heroTracks: HeroTrackSummary[] = calibrationTracks.map((exam) => ({
-    domain: exam.domain,
-    title: exam.title,
-    shortTitle: exam.shortTitle,
-    practiceCode: exam.practiceCode,
-    estimatedMinutes: exam.estimatedMinutes,
-    passingScore: exam.passingScore,
-    summary: exam.summary,
-  }));
 
   return (
     <>
       {session && <SessionRefresh />}
       <PublicHeader accountRole={session?.user.role} />
       <main id="main" className={styles.page}>
-        <LandingHeroPanel tracks={heroTracks} signedIn={Boolean(session)} />
+        {/* 1. Radiant Cobalt Hero + Speech Eval Sample Card + Dual-Row Badge Marquee */}
+        <LandingHeroPanel signedIn={Boolean(session)} />
 
+        {/* 2. Assessment Tracks */}
         <section
-          className={`shell ${styles.rolesSection}`}
-          aria-labelledby="open-roles"
-        >
-          {process.env.TURSO_DATABASE_URL ? (
-            <Suspense
-              fallback={
-                <>
-                  <h2 id="open-roles" className={styles.rolesFallbackTitle}>
-                    Open roles
-                  </h2>
-                  <RoleRowsSkeleton variant="grid" />
-                </>
-              }
-            >
-              <OpenRoles home />
-            </Suspense>
-          ) : (
-            <>
-              <h2 id="open-roles" className={styles.rolesFallbackTitle}>
-                Open roles
-              </h2>
-              <p className={styles.rolesEmpty}>
-                Openings are temporarily unavailable. Please check back soon.
-              </p>
-            </>
-          )}
-          {pilot() && admin ? (
-            <div className={styles.poolBar}>
-              <span>Recruiter tools</span>
-              <Link className="text-link" href="/admin">
-                Open admin dashboard
-                <ArrowRight size={16} aria-hidden="true" />
-              </Link>
-            </div>
-          ) : null}
-        </section>
-
-        {/* Why Human Expertise Is In Demand */}
-        <section
-          className={`${styles.band} ${styles.bandAlt}`}
-          aria-labelledby="why-human-expertise"
+          id="calibration-tracks"
+          className={styles.tracksBand}
+          aria-labelledby="assessment-tracks-heading"
         >
           <div className="shell">
             <div className={styles.sectionHead}>
               <div>
-                <span className={styles.kicker}>Why Human Expertise</span>
-                <h2 id="why-human-expertise">
-                  Why frontier AI labs pay for verified human judgment
+                <h2 id="assessment-tracks-heading">
+                  Pick your assessment track
                 </h2>
+                <p className={styles.sectionLead}>
+                  About 15 minutes each. Score 80% or higher to reach Calibrated
+                  status.
+                </p>
               </div>
-              <p className={styles.sectionLead}>
-                Evaluation quality drives model reliability. Every ACES pod
-                pairs vetted subject-matter specialists with clear rubrics and
-                transparent hourly rates.
-              </p>
+              <Link href="/assessments" className={styles.outlineBtn}>
+                View all details
+                <ArrowRight size={15} aria-hidden="true" />
+              </Link>
             </div>
-            <div className={styles.whyGrid}>
-              {whyItems.map((item) => (
-                <article
-                  key={item.code}
-                  className={`${styles.whyCard} ${
-                    item.tone === "amber"
-                      ? styles.whyCardAmber
-                      : item.tone === "emerald"
-                        ? styles.whyCardEmerald
-                        : ""
-                  }`}
-                >
-                  <span className={styles.whyCode}>{item.code}</span>
-                  <h3>{item.title}</h3>
-                  <p>{item.description}</p>
-                </article>
-              ))}
+
+            <div className={styles.tracksGrid}>
+              {calibrationTracks.map((exam) => {
+                const needsProof = isDomainProofRequired(exam.domain);
+                const meta = trackDemand[exam.domain];
+                const href = session
+                  ? `/calibration?domain=${exam.domain}`
+                  : `/signup?next=${encodeURIComponent(`/calibration?domain=${exam.domain}`)}`;
+                return (
+                  <article key={exam.domain} className={styles.trackCard}>
+                    <div className={styles.trackTop}>
+                      <div className={styles.trackIdentity}>
+                        <VerificationBadge
+                          variant="token"
+                          kind="domain"
+                          id={mapCalibrationDomainToBadgeId(exam.domain)}
+                          tier="verified_specialist"
+                          size={38}
+                        />
+                        <span className={styles.trackCode}>
+                          {exam.practiceCode}
+                        </span>
+                      </div>
+                      <span className={styles.demandPill}>{meta.badge}</span>
+                    </div>
+                    <h3>{exam.title}</h3>
+                    <p>{meta.shortDesc}</p>
+                    <Link
+                      href={href}
+                      className={
+                        needsProof ? styles.gateProof : styles.gateInstant
+                      }
+                    >
+                      <span>
+                        {needsProof
+                          ? "Proof review first, 24–48h"
+                          : "Unlocks immediately"}
+                      </span>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                  </article>
+                );
+              })}
             </div>
           </div>
         </section>
 
-        {/* 4-Step Verification Architecture */}
-        <section className={styles.band} aria-labelledby="how-to-apply">
+        {/* 3. Live Database-Backed Open Roles */}
+        <section
+          className={styles.rolesBand}
+          aria-labelledby="open-roles"
+        >
           <div className="shell">
-            <div className={styles.sectionHead}>
-              <div>
-                <span className={styles.kicker}>Security &amp; Process</span>
-                <h2 id="how-to-apply">
-                  From profile photo to ACES Workzone
+            {process.env.TURSO_DATABASE_URL ? (
+              <Suspense
+                fallback={
+                  <>
+                    <h2 id="open-roles" className={styles.rolesFallbackTitle}>
+                      Open roles
+                    </h2>
+                    <RoleRowsSkeleton variant="grid" />
+                  </>
+                }
+              >
+                <OpenRoles home />
+              </Suspense>
+            ) : (
+              <>
+                <h2 id="open-roles" className={styles.rolesFallbackTitle}>
+                  Open roles
                 </h2>
+                <p className={styles.rolesEmpty}>
+                  Openings are temporarily unavailable. Please check back soon.
+                </p>
+              </>
+            )}
+            {pilot() && admin ? (
+              <div className={styles.poolBar}>
+                <span>Recruiter tools</span>
+                <Link className="text-link" href="/admin">
+                  Open admin dashboard
+                  <ArrowRight size={16} aria-hidden="true" />
+                </Link>
               </div>
+            ) : null}
+          </div>
+        </section>
+
+        {/* 4. 4-Step Process + Elevated 3-Column Why Human Expertise Bento */}
+        <section
+          id="how-to-apply"
+          className={styles.processBand}
+          aria-labelledby="process-heading"
+        >
+          <div className={`shell ${styles.processInner}`}>
+            <div className={styles.sectionHead}>
+              <h2 id="process-heading">From profile to first project</h2>
               <Link
                 href={session ? "/careers/profile" : "/signup"}
-                className={styles.darkBtnOutline}
+                className={styles.outlineBtn}
               >
                 {session ? "My profile" : "Create profile"}
                 <ArrowRight size={15} aria-hidden="true" />
               </Link>
             </div>
+
             <ol className={styles.stepsGrid}>
-              {verificationSteps.map(({ code, icon: Icon, title, description }) => (
-                <li key={code} className={styles.stepCard}>
-                  <span className={styles.stepMeta}>
-                    <span>{code}</span>
-                    <Icon size={17} aria-hidden="true" />
-                  </span>
-                  <h3>{title}</h3>
-                  <p>{description}</p>
+              {processSteps.map((step, idx) => (
+                <li
+                  key={step.code}
+                  className={`${styles.stepCard}${idx === processSteps.length - 1 ? ` ${styles.stepCardAccent}` : ""}`}
+                >
+                  <span className={styles.stepCode}>{step.code}</span>
+                  <h3>{step.title}</h3>
+                  <p>{step.description}</p>
                 </li>
               ))}
             </ol>
-          </div>
-        </section>
 
-        {/* Calibration Tracks & Talent Pool Split */}
-        <section
-          className={`${styles.band} ${styles.bandAlt}`}
-          aria-label="Assessments and talent pool"
-        >
-          <div className={`shell ${styles.tracksGrid}`}>
-            <article id="calibration-tracks" className={styles.trackPanel}>
-              <span className={styles.kicker}>Assessments</span>
-              <h2>Domain Calibration tracks</h2>
-              <p>
-                Preview the 4 specialist assessment tracks (Medical, Legal,
-                Multimodal QA, and Speech &amp; VLA). Sample scenarios stay
-                collapsed so you can scan active roles first.
-              </p>
-              <details className={styles.sampleCollapse}>
-                <summary>View sample scenarios</summary>
-                <div className={styles.sampleList}>
-                  {calibrationTracks.map((exam) => {
-                    const preview = exam.questions[0];
-                    const snippet = preview
-                      ? preview.scenario.replace(/\s+/g, " ").slice(0, 140) +
-                        (preview.scenario.length > 140 ? "…" : "")
-                      : "";
-                    return (
-                      <div key={exam.domain} className={styles.sampleBox}>
-                        <small>
-                          {exam.title} · ~{exam.estimatedMinutes} min
-                        </small>
-                        {snippet}
-                      </div>
-                    );
-                  })}
+            <div
+              id="why-human-expertise"
+              className={styles.whyBanner}
+              aria-label="Why human expertise matters"
+            >
+              {whyItems.map((item) => (
+                <div key={item.title}>
+                  <h3>{item.title}</h3>
+                  <p>{item.description}</p>
                 </div>
-              </details>
-              <div className={styles.panelFooter}>
-                <Link href="/assessments" className={styles.darkBtnOutline}>
-                  <Award size={15} aria-hidden="true" />
-                  Explore assessments
-                </Link>
-              </div>
-            </article>
-
-            <article id="specialist-pool" className={styles.trackPanel}>
-              <span className={styles.kicker}>Talent Pool</span>
-              <h2>Help AI understand your field</h2>
-              <p>
-                Not seeing an exact match today? Join the talent pool with a
-                full applicant profile or submit a quick specialist registration
-                for Medicine, Law, Engineering, Finance, Languages, and more.
-              </p>
-              <p>
-                Joining through the talent pool explains what is saved, whether
-                an account is created, and how future matching consent works.
-              </p>
-              <div className={styles.panelFooter}>
-                <Link
-                  href={session ? "/careers/expertise" : "/talent-pool"}
-                  className={styles.darkBtnOutline}
-                >
-                  Join the talent pool
-                  <ArrowRight size={15} aria-hidden="true" />
-                </Link>
-              </div>
-            </article>
+              ))}
+            </div>
           </div>
         </section>
 
-        {/* FAQ */}
+        {/* 5. Split FAQ */}
         <section
           id="careers-faq"
-          className={styles.band}
+          className={styles.faqBand}
           aria-labelledby="careers-faq-heading"
         >
           <div className={`shell ${styles.faqLayout}`}>
             <div className={styles.faqHeading}>
-              <span className={styles.kicker}>FAQ</span>
-              <h2 id="careers-faq-heading">Questions candidates ask</h2>
+              <h2 id="careers-faq-heading">Before you apply</h2>
               <p>
                 Clear answers about eligibility, pay terms, encrypted proof
                 review, and ACES Workzone onboarding.
@@ -332,6 +305,29 @@ export default async function Home() {
                 </details>
               ))}
             </div>
+          </div>
+        </section>
+
+        {/* 6. Radiant Cobalt Talent Pool CTA Band */}
+        <section
+          id="specialist-pool"
+          className={styles.joinBand}
+          aria-labelledby="join-pool-heading"
+        >
+          <div className={`shell ${styles.joinInner}`}>
+            <div>
+              <h2 id="join-pool-heading">No matching role yet?</h2>
+              <p>
+                Join the talent pool with your profile — Medicine, Law,
+                Engineering, Finance, Languages, and more.
+              </p>
+            </div>
+            <Link
+              href={session ? "/careers/expertise" : "/talent-pool"}
+              className={styles.joinBtn}
+            >
+              Join the talent pool
+            </Link>
           </div>
         </section>
       </main>

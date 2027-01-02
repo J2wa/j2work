@@ -1,16 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, Search } from "lucide-react";
+import { ArrowRight, Pause, Play } from "lucide-react";
 import type { CalibrationDomain } from "@/lib/calibration-catalog";
-import { isDomainProofRequired } from "@/lib/assessment-gates";
-import {
-  mapCalibrationDomainToBadgeId,
-  type BadgeId,
-  type BadgeKind,
-  type BadgeTier,
-} from "@/lib/verification-badges";
+import type { BadgeId, BadgeTier } from "@/lib/verification-badges";
 import { VerificationBadge } from "./verification-badge";
 import styles from "./landing-hero-panel.module.css";
 
@@ -24,484 +18,347 @@ export interface HeroTrackSummary {
   summary: string;
 }
 
-const DOMAIN_META: Record<
-  CalibrationDomain,
-  {
-    creds: string;
-    tier: BadgeTier;
-    demandLabel: string;
-    demandClass: "demandHigh" | "demandHiring" | "demandOpen";
-    gateLabel: string;
-    filterKeyword: string;
-  }
-> = {
-  medical_clinical: {
-    creds: "PRC MDs, RNs, PTs & RPhs",
-    tier: "verified_specialist",
-    demandLabel: "HIGH",
-    demandClass: "demandHigh",
-    gateLabel: "24–48h PROOF",
-    filterKeyword: "medical",
-  },
-  legal_compliance: {
-    creds: "Bar-admitted attorneys & legal analysts",
-    tier: "senior_adjudicator",
-    demandLabel: "HIGH",
-    demandClass: "demandHigh",
-    gateLabel: "24–48h PROOF",
-    filterKeyword: "legal",
-  },
-  vlm_multimodal: {
-    creds: "Multimodal QA leads, CPAs & analysts",
-    tier: "calibrated",
-    demandLabel: "HIRING",
-    demandClass: "demandHiring",
-    gateLabel: "INSTANT",
-    filterKeyword: "multimodal",
-  },
-  speech_vla: {
-    creds: "Linguists, native Taglish speakers & VLA annotators",
-    tier: "calibrated",
-    demandLabel: "OPEN",
-    demandClass: "demandOpen",
-    gateLabel: "MIC CHECK",
-    filterKeyword: "speech",
-  },
-};
-
-const QUICK_SEARCHES = [
-  "Physician",
-  "Attorney",
-  "Multimodal",
-  "Taglish",
-  "Quality",
-];
-
-interface MarqueeBadgeItem {
-  kind: BadgeKind;
+type MarqueeBadge = {
+  kind: "domain" | "skill";
   id: BadgeId;
   tier: BadgeTier;
-  label: string;
-  sub: string;
-}
+  status: string;
+  name: string;
+};
 
-const DOMAIN_MARQUEE: MarqueeBadgeItem[] = [
+const ROW_ONE_BADGES: MarqueeBadge[] = [
   {
     kind: "domain",
     id: "medical",
     tier: "verified_specialist",
-    label: "Medical & Clinical",
-    sub: "MED-2026",
-  },
-  {
-    kind: "domain",
-    id: "legal",
-    tier: "senior_adjudicator",
-    label: "Legal & Compliance",
-    sub: "LEG-2026",
-  },
-  {
-    kind: "domain",
-    id: "vlm",
-    tier: "calibrated",
-    label: "Multimodal QA",
-    sub: "VLM-2026",
-  },
-  {
-    kind: "domain",
-    id: "speech_vla",
-    tier: "calibrated",
-    label: "Speech & VLA",
-    sub: "VLA-2026",
-  },
-  {
-    kind: "domain",
-    id: "finance",
-    tier: "verified_specialist",
-    label: "Finance & CPA",
-    sub: "VERIFIED",
+    status: "VERIFIED SPECIALIST",
+    name: "Medical & Clinical",
   },
   {
     kind: "domain",
     id: "swe",
     tier: "senior_adjudicator",
-    label: "Software & Agents",
-    sub: "SENIOR",
+    status: "SENIOR",
+    name: "Software & Agents",
   },
-];
-
-const SKILL_MARQUEE: MarqueeBadgeItem[] = [
   {
-    kind: "skill",
-    id: "rlhf",
+    kind: "domain",
+    id: "finance",
     tier: "verified_specialist",
-    label: "RLHF Adjudication",
-    sub: "VERIFIED",
-  },
-  {
-    kind: "skill",
-    id: "code",
-    tier: "senior_adjudicator",
-    label: "Code Evaluation",
-    sub: "SENIOR",
+    status: "VERIFIED",
+    name: "Finance & CPA",
   },
   {
     kind: "skill",
     id: "sea",
     tier: "calibrated",
-    label: "SEA & Taglish",
-    sub: "CALIBRATED",
+    status: "CALIBRATED",
+    name: "SEA & Taglish",
   },
   {
     kind: "skill",
-    id: "annotation",
-    tier: "calibrated",
-    label: "Rubric Annotation",
-    sub: "CALIBRATED",
+    id: "code",
+    tier: "senior_adjudicator",
+    status: "SENIOR",
+    name: "Code Evaluation",
+  },
+];
+
+const ROW_TWO_BADGES: MarqueeBadge[] = [
+  {
+    kind: "skill",
+    id: "rlhf",
+    tier: "verified_specialist",
+    status: "VERIFIED",
+    name: "RLHF Adjudication",
   },
   {
     kind: "skill",
     id: "qa",
     tier: "verified_specialist",
-    label: "Quality Audits",
-    sub: "VERIFIED",
+    status: "VERIFIED",
+    name: "Quality Audits",
   },
   {
     kind: "skill",
     id: "prompt",
     tier: "verified_specialist",
-    label: "Prompt Writing",
-    sub: "VERIFIED",
+    status: "VERIFIED",
+    name: "Prompt Writing",
+  },
+  {
+    kind: "skill",
+    id: "annotation",
+    tier: "calibrated",
+    status: "CALIBRATED",
+    name: "Rubric Annotation",
+  },
+  {
+    kind: "domain",
+    id: "vlm",
+    tier: "verified_specialist",
+    status: "HIRING",
+    name: "Multimodal VLM & Reasoning",
   },
 ];
 
-function dispatchFilterAndScroll(query: string) {
-  window.dispatchEvent(
-    new CustomEvent("aces:filter-roles", {
-      detail: { query, audience: "roles" },
-    }),
-  );
-  const el = document.getElementById("open-roles");
-  if (el) {
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-}
+const CLIP_A_BARS = [
+  "M4 13v6",
+  "M14 8v16",
+  "M24 4v24",
+  "M34 11v10",
+  "M44 7v18",
+  "M54 14v4",
+  "M64 5v22",
+  "M74 10v12",
+  "M84 12v8",
+  "M94 6v20",
+  "M104 11v10",
+  "M114 14v4",
+];
+
+const CLIP_B_BARS = [
+  "M4 14v4",
+  "M14 11v10",
+  "M24 12v8",
+  "M34 6v20",
+  "M44 3v26",
+  "M54 9v14",
+  "M64 13v6",
+  "M74 7v18",
+  "M84 10v12",
+  "M94 14v4",
+  "M104 8v16",
+  "M114 12v8",
+];
+
+const SCALE = [-3, -2, -1, 0, 1, 2, 3] as const;
 
 export function LandingHeroPanel({
-  tracks,
   signedIn,
 }: {
-  tracks: HeroTrackSummary[];
+  tracks?: HeroTrackSummary[];
   signedIn: boolean;
 }) {
-  const [query, setQuery] = useState("");
-  const [activeDomain, setActiveDomain] = useState<CalibrationDomain>(
-    tracks[0]?.domain ?? "medical_clinical",
-  );
-  const [userSelected, setUserSelected] = useState(false);
-  const [panelHovered, setPanelHovered] = useState(false);
+  const [score, setScore] = useState<number | null>(null);
+  const [paused, setPaused] = useState(false);
 
-  useEffect(() => {
-    if (userSelected || panelHovered || tracks.length < 2) return;
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
-    const id = window.setInterval(() => {
-      setActiveDomain((prev) => {
-        const idx = tracks.findIndex((t) => t.domain === prev);
-        const nextIdx = (idx + 1) % tracks.length;
-        return tracks[nextIdx].domain;
-      });
-    }, 6500);
-    return () => window.clearInterval(id);
-  }, [userSelected, panelHovered, tracks]);
-
-  const activeTrack =
-    tracks.find((t) => t.domain === activeDomain) ?? tracks[0];
-  const activeMeta = activeTrack ? DOMAIN_META[activeTrack.domain] : null;
-  const proofRequired = activeTrack
-    ? isDomainProofRequired(activeTrack.domain)
-    : false;
-
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    dispatchFilterAndScroll(query.trim());
-  }
-
-  function handleQuickChip(keyword: string) {
-    setQuery(keyword);
-    dispatchFilterAndScroll(keyword);
-  }
-
-  function handleMatrixSelect(domain: CalibrationDomain) {
-    setUserSelected(true);
-    setActiveDomain(domain);
-  }
+  const verdict =
+    score === null
+      ? "Tap a score to try it."
+      : score === 0
+        ? "You rated the clips about equal."
+        : `You prefer clip ${score < 0 ? "A" : "B"} (${Math.abs(score)} of 3).`;
 
   return (
-    <section className={styles.hero} aria-labelledby="careers-title">
-      <div className={`shell ${styles.heroGrid}`}>
-        {/* Left: High-demand human expertise copy + integrated role search */}
-        <div className={styles.heroLeft}>
-          <span className={styles.kicker}>
-            High Demand // Human-Led AI Training
-          </span>
-          <h1 id="careers-title" className={styles.headline}>
-            Human expertise is in high demand to train frontier AI.
-          </h1>
-          <p className={styles.lead}>
-            Frontier models have outgrown scraped internet data. ACES connects
-            vetted clinicians, attorneys, engineers, analysts, and bilingual
-            linguists with remote evaluation pods — published PHP and USD hourly
-            rates, encrypted credential review.
-          </p>
-
-          <form
-            role="search"
-            aria-label="Search open AI training roles"
-            className={styles.searchForm}
-            onSubmit={handleSearchSubmit}
-          >
-            <div className={styles.searchField}>
-              <Search
-                size={18}
-                className={styles.searchIcon}
-                aria-hidden="true"
-              />
-              <label htmlFor="hero-role-search" className="sr-only">
-                Search open roles
-              </label>
-              <input
-                id="hero-role-search"
-                type="search"
-                className={styles.searchInput}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search roles — Physician, Attorney, Multimodal QA, Taglish…"
-              />
-            </div>
-            <button type="submit" className={styles.searchBtn}>
-              Search roles
-            </button>
-          </form>
-
-          <div className={styles.quickChips}>
-            <span className={styles.quickLabel}>Popular:</span>
-            {QUICK_SEARCHES.map((term) => (
-              <button
-                key={term}
-                type="button"
-                className={styles.quickChip}
-                onClick={() => handleQuickChip(term)}
+    <>
+      {/* Band 1: Radiant Royal Cobalt Hero + Interactive Speech Eval Card */}
+      <section className={styles.hero} aria-label="ACES Careers overview">
+        <div className={`shell ${styles.heroInner}`}>
+          <div className={styles.heroLeft}>
+            <span className={styles.eyebrow}>
+              REMOTE: APAC &amp; GLOBAL · RATES IN PHP &amp; USD
+            </span>
+            <h1 className={styles.headline}>
+              Your expertise is what{" "}
+              <span className={styles.headlineGradient}>frontier AI</span> is
+              missing.
+            </h1>
+            <p className={styles.lead}>
+              Clinicians, attorneys, engineers, analysts and bilingual linguists:
+              join remote evaluation pods that test and improve AI models.
+            </p>
+            <div className={styles.heroActions}>
+              <a href="#open-roles" className={styles.heroBtnPrimary}>
+                Browse open roles
+              </a>
+              <Link
+                href={signedIn ? "/careers/expertise" : "/talent-pool"}
+                className={styles.heroBtnGhost}
               >
-                {term}
-              </button>
+                Join the talent pool
+              </Link>
+            </div>
+          </div>
+
+          <div
+            className={styles.sampleCard}
+            aria-label="Interactive sample speech evaluation task"
+          >
+            <span className={styles.sampleEyebrow}>
+              SAMPLE TASK FORMAT · SPEECH EVALUATION
+            </span>
+            <h2 className={styles.sampleTitle}>
+              Which voice sounds more natural?
+            </h2>
+            <div className={styles.clipGrid}>
+              <div className={styles.clipBox}>
+                <span className={styles.clipLabel}>Clip A</span>
+                <svg
+                  className={styles.wave}
+                  aria-hidden="true"
+                  viewBox="0 0 120 32"
+                  stroke="#1552d6"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                >
+                  {CLIP_A_BARS.map((d) => (
+                    <path key={d} d={d} />
+                  ))}
+                </svg>
+              </div>
+              <div className={styles.clipBox}>
+                <span className={styles.clipLabel}>Clip B</span>
+                <svg
+                  className={`${styles.wave} ${styles.waveAlt}`}
+                  aria-hidden="true"
+                  viewBox="0 0 120 32"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                >
+                  {CLIP_B_BARS.map((d) => (
+                    <path key={d} d={d} />
+                  ))}
+                </svg>
+              </div>
+            </div>
+
+            <div
+              className={styles.scaleRow}
+              role="group"
+              aria-label="Preference scale from minus 3 to plus 3"
+            >
+              {SCALE.map((n) => {
+                const active = score === n;
+                const label = n > 0 ? `+${n}` : String(n);
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={active}
+                    aria-label={`Score ${n}`}
+                    className={`${styles.scaleBtn}${active ? ` ${styles.scaleBtnActive}` : ""}`}
+                    onClick={() => setScore(n)}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className={styles.scaleLabels} aria-hidden="true">
+              <span>A much better</span>
+              <span>Same</span>
+              <span>B much better</span>
+            </div>
+
+            <div className={styles.verdictRow} role="status" aria-live="polite">
+              <span>{verdict}</span>
+              {score !== null ? (
+                <Link
+                  href={signedIn ? "/calibration?domain=speech_vla" : "/assessments"}
+                  className={styles.verdictLink}
+                >
+                  Try full assessment
+                  <ArrowRight size={13} aria-hidden="true" />
+                </Link>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Band 2: Full-Bleed Dual-Row Badge Marquee */}
+      <section
+        aria-label="Badges you can earn"
+        className={`${styles.badgesBand}${paused ? ` ${styles.paused}` : ""}`}
+      >
+        <div className={`shell ${styles.badgesHead}`}>
+          <h2>Badges you can earn</h2>
+          <button
+            type="button"
+            className={styles.motionBtn}
+            aria-pressed={paused}
+            onClick={() => setPaused((prev) => !prev)}
+          >
+            {paused ? (
+              <>
+                <Play size={14} aria-hidden="true" />
+                Play motion
+              </>
+            ) : (
+              <>
+                <Pause size={14} aria-hidden="true" />
+                Pause motion
+              </>
+            )}
+          </button>
+        </div>
+
+        <div className={styles.mq}>
+          <div className={styles.marqueeTrack}>
+            {[0, 1].map((dup) => (
+              <div
+                key={`r1-${dup}`}
+                className={styles.marqueeSet}
+                aria-hidden={dup === 1 ? true : undefined}
+              >
+                {ROW_ONE_BADGES.map((badge, idx) => (
+                  <div
+                    key={`${badge.id}-${dup}`}
+                    className={styles.badgeCard}
+                  >
+                    <VerificationBadge
+                      variant="token"
+                      kind={badge.kind}
+                      id={badge.id}
+                      tier={badge.tier}
+                      size={44}
+                      delayIndex={idx}
+                    />
+                    <div className={styles.badgeCardText}>
+                      <span className={styles.badgeStatus}>{badge.status}</span>
+                      <strong className={styles.badgeName}>{badge.name}</strong>
+                    </div>
+                  </div>
+                ))}
+              </div>
             ))}
           </div>
-
-          <div className={styles.heroActions}>
-            <a href="#open-roles" className={styles.heroLinkPrimary}>
-              Browse open roles
-              <ArrowDown size={15} aria-hidden="true" />
-            </a>
-            <Link
-              href={signedIn ? "/careers/expertise" : "/talent-pool"}
-              className={styles.heroLinkGhost}
-            >
-              Join the talent pool
-              <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className={styles.specStrip}>
-            <span>[REMOTE: APAC &amp; GLOBAL]</span>
-            <span>[RATES: PHP &amp; USD]</span>
-            <span>[VAULT: AES-256-GCM]</span>
-          </div>
         </div>
 
-        {/* Right: Kinetic Moving Badges Hero Panel */}
-        <div
-          className={styles.panel}
-          onMouseEnter={() => setPanelHovered(true)}
-          onMouseLeave={() => setPanelHovered(false)}
-          aria-label="Live verification credentials and practice demand matrix"
-        >
-          <div className={styles.panelTop}>
-            <span className={styles.panelLabel}>
-              Live Verification Credentials
-            </span>
-            <span className={styles.panelCount}>
-              {tracks.length} live domain tracks
-            </span>
-          </div>
-
-          {activeTrack && activeMeta ? (
-            <div className={styles.spotlight}>
-              <div className={styles.spotlightMedallion}>
-                <div key={activeTrack.domain} className={styles.spotlightSwap}>
-                  <VerificationBadge
-                    kind="domain"
-                    id={mapCalibrationDomainToBadgeId(activeTrack.domain)}
-                    tier={activeMeta.tier}
-                    variant="hero"
-                    size={122}
-                  />
-                </div>
-              </div>
-              <div className={styles.spotlightMeta}>
-                <div className={styles.spotlightBadges}>
-                  <span className={styles.codePill}>
-                    {activeTrack.practiceCode}
-                  </span>
-                  <span
-                    className={styles.gatePill}
-                    data-gate={proofRequired ? "proof" : "skill"}
-                  >
-                    {activeMeta.gateLabel}
-                  </span>
-                </div>
-                <h2 className={styles.spotlightTitle}>{activeTrack.title}</h2>
-                <p className={styles.spotlightCreds}>
-                  {activeMeta.creds} · ~{activeTrack.estimatedMinutes} min ·
-                  Pass ≥ {activeTrack.passingScore}%
-                </p>
-                <div className={styles.spotlightActions}>
-                  <button
-                    type="button"
-                    className={styles.spotFilterBtn}
-                    onClick={() =>
-                      dispatchFilterAndScroll(activeMeta.filterKeyword)
-                    }
-                  >
-                    Filter roles
-                    <ArrowDown size={13} aria-hidden="true" />
-                  </button>
-                  <Link
-                    href={
-                      signedIn
-                        ? `/calibration?domain=${activeTrack.domain}`
-                        : `/signup?next=${encodeURIComponent(`/calibration?domain=${activeTrack.domain}`)}`
-                    }
-                    className={styles.spotOpenLink}
-                  >
-                    Open track
-                    <ArrowRight size={13} aria-hidden="true" />
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ) : null}
-
-          {/* Dual-Lane Counter-Scrolling Kinetic Badge Marquee */}
-          <div className={styles.marqueeWrap} aria-label="Verification badges showcase">
-            <div className={styles.marqueeLane}>
-              <div className={styles.marqueeTrackLeft}>
-                {[...DOMAIN_MARQUEE, ...DOMAIN_MARQUEE].map((item, idx) => (
-                  <span
-                    key={`d-${item.id}-${idx}`}
-                    className={styles.badgeChip}
-                    aria-hidden={idx >= DOMAIN_MARQUEE.length ? true : undefined}
+        <div className={styles.mq}>
+          <div className={`${styles.marqueeTrack} ${styles.marqueeTrackRev}`}>
+            {[0, 1].map((dup) => (
+              <div
+                key={`r2-${dup}`}
+                className={styles.marqueeSet}
+                aria-hidden={dup === 1 ? true : undefined}
+              >
+                {ROW_TWO_BADGES.map((badge, idx) => (
+                  <div
+                    key={`${badge.id}-${dup}`}
+                    className={styles.badgeCard}
                   >
                     <VerificationBadge
                       variant="token"
-                      kind={item.kind}
-                      id={item.id}
-                      tier={item.tier}
-                      size={36}
-                      delayIndex={idx}
+                      kind={badge.kind}
+                      id={badge.id}
+                      tier={badge.tier}
+                      size={44}
+                      delayIndex={idx + 2}
                     />
-                    <span className={styles.badgeChipMeta}>
-                      <span>{item.label}</span>
-                      <span className={styles.badgeChipSub}>{item.sub}</span>
-                    </span>
-                  </span>
+                    <div className={styles.badgeCardText}>
+                      <span className={styles.badgeStatus}>{badge.status}</span>
+                      <strong className={styles.badgeName}>{badge.name}</strong>
+                    </div>
+                  </div>
                 ))}
               </div>
-            </div>
-
-            <div className={styles.marqueeLane}>
-              <div className={styles.marqueeTrackRight}>
-                {[...SKILL_MARQUEE, ...SKILL_MARQUEE].map((item, idx) => (
-                  <span
-                    key={`s-${item.id}-${idx}`}
-                    className={styles.badgeChip}
-                    aria-hidden={idx >= SKILL_MARQUEE.length ? true : undefined}
-                  >
-                    <VerificationBadge
-                      variant="token"
-                      kind={item.kind}
-                      id={item.id}
-                      tier={item.tier}
-                      size={36}
-                      delayIndex={idx}
-                    />
-                    <span className={styles.badgeChipMeta}>
-                      <span>{item.label}</span>
-                      <span className={styles.badgeChipSub}>{item.sub}</span>
-                    </span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Interactive 4-Row Practice Demand Matrix */}
-          <div
-            className={styles.matrix}
-            role="tablist"
-            aria-label="Select a calibration practice"
-          >
-            {tracks.map((track, idx) => {
-              const meta = DOMAIN_META[track.domain];
-              const active = track.domain === activeDomain;
-              return (
-                <button
-                  key={track.domain}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleMatrixSelect(track.domain)}
-                  className={`${styles.matrixRow} ${active ? styles.matrixRowActive : ""}`}
-                >
-                  <span className={styles.matrixLeft}>
-                    <VerificationBadge
-                      variant="token"
-                      kind="domain"
-                      id={mapCalibrationDomainToBadgeId(track.domain)}
-                      tier={meta.tier}
-                      size={32}
-                      delayIndex={idx}
-                    />
-                    <span className={styles.matrixText}>
-                      <span className={styles.matrixCode}>
-                        {track.practiceCode}
-                      </span>
-                      <span className={styles.matrixTitle}>{track.title}</span>
-                    </span>
-                  </span>
-                  <span className={styles.matrixRight}>
-                    <span className={styles[meta.demandClass]}>
-                      {meta.demandLabel}
-                    </span>
-                    <span className={styles.matrixGateText}>
-                      {meta.gateLabel}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className={styles.panelFoot}>
-            <span>Hover badges to pause motion · Click a track to inspect</span>
-            <span>ACES Workzone Ready</span>
+            ))}
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </>
   );
 }

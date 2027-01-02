@@ -1,32 +1,246 @@
 /* ==========================================================================
-   ACES Careers Landing Page — Graphite & Signal Dark Architecture
-   Upright grotesque + tabular monospace only. Zero purple/violet.
+   ACES Careers Landing Page — Radiant Cobalt & Ceramic (Dual-Theme)
+   Upright Plus Jakarta Sans + Inter. Zero serif/italic. Zero purple/violet.
    ========================================================================== */
 
 .page {
-  background: #060d1c;
-  color: #f8fafc;
+  background: var(--surface);
+  color: var(--ink);
 }
 
-.rolesSection {
-  padding-block: clamp(36px, 4.5vw, 56px);
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 28px;
+}
+
+.sectionHead h2 {
+  margin: 0;
+  font-family: var(--font-display), var(--font-sans);
+  font-size: clamp(28px, 3.2vw, 40px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--ink);
+  scroll-margin-top: 96px;
+}
+
+.sectionLead {
+  margin: 8px 0 0;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--muted);
+  max-width: 58ch;
+}
+
+.outlineBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  transition:
+    border-color var(--t-fast),
+    background-color var(--t-fast),
+    color var(--t-fast);
+}
+
+.outlineBtn:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+
+/* ---------- 2. Assessment Tracks ---------- */
+
+.tracksBand {
+  padding-block: clamp(56px, 6.5vw, 88px);
+  background: linear-gradient(180deg, #060d1c 0%, #09162e 100%);
+  border-top: 1px solid rgba(147, 197, 253, 0.14);
+}
+
+:global(html[data-theme="light"]) .tracksBand {
+  background: linear-gradient(180deg, #ffffff 0%, #eaf1ff 100%);
+  border-top-color: #d3e0fb;
+}
+
+.tracksGrid {
+  margin-top: 34px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.trackCard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  border-radius: 20px;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#0b1528, #0e1c36) padding-box,
+    linear-gradient(145deg, rgba(96, 165, 250, 0.55), rgba(148, 174, 212, 0.2) 45%, #2f7bff) border-box;
+  box-shadow: 0 14px 34px rgba(2, 8, 24, 0.36);
+  transition: transform 0.22s var(--ease-out), box-shadow 0.22s var(--ease-out);
+  min-width: 0;
+}
+
+.trackCard:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 20px 42px rgba(47, 123, 255, 0.22);
+}
+
+:global(html[data-theme="light"]) .trackCard {
+  background:
+    linear-gradient(#ffffff, #f6f9ff) padding-box,
+    linear-gradient(145deg, #6ea0ff, #d3e0fb 45%, #1552d6) border-box;
+  box-shadow: 0 14px 34px rgba(21, 82, 214, 0.1);
+}
+
+:global(html[data-theme="light"]) .trackCard:hover {
+  box-shadow: 0 18px 36px rgba(11, 27, 51, 0.14);
+}
+
+.trackTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.trackIdentity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.trackCode {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--primary-ink);
+}
+
+.demandPill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--primary-ink);
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+:global(html[data-theme="light"]) .demandPill {
+  background: #dbe7ff;
+  border-color: transparent;
+  color: #0a2a6b;
+}
+
+.trackCard h3 {
+  margin: 0;
+  font-family: var(--font-display), var(--font-sans);
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.trackCard p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+  flex: 1;
+}
+
+.gateProof,
+.gateInstant {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: transform var(--t-fast), border-color var(--t-fast), opacity var(--t-fast);
+}
+
+.gateProof {
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--primary-ink);
+}
+
+.gateProof:hover {
+  border-color: var(--primary);
+  color: var(--ink);
+}
+
+:global(html[data-theme="light"]) .gateProof {
+  background: #eef4ff;
+  border-color: #a9c8ff;
+  color: #0a2a6b;
+}
+
+.gateInstant {
+  background: linear-gradient(135deg, #2f7bff, #1552d6);
+  border: 1px solid transparent;
+  color: #ffffff;
+}
+
+.gateInstant:hover {
+  opacity: 0.94;
+  color: #ffffff;
+}
+
+:global(html[data-theme="light"]) .gateInstant {
+  background: linear-gradient(135deg, #1552d6, #0a2a6b);
+}
+
+/* ---------- 3. Live Open Roles ---------- */
+
+.rolesBand {
+  padding-block: clamp(52px, 6vw, 84px);
   background: #060d1c;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+:global(html[data-theme="light"]) .rolesBand {
+  background: linear-gradient(180deg, #ffffff 0%, #f2f6ff 100%);
+  border-color: #d3e0fb;
 }
 
 .rolesFallbackTitle {
-  font-family: var(--font-bricolage), var(--font-sans);
+  font-family: var(--font-display), var(--font-sans);
   font-size: clamp(28px, 2.8vw, 38px);
   font-weight: 800;
-  color: #f8fafc;
+  color: var(--ink);
   margin-bottom: 12px;
 }
 
 .rolesEmpty {
   padding: 28px;
   border-radius: 16px;
-  border: 1px solid rgba(148, 174, 212, 0.2);
-  background: #0b1528;
-  color: #cbd5e1;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-secondary);
   font-size: 15px;
 }
 
@@ -37,322 +251,169 @@
   justify-content: center;
   gap: 8px 14px;
   margin-top: 26px;
-  color: #93a8c7;
+  color: var(--muted);
   font-size: 14.5px;
 }
 
-.poolBar :global(.text-link) {
-  color: #93c5fd;
+/* ---------- 4. Process & Why Human Expertise Bento ---------- */
+
+.processBand {
+  padding-block: clamp(56px, 6.5vw, 88px);
+  background: linear-gradient(160deg, #081224 0%, #060d1c 55%, #09162e 100%);
 }
 
-.poolBar :global(.text-link:hover) {
-  color: #ffffff;
+:global(html[data-theme="light"]) .processBand {
+  background: linear-gradient(160deg, #eaf1ff 0%, #ffffff 55%, #e1ecff 100%);
 }
 
-/* ---------- Bands ---------- */
-
-.band {
-  padding-block: clamp(48px, 5.5vw, 72px);
-  border-top: 1px solid rgba(148, 174, 212, 0.16);
-  background: #060d1c;
-}
-
-.bandAlt {
-  background: #081224;
-}
-
-.kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #60a5fa;
-}
-
-.kicker::before {
-  content: "";
-  width: 20px;
-  height: 2px;
-  background: #2f7bff;
-  flex-shrink: 0;
-}
-
-.sectionHead {
+.processInner {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px 28px;
-  margin-bottom: 28px;
+  flex-direction: column;
+  gap: 36px;
 }
 
-.sectionHead h2 {
-  font-family: var(--font-bricolage), var(--font-sans);
-  font-size: clamp(26px, 3vw, 38px);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
-  color: #f8fafc;
-  margin-top: 10px;
-  scroll-margin-top: 96px;
-}
-
-.sectionLead {
-  color: #93a8c7;
-  max-width: 52ch;
-  font-size: 15px;
-  line-height: 1.6;
-}
-
-.darkBtnOutline {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 42px;
-  padding: 0 16px;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 174, 212, 0.3);
-  background: rgba(255, 255, 255, 0.05);
-  color: #f8fafc;
-  font-size: 13.5px;
-  font-weight: 600;
-  transition:
-    border-color var(--t-fast),
-    background-color var(--t-fast);
-}
-
-.darkBtnOutline:hover {
-  border-color: #2f7bff;
-  background: rgba(47, 123, 255, 0.14);
-  color: #ffffff;
-}
-
-/* ---------- Why Human Expertise Matters ---------- */
-
-.whyGrid {
+.stepsGrid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 24px;
 }
 
-.whyCard {
-  border-top: 2px solid #2f7bff;
+.stepCard {
+  border-top: 4px solid #60a5fa;
   padding-top: 18px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.whyCardAmber {
-  border-top-color: #f59e0b;
+.stepCardAccent {
+  border-top-color: #2f7bff;
 }
 
-.whyCardEmerald {
-  border-top-color: #34d399;
+:global(html[data-theme="light"]) .stepCard {
+  border-top-color: #0a2a6b;
 }
 
-.whyCode {
+:global(html[data-theme="light"]) .stepCardAccent {
+  border-top-color: #1552d6;
+}
+
+.stepCode {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  color: #60a5fa;
+  letter-spacing: 0.06em;
+  color: var(--primary-ink);
 }
 
-.whyCardAmber .whyCode {
-  color: #fbbf24;
-}
-
-.whyCardEmerald .whyCode {
-  color: #34d399;
-}
-
-.whyCard h3 {
-  font-family: var(--font-bricolage), var(--font-sans);
-  font-size: 19px;
-  font-weight: 700;
-  color: #f8fafc;
-  line-height: 1.25;
-}
-
-.whyCard p {
-  font-size: 14.5px;
-  line-height: 1.6;
-  color: #93a8c7;
-}
-
-/* ---------- 4-Step Verification Strip ---------- */
-
-.stepsGrid {
-  display: grid;
-  list-style: none;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  padding: 0;
-  margin: 0;
-}
-
-.stepCard {
-  border-radius: 14px;
-  border: 1px solid rgba(148, 174, 212, 0.18);
-  background: #0b1528;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.stepMeta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  font-weight: 700;
-  color: #60a5fa;
-}
-
-.stepMeta svg {
-  color: #60a5fa;
+:global(html[data-theme="light"]) .stepCode {
+  color: #1552d6;
 }
 
 .stepCard h3 {
-  font-family: var(--font-bricolage), var(--font-sans);
-  font-size: 17px;
-  font-weight: 700;
-  color: #f8fafc;
+  margin: 0;
+  font-family: var(--font-display), var(--font-sans);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink);
   line-height: 1.25;
 }
 
 .stepCard p {
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: #93a8c7;
-}
-
-/* ---------- Tracks & Talent Pool Split ---------- */
-
-.tracksGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-
-.trackPanel {
-  border-radius: 18px;
-  border: 1px solid rgba(148, 174, 212, 0.2);
-  background: #0b1528;
-  padding: 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.trackPanel h2 {
-  font-family: var(--font-bricolage), var(--font-sans);
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  color: #f8fafc;
-}
-
-.trackPanel p {
-  color: #93a8c7;
+  margin: 0;
   font-size: 14.5px;
-  line-height: 1.6;
+  line-height: 1.55;
+  color: var(--ink-secondary);
 }
 
-.sampleCollapse {
-  border: 1px solid rgba(148, 174, 212, 0.2);
-  border-radius: 12px;
-  background: #081224;
-  padding: 12px 14px;
-}
-
-.sampleCollapse summary {
-  cursor: pointer;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #dbeafe;
-  list-style: revert;
-}
-
-.sampleList {
+.whyBanner {
   display: grid;
-  gap: 10px;
-  margin-top: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  padding: clamp(26px, 3.5vw, 38px);
+  border-radius: 24px;
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  background: linear-gradient(135deg, #0b1528 0%, #10254a 100%);
+  box-shadow: 0 20px 44px rgba(2, 8, 24, 0.42);
 }
 
-.sampleBox {
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: #0b1528;
-  border: 1px solid rgba(148, 174, 212, 0.16);
-  font-size: 13px;
-  line-height: 1.5;
-  color: #cbd5e1;
+:global(html[data-theme="light"]) .whyBanner {
+  border-color: #d3e0fb;
+  background: linear-gradient(135deg, #ffffff 0%, #dbe7ff 100%);
+  box-shadow: 0 20px 44px rgba(21, 82, 214, 0.12);
 }
 
-.sampleBox small {
-  display: block;
-  margin-bottom: 4px;
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  font-weight: 700;
-  color: #60a5fa;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+.whyBanner h3 {
+  margin: 0 0 6px;
+  font-family: var(--font-display), var(--font-sans);
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--ink);
 }
 
-.panelFooter {
-  margin-top: auto;
-  padding-top: 8px;
+.whyBanner p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
 }
 
-/* ---------- FAQ ---------- */
+/* ---------- 5. Split FAQ ---------- */
+
+.faqBand {
+  padding-block: clamp(56px, 6.5vw, 88px);
+  background: #060d1c;
+  border-top: 1px solid var(--line);
+}
+
+:global(html[data-theme="light"]) .faqBand {
+  background: linear-gradient(180deg, #ffffff 0%, #f2f6ff 100%);
+  border-top-color: #d3e0fb;
+}
 
 .faqLayout {
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
   gap: 36px;
   align-items: start;
 }
 
 .faqHeading h2 {
-  font-family: var(--font-bricolage), var(--font-sans);
-  font-size: clamp(26px, 3vw, 36px);
+  margin: 0;
+  font-family: var(--font-display), var(--font-sans);
+  font-size: clamp(28px, 3.2vw, 40px);
   font-weight: 800;
-  letter-spacing: -0.03em;
-  color: #f8fafc;
-  margin-top: 10px;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--ink);
   scroll-margin-top: 96px;
 }
 
 .faqHeading p {
-  margin-top: 10px;
-  font-size: 14.5px;
+  margin: 12px 0 0;
+  font-size: 15px;
   line-height: 1.6;
-  color: #93a8c7;
-  max-width: 36ch;
+  color: var(--muted);
+  max-width: 34ch;
 }
 
 .faqList {
-  border-top: 1px solid rgba(148, 174, 212, 0.18);
-  border-bottom: 1px solid rgba(148, 174, 212, 0.18);
+  border-top: 1px solid var(--line);
+}
+
+:global(html[data-theme="light"]) .faqList {
+  border-top-color: #d3e0fb;
 }
 
 .faqItem {
-  border-top: 1px solid rgba(148, 174, 212, 0.16);
+  border-bottom: 1px solid var(--line);
 }
 
-.faqItem:first-child {
-  border-top: 0;
+:global(html[data-theme="light"]) .faqItem {
+  border-bottom-color: #d3e0fb;
 }
 
 .faqItem summary {
@@ -360,13 +421,13 @@
   padding: 18px 4px;
   font-size: 16px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--ink);
   list-style: revert;
   transition: color var(--t-fast);
 }
 
 .faqItem summary:hover {
-  color: #60a5fa;
+  color: var(--primary-ink);
 }
 
 .faqItem p {
@@ -374,16 +435,89 @@
   padding: 0 4px 18px;
   font-size: 14.5px;
   line-height: 1.62;
-  color: #93a8c7;
+  color: var(--ink-secondary);
   max-width: 68ch;
+}
+
+/* ---------- 6. Radiant Cobalt Talent Pool CTA Band ---------- */
+
+.joinBand {
+  background:
+    radial-gradient(
+      900px 520px at 85% 10%,
+      rgba(47, 123, 255, 0.38),
+      transparent 70%
+    ),
+    radial-gradient(
+      700px 500px at 0% 100%,
+      rgba(21, 82, 214, 0.34),
+      transparent 70%
+    ),
+    linear-gradient(135deg, #061a47 0%, #0a2a6b 45%, #1552d6 100%);
+  color: #ffffff;
+}
+
+.joinInner {
+  padding-block: clamp(52px, 6vw, 72px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px 32px;
+}
+
+.joinInner h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-display), var(--font-sans);
+  font-size: clamp(28px, 3vw, 36px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+  color: #ffffff;
+}
+
+.joinInner p {
+  margin: 0;
+  font-size: 17px;
+  color: #e4edff;
+  max-width: 54ch;
+}
+
+.joinBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 14px 28px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0a2a6b;
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: 0 12px 26px rgba(2, 12, 40, 0.28);
+  transition: transform var(--t-fast), background-color var(--t-fast);
+  flex-shrink: 0;
+}
+
+.joinBtn:hover {
+  transform: translateY(-2px);
+  background: #eef4ff;
+  color: #061a47;
 }
 
 /* ---------- Responsive ---------- */
 
-@media (max-width: 960px) {
-  .whyGrid,
+@media (max-width: 1080px) {
+  .tracksGrid,
   .stepsGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .whyBanner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
   }
 
   .faqLayout {
@@ -392,190 +526,9 @@
   }
 }
 
-@media (max-width: 720px) {
-  .whyGrid,
-  .stepsGrid,
-  .tracksGrid {
+@media (max-width: 620px) {
+  .tracksGrid,
+  .stepsGrid {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .trackPanel {
-    padding: 22px;
-  }
-}
-
-/* ---------- Luminous Ceramic Light Mode ---------- */
-
-:global(html[data-theme="light"]) .page {
-  background: #f6f8fc;
-  color: #0b1528;
-}
-
-:global(html[data-theme="light"]) .rolesSection {
-  background: #f6f8fc;
-}
-
-:global(html[data-theme="light"]) .rolesFallbackTitle {
-  color: #0b1528;
-}
-
-:global(html[data-theme="light"]) .rolesEmpty {
-  border-color: #dfe7f2;
-  background: #ffffff;
-  color: #3f5069;
-}
-
-:global(html[data-theme="light"]) .poolBar {
-  color: #53647e;
-}
-
-:global(html[data-theme="light"]) .poolBar :global(.text-link) {
-  color: #0a3594;
-}
-
-:global(html[data-theme="light"]) .poolBar :global(.text-link:hover) {
-  color: #07276e;
-}
-
-:global(html[data-theme="light"]) .band {
-  border-top-color: #dfe7f2;
-  background: #ffffff;
-}
-
-:global(html[data-theme="light"]) .bandAlt {
-  background: #f6f8fc;
-}
-
-:global(html[data-theme="light"]) .kicker {
-  color: #0a3594;
-}
-
-:global(html[data-theme="light"]) .kicker::before {
-  background: #0a3594;
-}
-
-:global(html[data-theme="light"]) .sectionHead h2,
-:global(html[data-theme="light"]) .faqHeading h2 {
-  color: #0b1528;
-}
-
-:global(html[data-theme="light"]) .sectionLead,
-:global(html[data-theme="light"]) .faqHeading p {
-  color: #53647e;
-}
-
-:global(html[data-theme="light"]) .darkBtnOutline {
-  border-color: #c7d3e4;
-  background: #ffffff;
-  color: #0b1528;
-}
-
-:global(html[data-theme="light"]) .darkBtnOutline:hover {
-  border-color: #0a3594;
-  background: #edf3fc;
-  color: #0a3594;
-}
-
-:global(html[data-theme="light"]) .whyCard {
-  border-top-color: #0a3594;
-}
-
-:global(html[data-theme="light"]) .whyCardAmber {
-  border-top-color: #b45309;
-}
-
-:global(html[data-theme="light"]) .whyCardEmerald {
-  border-top-color: #047857;
-}
-
-:global(html[data-theme="light"]) .whyCode {
-  color: #0a3594;
-}
-
-:global(html[data-theme="light"]) .whyCardAmber .whyCode {
-  color: #92400e;
-}
-
-:global(html[data-theme="light"]) .whyCardEmerald .whyCode {
-  color: #065f46;
-}
-
-:global(html[data-theme="light"]) .whyCard h3 {
-  color: #0b1528;
-}
-
-:global(html[data-theme="light"]) .whyCard p {
-  color: #475569;
-}
-
-:global(html[data-theme="light"]) .stepCard {
-  border-color: #dfe7f2;
-  background: #f6f8fc;
-}
-
-:global(html[data-theme="light"]) .stepMeta,
-:global(html[data-theme="light"]) .stepMeta svg {
-  color: #0a3594;
-}
-
-:global(html[data-theme="light"]) .stepCard h3 {
-  color: #0b1528;
-}
-
-:global(html[data-theme="light"]) .stepCard p {
-  color: #53647e;
-}
-
-:global(html[data-theme="light"]) .trackPanel {
-  border-color: #dfe7f2;
-  background: #ffffff;
-  box-shadow: 0 4px 16px -8px rgba(11, 21, 40, 0.08);
-}
-
-:global(html[data-theme="light"]) .trackPanel h2 {
-  color: #0b1528;
-}
-
-:global(html[data-theme="light"]) .trackPanel p {
-  color: #53647e;
-}
-
-:global(html[data-theme="light"]) .sampleCollapse {
-  border-color: #dfe7f2;
-  background: #f6f8fc;
-}
-
-:global(html[data-theme="light"]) .sampleCollapse summary {
-  color: #0a3594;
-}
-
-:global(html[data-theme="light"]) .sampleBox {
-  background: #ffffff;
-  border-color: #dfe7f2;
-  color: #334155;
-}
-
-:global(html[data-theme="light"]) .sampleBox small {
-  color: #0a3594;
-}
-
-:global(html[data-theme="light"]) .faqList {
-  border-top-color: #dfe7f2;
-  border-bottom-color: #dfe7f2;
-}
-
-:global(html[data-theme="light"]) .faqItem {
-  border-top-color: #dfe7f2;
-}
-
-:global(html[data-theme="light"]) .faqItem summary {
-  color: #0b1528;
-}
-
-:global(html[data-theme="light"]) .faqItem summary:hover {
-  color: #0a3594;
-}
-
-:global(html[data-theme="light"]) .faqItem p {
-  color: #53647e;
 }
