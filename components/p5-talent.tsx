@@ -13,7 +13,7 @@ import {
   type WorkzoneAccountStatus,
 } from "@/lib/workzone-account-status-shared";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type Offer = {
   offerId: string;
@@ -126,6 +126,10 @@ export function Talent({
   const [offers, setOffers] = useState<Offer[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
   const [wzByKey, setWzByKey] = useState<Record<string, WorkzoneAccountDetectionItem>>({});
+  const wzByKeyRef = useRef(wzByKey);
+  useEffect(() => {
+    wzByKeyRef.current = wzByKey;
+  }, [wzByKey]);
   const [wzChecking, setWzChecking] = useState(false);
   const [wzRefreshing, setWzRefreshing] = useState<Record<string, boolean>>({});
   const [wzAvailable, setWzAvailable] = useState(true);
@@ -182,6 +186,7 @@ export function Talent({
         setWzByKey((prev) => {
           const next = { ...prev };
           for (const item of res.items) next[item.key] = item;
+          wzByKeyRef.current = next;
           return next;
         });
         setWzAvailable(res.lookupAvailable);
@@ -204,8 +209,10 @@ export function Talent({
 
   useEffect(() => {
     if (!staff || !unifiedRecruitmentEnabled || !matches.length) return;
+    const uncheckedMatches = matches.filter((m) => !wzByKeyRef.current[m.id]);
+    if (!uncheckedMatches.length) return;
     const timer = window.setTimeout(() => {
-      void runWorkzoneCheck("auto", matches);
+      void runWorkzoneCheck("auto", uncheckedMatches);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [staff, unifiedRecruitmentEnabled, matches, runWorkzoneCheck]);

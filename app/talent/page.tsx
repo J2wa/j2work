@@ -4,7 +4,11 @@ import { ArrowUpRight } from "lucide-react";
 import { count, eq } from "drizzle-orm";
 import { requireApplicant } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { domainExpertProofs, user as applicantTable } from "@/lib/db/schema";
+import {
+  domainExpertProofs,
+  partnerInquiries,
+  user as applicantTable,
+} from "@/lib/db/schema";
 import { parseStringListJson, resolveConsentState } from "@/lib/consent";
 import { isRecruiterResolutionEnabled, isUnifiedRecruitmentEnabled } from "@/lib/p3-flags";
 import { pilot } from "@/lib/p5-local";
@@ -110,6 +114,7 @@ export default async function Page() {
 
   let pendingCount = 0;
   let pendingProofsCount = 0;
+  let newInquiriesCount = 0;
   try {
     if (isStaff) {
       const [row] = await db()
@@ -117,6 +122,11 @@ export default async function Page() {
         .from(domainExpertProofs)
         .where(eq(domainExpertProofs.status, "pending"));
       pendingProofsCount = Number(row?.total ?? 0);
+      const [inqRow] = await db()
+        .select({ total: count() })
+        .from(partnerInquiries)
+        .where(eq(partnerInquiries.status, "new"));
+      newInquiriesCount = Number(inqRow?.total ?? 0);
     } else {
       const card = await talentCard(sessionUser.id);
       pendingCount = (card?.assessments.length ?? 0) + (card?.invited.length ?? 0);
@@ -137,6 +147,7 @@ export default async function Page() {
               talentEnabled
               recruiterResolutionEnabled={isRecruiterResolutionEnabled()}
               pendingProofsCount={pendingProofsCount}
+              newInquiriesCount={newInquiriesCount}
             />
           ) : (
             <PortalNav inline pendingCount={pendingCount} />

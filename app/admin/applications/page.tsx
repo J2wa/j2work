@@ -10,6 +10,7 @@ import { getActivityByApplications } from "@/lib/application-activity";
 import { submittedResumeExtension } from "@/lib/resume";
 import { isUnifiedRecruitmentEnabled } from "@/lib/p3-flags";
 import { getOnboardingSyncMap } from "@/lib/unified-recruitment";
+import { loadSavedWorkzoneAccountStatuses } from "@/lib/workzone-account-detection";
 import {
   AdminApplicationsBoard,
   type AdminApplicationRow,
@@ -119,6 +120,16 @@ export default async function Page({
     emails: emailsByApplication.get(a.id) ?? [],
     activity: activityByApplication.get(a.id) ?? [],
   }));
+  const savedWorkzone =
+    unifiedRecruitmentEnabled && boardRows.length > 0
+      ? await loadSavedWorkzoneAccountStatuses(
+          boardRows.map((r) => ({
+            key: r.id,
+            applicantId: r.applicantId,
+            email: r.email,
+          })),
+        ).catch(() => ({ itemsByKey: {}, latestCheckedAt: null }))
+      : { itemsByKey: {}, latestCheckedAt: null };
   const pageUrl = (n: number) =>
     `/admin/applications?${new URLSearchParams({ q, status: status || "", page: String(n), ...(params.id ? { id: params.id } : {}) })}`;
   return (
@@ -163,6 +174,8 @@ export default async function Page({
           careersFromEmail={careersEmailConfig?.from ?? null}
           aiDraftAvailable={aiDraftAvailable}
           unifiedRecruitmentEnabled={unifiedRecruitmentEnabled}
+          initialWorkzoneDetection={savedWorkzone.itemsByKey}
+          initialWorkzoneCheckedAt={savedWorkzone.latestCheckedAt}
           initialSelectedId={
             params.id && boardRows.some((r) => r.id === params.id)
               ? params.id

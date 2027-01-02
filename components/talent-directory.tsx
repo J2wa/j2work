@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BenchContacts } from "./bench-contacts";
 import { ContactRound, Users, CircleCheck, Clock3, Mail, RefreshCw } from "lucide-react";
 import { noticeTitle, noticeBody } from "@/lib/talent-notice";
@@ -67,6 +67,10 @@ export function TalentDirectory({
   const [lastResult,setLastResult]=useState<{posted:number;sent:number;skipped:number;failed:number;uncertain:number}|null>(null);
   const [error,setError]=useState("");
   const [detectionByKey, setDetectionByKey] = useState<Record<string, WorkzoneAccountDetectionItem>>({});
+  const detectionByKeyRef = useRef(detectionByKey);
+  useEffect(() => {
+    detectionByKeyRef.current = detectionByKey;
+  }, [detectionByKey]);
   const [wzChecking, setWzChecking] = useState(false);
   const [wzRefreshingKeys, setWzRefreshingKeys] = useState<Record<string, boolean>>({});
   const [wzLookupAvailable, setWzLookupAvailable] = useState(true);
@@ -105,6 +109,7 @@ export function TalentDirectory({
         setDetectionByKey((prev) => {
           const next = { ...prev };
           for (const item of res.items) next[item.key] = item;
+          detectionByKeyRef.current = next;
           return next;
         });
         setWzLookupAvailable(res.lookupAvailable);
@@ -135,8 +140,10 @@ export function TalentDirectory({
 
   useEffect(() => {
     if (!unifiedRecruitmentEnabled || tab === "available" || tab === "contacts" || !data?.rows.length) return;
+    const uncheckedRows = data.rows.filter((r) => !detectionByKeyRef.current[r.id]);
+    if (!uncheckedRows.length) return;
     const timer = window.setTimeout(() => {
-      void runWorkzoneCheck("auto", data.rows);
+      void runWorkzoneCheck("auto", uncheckedRows);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [unifiedRecruitmentEnabled, tab, data?.rows, runWorkzoneCheck]);

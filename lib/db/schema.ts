@@ -15,6 +15,12 @@ import {
   QUALITY_TIERS,
   SHIFT_AVAILABILITIES,
 } from "../calibration-catalog";
+import {
+  PARTNER_INQUIRY_STATUSES,
+  PARTNER_POD_SIZES,
+  PARTNER_TIMELINES,
+} from "../partner-inquiries";
+import { WORKZONE_ACCOUNT_STATUSES } from "../workzone-account-status-shared";
 const time = (name: string) => integer(name, { mode: "timestamp_ms" });
 export const user = sqliteTable(
   "applicants",
@@ -793,5 +799,72 @@ export const domainExpertProofFiles = sqliteTable(
 );
 
 export type DomainExpertProofFile = typeof domainExpertProofFiles.$inferSelect;
+
+export const partnerInquiries = sqliteTable(
+  "partner_inquiries",
+  {
+    id: text("id").primaryKey(),
+    companyName: text("company_name").notNull(),
+    contactName: text("contact_name").notNull(),
+    workEmail: text("work_email").notNull(),
+    domainsJson: text("domains_json").notNull().default("[]"),
+    podSize: text("pod_size", { enum: PARTNER_POD_SIZES }).notNull(),
+    timeline: text("timeline", { enum: PARTNER_TIMELINES })
+      .notNull()
+      .default("this_month"),
+    workflowNotes: text("workflow_notes").notNull().default(""),
+    status: text("status", { enum: PARTNER_INQUIRY_STATUSES })
+      .notNull()
+      .default("new"),
+    reviewerNotes: text("reviewer_notes"),
+    reviewedBy: text("reviewed_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    reviewedAt: time("reviewed_at"),
+    createdAt: time("created_at").notNull(),
+    updatedAt: time("updated_at").notNull(),
+  },
+  (t) => [
+    index("partner_inquiries_status_created_idx").on(t.status, t.createdAt),
+  ],
+);
+
+export type PartnerInquiry = typeof partnerInquiries.$inferSelect;
+
+export const workzoneAccountStatusCache = sqliteTable(
+  "workzone_account_status_cache",
+  {
+    cacheKey: text("cache_key").primaryKey(),
+    applicantId: text("applicant_id").references(() => user.id, {
+      onDelete: "cascade",
+    }),
+    normalizedEmail: text("normalized_email"),
+    status: text("status", { enum: WORKZONE_ACCOUNT_STATUSES }).notNull(),
+    reasonCode: text("reason_code").notNull(),
+    verifiedBinding: integer("verified_binding", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    canOnboardNew: integer("can_onboard_new", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    canReviewExisting: integer("can_review_existing", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    workzoneAccountJson: text("workzone_account_json"),
+    checkedBy: text("checked_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    checkedAt: time("checked_at").notNull(),
+    updatedAt: time("updated_at").notNull(),
+  },
+  (t) => [
+    index("wz_account_cache_applicant_idx").on(t.applicantId),
+    index("wz_account_cache_email_idx").on(t.normalizedEmail),
+  ],
+);
+
+export type WorkzoneAccountStatusCacheRow =
+  typeof workzoneAccountStatusCache.$inferSelect;
+
 
 

@@ -639,6 +639,11 @@ export async function applyWorkzoneOnboardingEvent(rawInput: unknown) {
       applicationMarkedHired = updateApp.rowsAffected > 0;
     }
 
+    await tx.execute({
+      sql: "DELETE FROM workzone_account_status_cache WHERE applicant_id = ?",
+      args: [applicantId],
+    });
+
     await tx.commit();
     return {
       ok: true as const,

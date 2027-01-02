@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useMemo, useState } from "react";
+import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { parseContacts, type Contact } from "@/lib/recruiter-contacts";
 import { ReviewExistingAccountModal } from "@/components/review-existing-account-modal";
@@ -26,10 +26,14 @@ export function Contacts({
   rows,
   save,
   workzoneDetectionEnabled = false,
+  initialWorkzoneDetection = {},
+  initialWorkzoneCheckedAt = null,
 }: {
   rows: Contact[];
   save: Save;
   workzoneDetectionEnabled?: boolean;
+  initialWorkzoneDetection?: Record<string, WorkzoneAccountDetectionItem>;
+  initialWorkzoneCheckedAt?: string | null;
 }) {
   const [message, action, pending] = useActionState(save, "");
   const [search, setSearch] = useState("");
@@ -39,12 +43,18 @@ export function Contacts({
   const [valid, setValid] = useState(false);
   const [detectionByKey, setDetectionByKey] = useState<
     Record<string, WorkzoneAccountDetectionItem>
-  >({});
+  >(initialWorkzoneDetection);
+  const detectionByKeyRef = useRef(detectionByKey);
+  useEffect(() => {
+    detectionByKeyRef.current = detectionByKey;
+  }, [detectionByKey]);
   const [wzChecking, setWzChecking] = useState(false);
   const [wzRefreshingKeys, setWzRefreshingKeys] = useState<Record<string, boolean>>({});
   const [wzLookupAvailable, setWzLookupAvailable] = useState(true);
   const [wzLookupError, setWzLookupError] = useState<string | undefined>();
-  const [wzCheckedAt, setWzCheckedAt] = useState<string | null>(null);
+  const [wzCheckedAt, setWzCheckedAt] = useState<string | null>(
+    initialWorkzoneCheckedAt,
+  );
   const [wzFilter, setWzFilter] = useState<"all" | WorkzoneAccountStatus>("all");
   const [selectedNoAccount, setSelectedNoAccount] = useState<string[]>([]);
   const [reviewItem, setReviewItem] = useState<WorkzoneAccountDetectionItem | null>(null);
@@ -66,6 +76,7 @@ export function Contacts({
         setDetectionByKey((prev) => {
           const next = { ...prev };
           for (const item of res.items) next[item.key] = item;
+          detectionByKeyRef.current = next;
           return next;
         });
         setWzLookupAvailable(res.lookupAvailable);
@@ -96,8 +107,10 @@ export function Contacts({
 
   useEffect(() => {
     if (!workzoneDetectionEnabled || !rows.length) return;
+    const uncheckedRows = rows.filter((r) => !detectionByKeyRef.current[r.email]);
+    if (!uncheckedRows.length) return;
     const timer = window.setTimeout(() => {
-      void runWorkzoneCheck("auto", rows);
+      void runWorkzoneCheck("auto", uncheckedRows);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [workzoneDetectionEnabled, rows, runWorkzoneCheck]);

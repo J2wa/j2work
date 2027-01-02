@@ -3,17 +3,30 @@
 import { HomeSectionLink } from "./home-section-link";
 import { SignOutButton } from "./sign-out-button";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 export function PublicNavigation({
   accountRole,
 }: {
   accountRole?: string | null;
 }) {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const nav = useRef<HTMLElement>(null);
+
+  function handlePartnersClick(event: MouseEvent<HTMLAnchorElement>) {
+    setOpen(false);
+    if (pathname === "/") {
+      event.preventDefault();
+      window.dispatchEvent(
+        new CustomEvent("aces:set-landing-mode", { detail: "partners" }),
+      );
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -65,6 +78,13 @@ export function PublicNavigation({
       >
         <Link className="company-link" href="/careers">
           Open roles
+        </Link>
+        <Link
+          className="company-link"
+          href="/?mode=partners"
+          onClick={handlePartnersClick}
+        >
+          For Partners
         </Link>
         {accountRole ? (
           <>

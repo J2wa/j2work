@@ -58,3 +58,7 @@ export function allowLinguistAction(id: string) {
 export function allowVerification(id: string) {
   return allowHourly("verification-center", id, 180);
 }
+
+export function allowPartnerInquiry(key: string) {
+  return allowHourly("partner-inquiry", key, 8);
+}

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Mail, RefreshCw } from "lucide-react";
 import { ReviewExistingAccountModal } from "./review-existing-account-modal";
 import {
@@ -45,6 +45,10 @@ export function BenchContacts({request,onCount,setBusy,busy,workzoneDetectionEna
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
   const [detectionByKey, setDetectionByKey] = useState<Record<string, WorkzoneAccountDetectionItem>>({});
+  const detectionByKeyRef = useRef(detectionByKey);
+  useEffect(() => {
+    detectionByKeyRef.current = detectionByKey;
+  }, [detectionByKey]);
   const [wzChecking, setWzChecking] = useState(false);
   const [wzRefreshingKeys, setWzRefreshingKeys] = useState<Record<string, boolean>>({});
   const [wzLookupAvailable, setWzLookupAvailable] = useState(true);
@@ -79,6 +83,7 @@ export function BenchContacts({request,onCount,setBusy,busy,workzoneDetectionEna
         setDetectionByKey((prev) => {
           const next = { ...prev };
           for (const item of res.items) next[item.key] = item;
+          detectionByKeyRef.current = next;
           return next;
         });
         setWzLookupAvailable(res.lookupAvailable);
@@ -101,8 +106,10 @@ export function BenchContacts({request,onCount,setBusy,busy,workzoneDetectionEna
 
   useEffect(() => {
     if (!workzoneDetectionEnabled || !rows?.length) return;
+    const uncheckedRows = rows.filter((r) => !detectionByKeyRef.current[r.email]);
+    if (!uncheckedRows.length) return;
     const timer = window.setTimeout(() => {
-      void runWorkzoneCheck("auto", rows);
+      void runWorkzoneCheck("auto", uncheckedRows);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [workzoneDetectionEnabled, rows, runWorkzoneCheck]);

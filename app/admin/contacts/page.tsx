@@ -6,6 +6,7 @@ import { pilot } from "@/lib/p5-local";
 import { recruiter } from "@/lib/p5-bench";
 import { contact, parseContacts, insertContacts, listContacts } from "@/lib/recruiter-contacts";
 import { isUnifiedRecruitmentEnabled } from "@/lib/p3-flags";
+import { loadSavedWorkzoneAccountStatuses } from "@/lib/workzone-account-detection";
 import { Contacts } from "./contacts";
 
 export const dynamic = "force-dynamic";
@@ -46,5 +47,20 @@ export default async function Page() {
   await authorize();
   const result = await db().$client.execute(listContacts);
   const rows = result.rows.map(r => contact.parse(JSON.parse(String(r.profile))));
-  return <Contacts rows={rows} save={importContacts} workzoneDetectionEnabled={isUnifiedRecruitmentEnabled()} />;
+  const workzoneDetectionEnabled = isUnifiedRecruitmentEnabled();
+  const savedWorkzone =
+    workzoneDetectionEnabled && rows.length > 0
+      ? await loadSavedWorkzoneAccountStatuses(
+          rows.map((r) => ({ key: r.email, email: r.email })),
+        ).catch(() => ({ itemsByKey: {}, latestCheckedAt: null }))
+      : { itemsByKey: {}, latestCheckedAt: null };
+  return (
+    <Contacts
+      rows={rows}
+      save={importContacts}
+      workzoneDetectionEnabled={workzoneDetectionEnabled}
+      initialWorkzoneDetection={savedWorkzone.itemsByKey}
+      initialWorkzoneCheckedAt={savedWorkzone.latestCheckedAt}
+    />
+  );
 }

@@ -122,6 +122,9 @@ export function Footer() {
                   <Link href="/talent-pool">Talent pool</Link>
                 </li>
                 <li>
+                  <Link href="/?mode=partners">For Partners</Link>
+                </li>
+                <li>
                   <HomeSectionLink section="careers-faq">Applicant FAQ</HomeSectionLink>
                 </li>
                 <li>

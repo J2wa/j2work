@@ -9,7 +9,10 @@ import {
   isUnifiedRecruitmentEnabled,
 } from "@/lib/p3-flags";
 import { fetchWorkzoneRecruitmentProxy } from "@/lib/unified-recruitment";
-import { auditOnboardingDecision } from "@/lib/workzone-account-detection";
+import {
+  auditOnboardingDecision,
+  invalidateWorkzoneAccountCache,
+} from "@/lib/workzone-account-detection";
 
 const previewSchema = z.strictObject({
   action: z.literal("preview"),
@@ -128,6 +131,12 @@ export async function POST(request: NextRequest) {
         { error: proxied.error },
         { status: proxied.status },
       );
+    }
+
+    if (body.action === "confirm") {
+      await invalidateWorkzoneAccountCache({
+        applicantIds: body.applicantIds,
+      }).catch(() => undefined);
     }
 
     // Enrich sender & reply-to metadata on read-only previews when Careers relay is configured.

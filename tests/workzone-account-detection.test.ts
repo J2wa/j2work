@@ -15,6 +15,7 @@ import {
   recruiterAuditLog,
   session as sessionTable,
   user,
+  workzoneAccountStatusCache,
 } from "../lib/db/schema";
 import { CURRENT_PRIVACY_NOTICE_VERSION } from "../lib/consent-constants";
 import {
@@ -24,6 +25,7 @@ import {
   selectOnboardableWithoutAccount,
   type WorkzoneAccountDetectionItem,
 } from "../lib/workzone-account-status-shared";
+import { loadSavedWorkzoneAccountStatuses } from "../lib/workzone-account-detection";
 import { POST as accountStatusRoute } from "../app/api/admin/recruitment/account-status/route";
 import { POST as linkEmployeeRoute } from "../app/api/admin/recruitment/link-employee/route";
 import { POST as onboardRoute } from "../app/api/admin/recruitment/onboard/route";
@@ -33,6 +35,7 @@ const SERVICE_TOKEN = "test-wz-careers-det-token-1234567890";
 
 async function startMockWorkzoneServer() {
   let unavailable = false;
+  let batchCallCount = 0;
   let lastBatchBody: Record<string, unknown> | null = null;
   let lastLinkBody: Record<string, unknown> | null = null;
 
@@ -133,6 +136,7 @@ async function startMockWorkzoneServer() {
     }
 
     if (req.method === "POST" && url.pathname === "/api/v1/recruitment/account-status/batch") {
+      batchCallCount++;
       lastBatchBody = body;
       const items = (body.items as Array<{ key: string; applicantId: string | null; email: string | null }>).map((it) => {
         const key = (it.email || "").trim().toLowerCase();
@@ -203,6 +207,7 @@ async function startMockWorkzoneServer() {
     setUnavailable(flag: boolean) {
       unavailable = flag;
     },
+    getBatchCallCount: () => batchCallCount,
     getLastBatchBody: () => lastBatchBody,
     getLastLinkBody: () => lastLinkBody,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
@@ -393,7 +398,47 @@ test("Careers Workzone account detection enforces Admin/Super Admin auth, handle
     const superData = await superRes.json();
     assert.equal(superData.items[0].status, "no_existing_account");
 
-    // 6. Unavailable lookup scenario: MUST return ambiguous_or_unavailable, NEVER no_existing_account!
+    // 5b. Server-side cache persistence: SSR loader returns saved rows & auto mode makes 0 live Workzone calls (even while unavailable)
+    const hydrated = await loadSavedWorkzoneAccountStatuses([
+      { key: "k-new", applicantId: "app-new", email: "new.app@example.test" },
+      { key: "k-active", applicantId: "app-active", email: "active.app@example.test" },
+    ]);
+    assert.equal(hydrated.itemsByKey["k-new"]?.status, "no_existing_account");
+    assert.equal(hydrated.itemsByKey["k-active"]?.status, "existing_active_account");
+    assert.ok(hydrated.latestCheckedAt);
+
+    const callsBeforeAutoHit = wz.getBatchCallCount();
+    wz.setUnavailable(true);
+    const cachedAutoRes = await post(accountStatusRoute, "/api/admin/recruitment/account-status", adminCookie, {
+      ...samplePayload,
+      mode: "auto",
+    });
+    assert.equal(cachedAutoRes.status, 200);
+    const cachedAutoData = await cachedAutoRes.json();
+    assert.equal(cachedAutoData.batchId, "cached");
+    assert.equal(cachedAutoData.lookupAvailable, true);
+    assert.equal(cachedAutoData.items.length, 6);
+    assert.equal(wz.getBatchCallCount(), callsBeforeAutoHit, "auto mode must reuse saved server results without calling Workzone");
+    wz.setUnavailable(false);
+
+    // 5c. Mixed auto batch (1 cached + 1 uncached) forwards ONLY the uncached target to Workzone
+    await db().delete(workzoneAccountStatusCache).where(eq(workzoneAccountStatusCache.applicantId, "app-inactive"));
+    const mixedRes = await post(accountStatusRoute, "/api/admin/recruitment/account-status", adminCookie, {
+      source: "applications",
+      mode: "auto",
+      targets: [
+        { key: "k-new", applicantId: "app-new" },
+        { key: "k-inactive", applicantId: "app-inactive" },
+      ],
+    });
+    assert.equal(mixedRes.status, 200);
+    const mixedForwarded = (wz.getLastBatchBody()?.items as Array<{ key: string }>) ?? [];
+    assert.deepEqual(mixedForwarded.map((i) => i.key), ["k-inactive"]);
+    const mixedData = await mixedRes.json();
+    assert.equal(mixedData.items.find((i: WorkzoneAccountDetectionItem) => i.key === "k-new")?.status, "no_existing_account");
+    assert.equal(mixedData.items.find((i: WorkzoneAccountDetectionItem) => i.key === "k-inactive")?.status, "inactive_account");
+
+    // 6. Explicit batch refresh against unavailable lookup: MUST return ambiguous_or_unavailable, NEVER no_existing_account or overwrite cache!
     wz.setUnavailable(true);
     const unavailRes = await post(accountStatusRoute, "/api/admin/recruitment/account-status", adminCookie, samplePayload);
     assert.equal(unavailRes.status, 200);
@@ -409,7 +454,13 @@ test("Careers Workzone account detection enforces Admin/Super Admin auth, handle
     }
     wz.setUnavailable(false);
 
-    // 7. Verified identity binding proxy uses authoritative Careers email/name
+    // Failed live refresh must not have overwritten previously saved cache row for app-new
+    const stillCached = await loadSavedWorkzoneAccountStatuses([
+      { key: "k-new", applicantId: "app-new" },
+    ]);
+    assert.equal(stillCached.itemsByKey["k-new"]?.status, "no_existing_account");
+
+    // 7. Verified identity binding proxy uses authoritative Careers email/name and invalidates cache
     const linkRes = await post(linkEmployeeRoute, "/api/admin/recruitment/link-employee", adminCookie, {
       applicantId: "app-bind",
       employeeId: "wz-bind-1",
@@ -419,6 +470,11 @@ test("Careers Workzone account detection enforces Admin/Super Admin auth, handle
     assert.equal(linkRes.status, 200);
     assert.equal(wz.getLastLinkBody()?.email, "bind.app@example.test");
     assert.equal(wz.getLastLinkBody()?.applicantName, "Bind Employee");
+    const afterLink = await db()
+      .select()
+      .from(workzoneAccountStatusCache)
+      .where(eq(workzoneAccountStatusCache.applicantId, "app-bind"));
+    assert.equal(afterLink.length, 0, "linking an account must invalidate its cached detection status");
 
     // Restricted recruiter denied link-employee
     assert.equal(
@@ -431,7 +487,7 @@ test("Careers Workzone account detection enforces Admin/Super Admin auth, handle
       403,
     );
 
-    // 8. Onboarding preview & confirm write audit entries
+    // 8. Onboarding preview & confirm write audit entries and confirm invalidates cache
     const prevRes = await post(onboardRoute, "/api/admin/recruitment/onboard", adminCookie, {
       action: "preview",
       applicantIds: ["app-new"],
@@ -448,6 +504,11 @@ test("Careers Workzone account detection enforces Admin/Super Admin auth, handle
       confirmed: true,
     });
     assert.equal(confRes.status, 200);
+    const afterConfirm = await db()
+      .select()
+      .from(workzoneAccountStatusCache)
+      .where(eq(workzoneAccountStatusCache.applicantId, "app-new"));
+    assert.equal(afterConfirm.length, 0, "confirming onboarding must invalidate cached detection status");
 
     // Verify all audit trail actions recorded
     const audits = await db().select().from(recruiterAuditLog);

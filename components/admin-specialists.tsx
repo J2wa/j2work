@@ -41,7 +41,7 @@ function formatManilaDate(iso: string) {
   });
 }
 
-function SpecialistReviewPanel({
+export function SpecialistReviewPanel({
   specialist,
 }: {
   specialist: SpecialistBenchRow;

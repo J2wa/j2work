@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, FileText, PanelRightOpen } from "lucide-react";
 import { statusLabels, type applicationStatuses } from "@/lib/validation";
@@ -54,24 +54,34 @@ export function AdminApplicationsBoard({
   aiDraftAvailable,
   unifiedRecruitmentEnabled,
   initialSelectedId = null,
+  initialWorkzoneDetection = {},
+  initialWorkzoneCheckedAt = null,
 }: {
   rows: AdminApplicationRow[];
   careersFromEmail: string | null;
   aiDraftAvailable: boolean;
   unifiedRecruitmentEnabled: boolean;
   initialSelectedId?: string | null;
+  initialWorkzoneDetection?: Record<string, WorkzoneAccountDetectionItem>;
+  initialWorkzoneCheckedAt?: string | null;
 }) {
   const router = useRouter();
   const [detectionByKey, setDetectionByKey] = useState<
     Record<string, WorkzoneAccountDetectionItem>
-  >({});
+  >(initialWorkzoneDetection);
+  const detectionByKeyRef = useRef(detectionByKey);
+  useEffect(() => {
+    detectionByKeyRef.current = detectionByKey;
+  }, [detectionByKey]);
   const [checking, setChecking] = useState(false);
   const [refreshingKeys, setRefreshingKeys] = useState<Record<string, boolean>>(
     {},
   );
   const [lookupAvailable, setLookupAvailable] = useState(true);
   const [lookupError, setLookupError] = useState<string | undefined>();
-  const [checkedAt, setCheckedAt] = useState<string | null>(null);
+  const [checkedAt, setCheckedAt] = useState<string | null>(
+    initialWorkzoneCheckedAt,
+  );
   const [statusFilter, setStatusFilter] = useState<
     "all" | WorkzoneAccountStatus
   >("all");
@@ -109,6 +119,7 @@ export function AdminApplicationsBoard({
         setDetectionByKey((prev) => {
           const next = { ...prev };
           for (const item of res.items) next[item.key] = item;
+          detectionByKeyRef.current = next;
           return next;
         });
         setLookupAvailable(res.lookupAvailable);
@@ -139,8 +150,10 @@ export function AdminApplicationsBoard({
 
   useEffect(() => {
     if (!unifiedRecruitmentEnabled || !rows.length) return;
+    const uncheckedRows = rows.filter((r) => !detectionByKeyRef.current[r.id]);
+    if (!uncheckedRows.length) return;
     const timer = window.setTimeout(() => {
-      void runCheck("auto", rows);
+      void runCheck("auto", uncheckedRows);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [unifiedRecruitmentEnabled, rows, runCheck]);

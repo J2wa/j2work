@@ -3,7 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { count, eq } from "drizzle-orm";
 import { requireAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
-import { domainExpertProofs } from "@/lib/db/schema";
+import { domainExpertProofs, partnerInquiries } from "@/lib/db/schema";
 import { Brand, Footer } from "@/components/brand";
 import { AdminNav } from "@/components/admin-nav";
 import { SessionRefresh } from "@/components/session-refresh";
@@ -26,6 +26,7 @@ export default async function Layout({
 }) {
   await requireAdmin();
   let pendingProofsCount = 0;
+  let newInquiriesCount = 0;
   try {
     const [row] = await db()
       .select({ total: count() })
@@ -34,6 +35,15 @@ export default async function Layout({
     pendingProofsCount = Number(row?.total ?? 0);
   } catch {
     pendingProofsCount = 0;
+  }
+  try {
+    const [row] = await db()
+      .select({ total: count() })
+      .from(partnerInquiries)
+      .where(eq(partnerInquiries.status, "new"));
+    newInquiriesCount = Number(row?.total ?? 0);
+  } catch {
+    newInquiriesCount = 0;
   }
   return (
     <>
@@ -46,6 +56,7 @@ export default async function Layout({
             talentEnabled={pilot()}
             recruiterResolutionEnabled={isRecruiterResolutionEnabled()}
             pendingProofsCount={pendingProofsCount}
+            newInquiriesCount={newInquiriesCount}
           />
           <div className="portal-header-tools">
             <ThemeToggle compact />

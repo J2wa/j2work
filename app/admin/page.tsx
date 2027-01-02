@@ -158,14 +158,14 @@ export default async function Page() {
     {
       label: "Calibrated specialists",
       value: benchSummary.totalCalibrated,
-      href: "/admin/specialists",
+      href: "/admin/talent-bench?status=calibrated",
       priority: false,
       cta: "Open bench",
     },
     {
       label: "Pod-Ready bench",
       value: benchSummary.podReadyTotal,
-      href: "/admin/specialists?pod_ready=true",
+      href: "/admin/talent-bench?status=pod_ready",
       priority: false,
       cta: "Filter ready",
     },
@@ -277,7 +277,7 @@ export default async function Page() {
             {benchDisplay.activeDomains.map((domain) => (
               <Link
                 key={domain.key}
-                href={`/admin/specialists?domain=${domain.key}&pod_ready=true`}
+                href={`/admin/talent-bench?domain=${domain.key}&status=pod_ready`}
                 className="bench-domain-pill"
               >
                 <span>{domain.shortTitle}</span>
@@ -289,8 +289,8 @@ export default async function Page() {
         {benchDisplay.emptySummary && (
           <p className="mt-3 text-sm text-muted">{benchDisplay.emptySummary}</p>
         )}
-        <Link className="text-link mt-4" href="/admin/specialists">
-          Open specialist bench &amp; tiering{" "}
+        <Link className="text-link mt-4" href="/admin/talent-bench">
+          Open unified talent bench{" "}
           <ArrowRight size={16} aria-hidden="true" />
         </Link>
       </div>

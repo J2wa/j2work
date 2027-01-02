@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { inArray, or } from "drizzle-orm";
 import { z } from "zod";
 import { resolveConsentState } from "./consent";
 import { db } from "./db";
-import { recruiterAuditLog } from "./db/schema";
+import { recruiterAuditLog, workzoneAccountStatusCache } from "./db/schema";
 import { fetchWorkzoneRecruitmentProxy } from "./unified-recruitment";
 import {
   WORKZONE_ACCOUNT_STATUSES,
@@ -12,6 +13,7 @@ import {
   type WorkzoneAccountDetectionItem,
   type WorkzoneAccountStatus,
   type WorkzoneAccountStatusResponse,
+  type WorkzoneAccountSummary,
 } from "./workzone-account-status-shared";
 
 const targetSchema = z.strictObject({
@@ -283,6 +285,332 @@ function unavailableItem(
   };
 }
 
+const TRANSIENT_FAILURE_REASON_CODES = new Set([
+  "lookup_unavailable",
+  "invalid_lookup_input",
+  "invalid_response",
+]);
+
+function makeWorkzoneCacheKey(
+  applicantId: string | null,
+  normalizedEmail: string | null,
+): string | null {
+  if (applicantId) return `applicant:${applicantId}`;
+  if (normalizedEmail) return `email:${normalizeEmail(normalizedEmail)}`;
+  return null;
+}
+
+function isPersistableWorkzoneResult(
+  status: WorkzoneAccountStatus,
+  reasonCode: string,
+): boolean {
+  return !(
+    status === "ambiguous_or_unavailable" &&
+    TRANSIENT_FAILURE_REASON_CODES.has(reasonCode)
+  );
+}
+
+function parseCachedWorkzoneAccount(
+  raw: string | null,
+): WorkzoneAccountSummary | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    const validated = workzoneAccountSummarySchema.safeParse(parsed);
+    return validated.success ? validated.data : null;
+  } catch {
+    return null;
+  }
+}
+
+type CachedWorkzoneRow = typeof workzoneAccountStatusCache.$inferSelect;
+
+async function loadCacheRowsByKeys(
+  cacheKeys: string[],
+): Promise<Map<string, CachedWorkzoneRow>> {
+  const unique = [...new Set(cacheKeys.filter(Boolean))];
+  const map = new Map<string, CachedWorkzoneRow>();
+  if (!unique.length) return map;
+
+  const CHUNK = 100;
+  for (let i = 0; i < unique.length; i += CHUNK) {
+    const slice = unique.slice(i, i + CHUNK);
+    const rows = await db()
+      .select()
+      .from(workzoneAccountStatusCache)
+      .where(inArray(workzoneAccountStatusCache.cacheKey, slice));
+    for (const row of rows) {
+      map.set(row.cacheKey, row);
+    }
+  }
+  return map;
+}
+
+function cacheMatchesEmail(
+  cached: CachedWorkzoneRow,
+  applicantEmail: string | null,
+): boolean {
+  if (cached.normalizedEmail && applicantEmail) {
+    return normalizeEmail(cached.normalizedEmail) === normalizeEmail(applicantEmail);
+  }
+  return true;
+}
+
+async function persistWorkzoneDetectionResults(
+  actorId: string,
+  checkedAtIso: string,
+  entries: Array<{
+    applicantId: string | null;
+    normalizedEmail: string | null;
+    status: WorkzoneAccountStatus;
+    reasonCode: string;
+    verifiedBinding: boolean;
+    canOnboardNew: boolean;
+    canReviewExisting: boolean;
+    workzoneAccount: WorkzoneAccountSummary | null;
+  }>,
+): Promise<void> {
+  const checkedMs = Date.parse(checkedAtIso);
+  const checkedAt = Number.isFinite(checkedMs) ? new Date(checkedMs) : new Date();
+  const updatedAt = new Date();
+
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    if (!isPersistableWorkzoneResult(entry.status, entry.reasonCode)) continue;
+    const normalizedEmail = entry.normalizedEmail
+      ? normalizeEmail(entry.normalizedEmail)
+      : null;
+    const cacheKey = makeWorkzoneCacheKey(entry.applicantId, normalizedEmail);
+    if (!cacheKey || seen.has(cacheKey)) continue;
+    seen.add(cacheKey);
+
+    const values = {
+      cacheKey,
+      applicantId: entry.applicantId,
+      normalizedEmail,
+      status: entry.status,
+      reasonCode: entry.reasonCode,
+      verifiedBinding: entry.verifiedBinding,
+      canOnboardNew: entry.canOnboardNew,
+      canReviewExisting: entry.canReviewExisting,
+      workzoneAccountJson: entry.workzoneAccount
+        ? JSON.stringify(entry.workzoneAccount)
+        : null,
+      checkedBy: actorId,
+      checkedAt,
+      updatedAt,
+    };
+
+    await db()
+      .insert(workzoneAccountStatusCache)
+      .values(values)
+      .onConflictDoUpdate({
+        target: workzoneAccountStatusCache.cacheKey,
+        set: {
+          applicantId: values.applicantId,
+          normalizedEmail: values.normalizedEmail,
+          status: values.status,
+          reasonCode: values.reasonCode,
+          verifiedBinding: values.verifiedBinding,
+          canOnboardNew: values.canOnboardNew,
+          canReviewExisting: values.canReviewExisting,
+          workzoneAccountJson: values.workzoneAccountJson,
+          checkedBy: values.checkedBy,
+          checkedAt: values.checkedAt,
+          updatedAt: values.updatedAt,
+        },
+      });
+  }
+}
+
+export async function invalidateWorkzoneAccountCache(params: {
+  applicantIds?: string[];
+  emails?: string[];
+}): Promise<void> {
+  const ids = [...new Set((params.applicantIds ?? []).filter(Boolean))];
+  const emails = [
+    ...new Set((params.emails ?? []).filter(Boolean).map(normalizeEmail)),
+  ];
+  const conditions = [];
+  if (ids.length) {
+    conditions.push(inArray(workzoneAccountStatusCache.applicantId, ids));
+    conditions.push(
+      inArray(
+        workzoneAccountStatusCache.cacheKey,
+        ids.map((id) => `applicant:${id}`),
+      ),
+    );
+  }
+  if (emails.length) {
+    conditions.push(inArray(workzoneAccountStatusCache.normalizedEmail, emails));
+    conditions.push(
+      inArray(
+        workzoneAccountStatusCache.cacheKey,
+        emails.map((email) => `email:${email}`),
+      ),
+    );
+  }
+  if (!conditions.length) return;
+  await db()
+    .delete(workzoneAccountStatusCache)
+    .where(or(...conditions));
+}
+
+function hydrateCachedDetectionItem(
+  key: string,
+  meta: {
+    applicantId: string | null;
+    applicantName: string | null;
+    applicantEmail: string | null;
+    emailVerified: boolean;
+    consentCurrent: boolean;
+    banned: boolean;
+    shortlistedApplicationId: string | null;
+  },
+  cached: CachedWorkzoneRow,
+): WorkzoneAccountDetectionItem {
+  return {
+    key,
+    applicantId: meta.applicantId,
+    applicantName: meta.applicantName,
+    applicantEmail: meta.applicantEmail,
+    emailVerified: meta.emailVerified,
+    consentCurrent: meta.consentCurrent,
+    banned: meta.banned,
+    shortlistedApplicationId: meta.shortlistedApplicationId,
+    status: cached.status,
+    statusLabel: WORKZONE_ACCOUNT_STATUS_LABELS[cached.status],
+    reasonCode: cached.reasonCode,
+    verifiedBinding: cached.verifiedBinding,
+    canOnboardNew: cached.canOnboardNew,
+    canReviewExisting: cached.canReviewExisting,
+    workzoneAccount: parseCachedWorkzoneAccount(cached.workzoneAccountJson),
+  };
+}
+
+export async function loadSavedWorkzoneAccountStatuses(
+  targets: Array<{ key: string; applicantId?: string | null; email?: string | null }>,
+): Promise<{
+  itemsByKey: Record<string, WorkzoneAccountDetectionItem>;
+  latestCheckedAt: string | null;
+}> {
+  if (!targets.length) {
+    return { itemsByKey: {}, latestCheckedAt: null };
+  }
+
+  const applicantIds = targets
+    .map((t) => t.applicantId ?? null)
+    .filter((v): v is string => Boolean(v));
+  const emailTargets = targets
+    .filter((t) => !t.applicantId && t.email)
+    .map((t) => normalizeEmail(t.email!));
+
+  const [byId, byEmail] = await Promise.all([
+    loadAuthoritativeApplicantsById(applicantIds),
+    loadAuthoritativeApplicantsByEmail(emailTargets),
+  ]);
+
+  const resolvedTargets: Array<{
+    key: string;
+    cacheKey: string;
+    meta: {
+      applicantId: string | null;
+      applicantName: string | null;
+      applicantEmail: string | null;
+      emailVerified: boolean;
+      consentCurrent: boolean;
+      banned: boolean;
+      shortlistedApplicationId: string | null;
+    };
+  }> = [];
+
+  for (const target of targets) {
+    if (target.applicantId) {
+      const a = byId.get(target.applicantId);
+      if (!a) continue;
+      const cacheKey = makeWorkzoneCacheKey(a.id, a.email);
+      if (!cacheKey) continue;
+      resolvedTargets.push({
+        key: target.key,
+        cacheKey,
+        meta: {
+          applicantId: a.id,
+          applicantName: a.name,
+          applicantEmail: a.email,
+          emailVerified: a.emailVerified,
+          consentCurrent: a.consentCurrent,
+          banned: a.banned,
+          shortlistedApplicationId: a.shortlistedApplicationId,
+        },
+      });
+      continue;
+    }
+
+    const normalized = target.email ? normalizeEmail(target.email) : "";
+    if (!normalized) continue;
+    const matched = byEmail.get(normalized) ?? [];
+    if (matched.length === 1) {
+      const a = matched[0];
+      const cacheKey = makeWorkzoneCacheKey(a.id, a.email);
+      if (!cacheKey) continue;
+      resolvedTargets.push({
+        key: target.key,
+        cacheKey,
+        meta: {
+          applicantId: a.id,
+          applicantName: a.name,
+          applicantEmail: a.email,
+          emailVerified: a.emailVerified,
+          consentCurrent: a.consentCurrent,
+          banned: a.banned,
+          shortlistedApplicationId: a.shortlistedApplicationId,
+        },
+      });
+    } else if (matched.length === 0) {
+      const cacheKey = makeWorkzoneCacheKey(null, normalized);
+      if (!cacheKey) continue;
+      resolvedTargets.push({
+        key: target.key,
+        cacheKey,
+        meta: {
+          applicantId: null,
+          applicantName: null,
+          applicantEmail: normalized,
+          emailVerified: false,
+          consentCurrent: false,
+          banned: false,
+          shortlistedApplicationId: null,
+        },
+      });
+    }
+  }
+
+  const cachedMap = await loadCacheRowsByKeys(
+    resolvedTargets.map((r) => r.cacheKey),
+  );
+  const itemsByKey: Record<string, WorkzoneAccountDetectionItem> = {};
+  let latestMs = 0;
+
+  for (const target of resolvedTargets) {
+    const cached = cachedMap.get(target.cacheKey);
+    if (!cached) continue;
+    if (!cacheMatchesEmail(cached, target.meta.applicantEmail)) continue;
+    if (!isPersistableWorkzoneResult(cached.status, cached.reasonCode)) continue;
+    itemsByKey[target.key] = hydrateCachedDetectionItem(
+      target.key,
+      target.meta,
+      cached,
+    );
+    const ms = cached.checkedAt.getTime();
+    if (Number.isFinite(ms) && ms > latestMs) latestMs = ms;
+  }
+
+  return {
+    itemsByKey,
+    latestCheckedAt: latestMs > 0 ? new Date(latestMs).toISOString() : null,
+  };
+}
+
 export async function checkWorkzoneAccountStatuses(
   actorId: string,
   rawInput: unknown,
@@ -511,12 +839,83 @@ export async function checkWorkzoneAccountStatuses(
     };
   }
 
+  const cachedResultsByKey = new Map<string, WorkzoneAccountDetectionItem>();
+  let uncachedProxyItems = proxyItems;
+  let latestCachedMs = 0;
+
+  if (parsed.mode === "auto") {
+    const candidateCacheKeys: string[] = [];
+    for (const p of proxyItems) {
+      const ck = makeWorkzoneCacheKey(p.applicantId, p.email);
+      if (ck) candidateCacheKeys.push(ck);
+    }
+    const cacheMap = await loadCacheRowsByKeys(candidateCacheKeys);
+    uncachedProxyItems = [];
+    for (const p of proxyItems) {
+      const meta = resolvedMeta.get(p.key)!;
+      const ck = makeWorkzoneCacheKey(meta.applicantId, meta.applicantEmail);
+      const cached = ck ? cacheMap.get(ck) : undefined;
+      if (
+        cached &&
+        cacheMatchesEmail(cached, meta.applicantEmail) &&
+        isPersistableWorkzoneResult(cached.status, cached.reasonCode)
+      ) {
+        cachedResultsByKey.set(
+          p.key,
+          hydrateCachedDetectionItem(p.key, meta, cached),
+        );
+        const ms = cached.checkedAt.getTime();
+        if (Number.isFinite(ms) && ms > latestCachedMs) latestCachedMs = ms;
+      } else {
+        uncachedProxyItems.push(p);
+      }
+    }
+
+    if (uncachedProxyItems.length === 0) {
+      const checkedAt =
+        latestCachedMs > 0
+          ? new Date(latestCachedMs).toISOString()
+          : new Date().toISOString();
+      const items = parsed.targets.map((t) => {
+        const meta = resolvedMeta.get(t.key)!;
+        if (!meta.valid) return unavailableItem(t.key, meta, "invalid_lookup_input");
+        return (
+          cachedResultsByKey.get(t.key) ??
+          unavailableItem(t.key, meta, "lookup_unavailable")
+        );
+      });
+      const counts = countWorkzoneStatuses(items);
+      await recordRecruitmentAudit(
+        actorId,
+        "workzone_account_status_check",
+        "cached",
+        singleApplicantId,
+        JSON.stringify({
+          mode: parsed.mode,
+          source: parsed.source,
+          requestedCount: parsed.targets.length,
+          lookupAvailable: true,
+          cachedHits: cachedResultsByKey.size,
+          liveChecked: 0,
+          counts,
+        }),
+      );
+      return {
+        batchId: "cached",
+        checkedAt,
+        lookupAvailable: true,
+        counts,
+        items,
+      };
+    }
+  }
+
   const proxied = await fetchWorkzoneRecruitmentProxy(
     "/api/v1/recruitment/account-status/batch",
     "POST",
     actorId,
     {
-      items: proxyItems,
+      items: uncachedProxyItems,
       mode: parsed.mode,
       source: parsed.source,
     },
@@ -525,13 +924,13 @@ export async function checkWorkzoneAccountStatuses(
   if (!proxied.ok) {
     const fallbackBatchId = `wzdet_${randomUUID()}`;
     const checkedAt = new Date().toISOString();
-    const items = parsed.targets.map((t) =>
-      unavailableItem(
-        t.key,
-        resolvedMeta.get(t.key)!,
-        resolvedMeta.get(t.key)!.valid ? "lookup_unavailable" : "invalid_lookup_input",
-      ),
-    );
+    const items = parsed.targets.map((t) => {
+      const meta = resolvedMeta.get(t.key)!;
+      if (!meta.valid) return unavailableItem(t.key, meta, "invalid_lookup_input");
+      const cached = cachedResultsByKey.get(t.key);
+      if (cached) return cached;
+      return unavailableItem(t.key, meta, "lookup_unavailable");
+    });
     const counts = countWorkzoneStatuses(items);
     await recordRecruitmentAudit(
       actorId,
@@ -543,6 +942,8 @@ export async function checkWorkzoneAccountStatuses(
         source: parsed.source,
         requestedCount: parsed.targets.length,
         lookupAvailable: false,
+        cachedHits: cachedResultsByKey.size,
+        liveChecked: uncachedProxyItems.length,
         errorStatus: proxied.status,
         counts,
       }),
@@ -561,9 +962,13 @@ export async function checkWorkzoneAccountStatuses(
   if (!validated.success) {
     const fallbackBatchId = `wzdet_${randomUUID()}`;
     const checkedAt = new Date().toISOString();
-    const items = parsed.targets.map((t) =>
-      unavailableItem(t.key, resolvedMeta.get(t.key)!, "invalid_response"),
-    );
+    const items = parsed.targets.map((t) => {
+      const meta = resolvedMeta.get(t.key)!;
+      if (!meta.valid) return unavailableItem(t.key, meta, "invalid_lookup_input");
+      const cached = cachedResultsByKey.get(t.key);
+      if (cached) return cached;
+      return unavailableItem(t.key, meta, "invalid_response");
+    });
     const counts = countWorkzoneStatuses(items);
     await recordRecruitmentAudit(
       actorId,
@@ -575,6 +980,8 @@ export async function checkWorkzoneAccountStatuses(
         source: parsed.source,
         requestedCount: parsed.targets.length,
         lookupAvailable: false,
+        cachedHits: cachedResultsByKey.size,
+        liveChecked: uncachedProxyItems.length,
         errorStatus: "invalid_response",
         counts,
       }),
@@ -590,15 +997,38 @@ export async function checkWorkzoneAccountStatuses(
   }
 
   const byKey = new Map(validated.data.items.map((item) => [item.key, item]));
+  const toPersist: Array<{
+    applicantId: string | null;
+    normalizedEmail: string | null;
+    status: WorkzoneAccountStatus;
+    reasonCode: string;
+    verifiedBinding: boolean;
+    canOnboardNew: boolean;
+    canReviewExisting: boolean;
+    workzoneAccount: WorkzoneAccountSummary | null;
+  }> = [];
+
   const items: WorkzoneAccountDetectionItem[] = parsed.targets.map((t) => {
     const meta = resolvedMeta.get(t.key)!;
     if (!meta.valid) {
       return unavailableItem(t.key, meta, "invalid_lookup_input");
     }
+    const cached = cachedResultsByKey.get(t.key);
+    if (cached) return cached;
     const found = byKey.get(t.key);
     if (!found) {
       return unavailableItem(t.key, meta, "lookup_unavailable");
     }
+    toPersist.push({
+      applicantId: meta.applicantId,
+      normalizedEmail: meta.applicantEmail,
+      status: found.status,
+      reasonCode: found.reasonCode,
+      verifiedBinding: found.verifiedBinding,
+      canOnboardNew: found.canOnboardNew,
+      canReviewExisting: found.canReviewExisting,
+      workzoneAccount: found.workzoneAccount,
+    });
     return {
       key: t.key,
       applicantId: meta.applicantId,
@@ -618,6 +1048,14 @@ export async function checkWorkzoneAccountStatuses(
     };
   });
 
+  if (toPersist.length > 0) {
+    await persistWorkzoneDetectionResults(
+      actorId,
+      validated.data.checkedAt,
+      toPersist,
+    );
+  }
+
   const counts = countWorkzoneStatuses(items);
   await recordRecruitmentAudit(
     actorId,
@@ -629,6 +1067,8 @@ export async function checkWorkzoneAccountStatuses(
       source: parsed.source,
       requestedCount: parsed.targets.length,
       lookupAvailable: true,
+      cachedHits: cachedResultsByKey.size,
+      liveChecked: uncachedProxyItems.length,
       counts,
     }),
   );
@@ -673,6 +1113,13 @@ export async function approveWorkzoneAccountLink(
       confirmed: true,
     },
   );
+
+  if (proxied.ok) {
+    await invalidateWorkzoneAccountCache({
+      applicantIds: [applicant.id],
+      emails: [applicant.email],
+    }).catch(() => undefined);
+  }
 
   await recordRecruitmentAudit(
     actorId,

@@ -148,6 +148,20 @@
       "when": 1798840000000,
       "tag": "0020_profile_photo_and_domain_proofs",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1798926400000,
+      "tag": "0021_partner_inquiries",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1798926500000,
+      "tag": "0022_workzone_account_status_cache",
+      "breakpoints": true
     }
   ]
 }

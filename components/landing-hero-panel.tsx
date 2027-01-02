@@ -134,14 +134,112 @@ const CLIP_B_BARS = [
 
 const SCALE = [-3, -2, -1, 0, 1, 2, 3] as const;
 
+export type LandingMode = "experts" | "partners";
+
+type BenchKey = "medical" | "legal" | "vlm" | "speech";
+
+type PartnerBenchPreview = {
+  key: BenchKey;
+  tabLabel: string;
+  selectDomain: string;
+  title: string;
+  code: string;
+  gate: string;
+  gateTone: "amber" | "emerald" | "sky";
+  description: string;
+  stats: Array<{ k: string; v: string }>;
+};
+
+const PARTNER_BENCH_PREVIEWS: Record<BenchKey, PartnerBenchPreview> = {
+  medical: {
+    key: "medical",
+    tabLabel: "Medical & Clinical",
+    selectDomain: "Medical & Clinical",
+    title: "Medical & Clinical AI Pod",
+    code: "MED-2026 · EHR & Safety",
+    gate: "Manual Proof + Exam",
+    gateTone: "amber",
+    description:
+      "Licensed MD, DO, RN, RPh and clinical reviewers manually verified in the encrypted ACES vault prior to calibration.",
+    stats: [
+      { k: "Pass Bar", v: "≥ 80%" },
+      { k: "Target IAA", v: "0.90+" },
+      { k: "Delivery", v: "NDA Pod" },
+    ],
+  },
+  legal: {
+    key: "legal",
+    tabLabel: "Legal & Compliance",
+    selectDomain: "Legal & Compliance",
+    title: "Legal & Compliance AI Pod",
+    code: "LEG-2026 · Contracts & Privacy",
+    gate: "Manual Proof + Exam",
+    gateTone: "amber",
+    description:
+      "Bar-admitted attorneys and compliance specialists vetted for authority verification, redlines, and RA 10173 / GDPR reviews.",
+    stats: [
+      { k: "Pass Bar", v: "≥ 80%" },
+      { k: "Target IAA", v: "0.90+" },
+      { k: "Delivery", v: "NDA Pod" },
+    ],
+  },
+  vlm: {
+    key: "vlm",
+    tabLabel: "Multimodal VLM",
+    selectDomain: "Multimodal VLM",
+    title: "Multimodal VLM Reasoning Pod",
+    code: "VLM-2026 · OCR, Charts & GUI",
+    gate: "Instant Calibrated",
+    gateTone: "emerald",
+    description:
+      "Technical analysts separating visual perception and OCR sign errors from downstream financial and agent-trajectory reasoning.",
+    stats: [
+      { k: "Pass Bar", v: "≥ 80%" },
+      { k: "Setup", v: "48h Pilot" },
+      { k: "Delivery", v: "NDA Pod" },
+    ],
+  },
+  speech: {
+    key: "speech",
+    tabLabel: "SEA Speech & Audio",
+    selectDomain: "SEA Speech & Audio",
+    title: "SEA Speech & Linguistics Pod",
+    code: "SPEECH-2026 · Voice & Eval",
+    gate: "Voice Verified",
+    gateTone: "sky",
+    description:
+      "Bilingual and regional English evaluators for 7-point MOS speech comparisons, dialogue capture, and guideline QA.",
+    stats: [
+      { k: "Scale", v: "-3 to +3" },
+      { k: "Coverage", v: "APAC / PH" },
+      { k: "Delivery", v: "NDA Pod" },
+    ],
+  },
+};
+
+const BENCH_KEYS: BenchKey[] = ["medical", "legal", "vlm", "speech"];
+
 export function LandingHeroPanel({
   signedIn,
+  mode = "experts",
+  onModeChange,
+  onRequestBench,
 }: {
   tracks?: HeroTrackSummary[];
   signedIn: boolean;
+  mode?: LandingMode;
+  onModeChange?: (next: LandingMode) => void;
+  onRequestBench?: (benchLabel: string) => void;
 }) {
   const [score, setScore] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
+  const [activeBench, setActiveBench] = useState<BenchKey>("medical");
+
+  const isPartners = mode === "partners";
+  const currentPod = PARTNER_BENCH_PREVIEWS[activeBench];
+  const marqueeHeading = isPartners
+    ? "Verified credentials your pods come with"
+    : "Badges you can earn";
 
   const verdict =
     score === null
@@ -152,129 +250,296 @@ export function LandingHeroPanel({
 
   return (
     <>
-      {/* Band 1: Radiant Royal Cobalt Hero + Interactive Speech Eval Card */}
-      <section className={styles.hero} aria-label="ACES Careers overview">
-        <div className={`shell ${styles.heroInner}`}>
-          <div className={styles.heroLeft}>
-            <span className={styles.eyebrow}>
-              REMOTE: APAC &amp; GLOBAL · RATES IN PHP &amp; USD
-            </span>
-            <h1 className={styles.headline}>
-              Your expertise is what{" "}
-              <span className={styles.headlineGradient}>frontier AI</span> is
-              missing.
-            </h1>
-            <p className={styles.lead}>
-              Clinicians, attorneys, engineers, analysts and bilingual linguists:
-              join remote evaluation pods that test and improve AI models.
-            </p>
-            <div className={styles.heroActions}>
-              <a href="#open-roles" className={styles.heroBtnPrimary}>
-                Browse open roles
-              </a>
-              <Link
-                href={signedIn ? "/careers/expertise" : "/talent-pool"}
-                className={styles.heroBtnGhost}
+      {/* Band 1: Radiant Royal Cobalt Hero + Mode Switcher + Interactive Card */}
+      <section
+        className={styles.hero}
+        aria-label={
+          isPartners
+            ? "ACES Enterprise Partner Talent Pods overview"
+            : "ACES Careers overview"
+        }
+      >
+        <div className={`shell ${styles.heroShell}`}>
+          {onModeChange ? (
+            <div className={styles.modeBar}>
+              <div
+                className={styles.modeSwitcher}
+                role="tablist"
+                aria-label="Choose your ACES Careers path"
               >
-                Join the talent pool
-              </Link>
-            </div>
-          </div>
-
-          <div
-            className={styles.sampleCard}
-            aria-label="Interactive sample speech evaluation task"
-          >
-            <span className={styles.sampleEyebrow}>
-              SAMPLE TASK FORMAT · SPEECH EVALUATION
-            </span>
-            <h2 className={styles.sampleTitle}>
-              Which voice sounds more natural?
-            </h2>
-            <div className={styles.clipGrid}>
-              <div className={styles.clipBox}>
-                <span className={styles.clipLabel}>Clip A</span>
-                <svg
-                  className={styles.wave}
-                  aria-hidden="true"
-                  viewBox="0 0 120 32"
-                  stroke="#1552d6"
-                  strokeWidth="4"
-                  strokeLinecap="round"
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!isPartners}
+                  className={`${styles.modeBtn}${!isPartners ? ` ${styles.modeBtnActive}` : ""}`}
+                  onClick={() => onModeChange("experts")}
                 >
-                  {CLIP_A_BARS.map((d) => (
-                    <path key={d} d={d} />
-                  ))}
-                </svg>
-              </div>
-              <div className={styles.clipBox}>
-                <span className={styles.clipLabel}>Clip B</span>
-                <svg
-                  className={`${styles.wave} ${styles.waveAlt}`}
-                  aria-hidden="true"
-                  viewBox="0 0 120 32"
-                  strokeWidth="4"
-                  strokeLinecap="round"
+                  For AI Freelancers &amp; Domain Experts
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isPartners}
+                  className={`${styles.modeBtn}${isPartners ? ` ${styles.modeBtnActive}` : ""}`}
+                  onClick={() => onModeChange("partners")}
                 >
-                  {CLIP_B_BARS.map((d) => (
-                    <path key={d} d={d} />
-                  ))}
-                </svg>
+                  For Partners &amp; Enterprises
+                </button>
               </div>
             </div>
+          ) : null}
 
-            <div
-              className={styles.scaleRow}
-              role="group"
-              aria-label="Preference scale from minus 3 to plus 3"
-            >
-              {SCALE.map((n) => {
-                const active = score === n;
-                const label = n > 0 ? `+${n}` : String(n);
-                return (
-                  <button
-                    key={n}
-                    type="button"
-                    aria-pressed={active}
-                    aria-label={`Score ${n}`}
-                    className={`${styles.scaleBtn}${active ? ` ${styles.scaleBtnActive}` : ""}`}
-                    onClick={() => setScore(n)}
+          <div className={styles.heroInner}>
+            {!isPartners ? (
+              <>
+                <div className={styles.heroLeft}>
+                  <span className={styles.eyebrow}>
+                    REMOTE: APAC &amp; GLOBAL · RATES IN PHP &amp; USD
+                  </span>
+                  <h1 className={styles.headline}>
+                    Your expertise is what{" "}
+                    <span className={styles.headlineGradient}>frontier AI</span>{" "}
+                    is missing.
+                  </h1>
+                  <p className={styles.lead}>
+                    Clinicians, attorneys, engineers, analysts and bilingual
+                    linguists: join remote evaluation pods that test and
+                    improve AI models.
+                  </p>
+                  <div className={styles.heroActions}>
+                    <a href="#open-roles" className={styles.heroBtnPrimary}>
+                      Browse open roles
+                    </a>
+                    <Link
+                      href={signedIn ? "/careers/expertise" : "/talent-pool"}
+                      className={styles.heroBtnGhost}
+                    >
+                      Join the talent pool
+                    </Link>
+                  </div>
+                </div>
+
+                <div
+                  className={styles.sampleCard}
+                  aria-label="Interactive sample speech evaluation task"
+                >
+                  <span className={styles.sampleEyebrow}>
+                    SAMPLE TASK FORMAT · SPEECH EVALUATION
+                  </span>
+                  <h2 className={styles.sampleTitle}>
+                    Which voice sounds more natural?
+                  </h2>
+                  <div className={styles.clipGrid}>
+                    <div className={styles.clipBox}>
+                      <span className={styles.clipLabel}>Clip A</span>
+                      <svg
+                        className={styles.wave}
+                        aria-hidden="true"
+                        viewBox="0 0 120 32"
+                        stroke="#1552d6"
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                      >
+                        {CLIP_A_BARS.map((d) => (
+                          <path key={d} d={d} />
+                        ))}
+                      </svg>
+                    </div>
+                    <div className={styles.clipBox}>
+                      <span className={styles.clipLabel}>Clip B</span>
+                      <svg
+                        className={`${styles.wave} ${styles.waveAlt}`}
+                        aria-hidden="true"
+                        viewBox="0 0 120 32"
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                      >
+                        {CLIP_B_BARS.map((d) => (
+                          <path key={d} d={d} />
+                        ))}
+                      </svg>
+                    </div>
+                  </div>
+
+                  <div
+                    className={styles.scaleRow}
+                    role="group"
+                    aria-label="Preference scale from minus 3 to plus 3"
                   >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
+                    {SCALE.map((n) => {
+                      const active = score === n;
+                      const label = n > 0 ? `+${n}` : String(n);
+                      return (
+                        <button
+                          key={n}
+                          type="button"
+                          aria-pressed={active}
+                          aria-label={`Score ${n}`}
+                          className={`${styles.scaleBtn}${active ? ` ${styles.scaleBtnActive}` : ""}`}
+                          onClick={() => setScore(n)}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
 
-            <div className={styles.scaleLabels} aria-hidden="true">
-              <span>A much better</span>
-              <span>Same</span>
-              <span>B much better</span>
-            </div>
+                  <div className={styles.scaleLabels} aria-hidden="true">
+                    <span>A much better</span>
+                    <span>Same</span>
+                    <span>B much better</span>
+                  </div>
 
-            <div className={styles.verdictRow} role="status" aria-live="polite">
-              <span>{verdict}</span>
-              {score !== null ? (
-                <Link
-                  href={signedIn ? "/calibration?domain=speech_vla" : "/assessments"}
-                  className={styles.verdictLink}
+                  <div
+                    className={styles.verdictRow}
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <span>{verdict}</span>
+                    {score !== null ? (
+                      <Link
+                        href={
+                          signedIn
+                            ? "/calibration?domain=speech_vla"
+                            : "/assessments"
+                        }
+                        className={styles.verdictLink}
+                      >
+                        Try full assessment
+                        <ArrowRight size={13} aria-hidden="true" />
+                      </Link>
+                    ) : null}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className={styles.heroLeft}>
+                  <span className={styles.eyebrowEmerald}>
+                    FOR AI LABS, ENTERPRISES &amp; DATA PARTNERS
+                  </span>
+                  <h1 className={styles.headline}>
+                    Deploy{" "}
+                    <span className={styles.headlineGradient}>
+                      credential-verified
+                    </span>{" "}
+                    human expertise into your AI training pods.
+                  </h1>
+                  <p className={styles.lead}>
+                    Skip proxy farms and unvetted crowd vendors. Source domain
+                    specialists cleared via encrypted proof review, calibrated
+                    rubrics, and portable AI Verification Passports.
+                  </p>
+                  <div className={styles.heroActions}>
+                    <a
+                      href="#partner-inquiry"
+                      className={styles.heroBtnPrimary}
+                    >
+                      Request a verified pod
+                    </a>
+                    <a
+                      href="#partner-benches"
+                      className={styles.heroBtnGhost}
+                    >
+                      Explore expert benches
+                    </a>
+                  </div>
+                </div>
+
+                <div
+                  className={styles.sampleCard}
+                  aria-label="Interactive verified pod bench preview"
                 >
-                  Try full assessment
-                  <ArrowRight size={13} aria-hidden="true" />
-                </Link>
-              ) : null}
-            </div>
+                  <div className={styles.podCardTop}>
+                    <span className={styles.sampleEyebrow}>
+                      LIVE BENCH PREVIEW
+                    </span>
+                    <span className={styles.ndaPill}>NDA-Gated</span>
+                  </div>
+
+                  <div
+                    className={styles.podTabs}
+                    role="tablist"
+                    aria-label="Select expert bench"
+                  >
+                    {BENCH_KEYS.map((key) => {
+                      const bench = PARTNER_BENCH_PREVIEWS[key];
+                      const active = activeBench === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          className={`${styles.podTab}${active ? ` ${styles.podTabActive}` : ""}`}
+                          onClick={() => setActiveBench(key)}
+                        >
+                          {bench.tabLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className={styles.podBody}>
+                    <div className={styles.podBodyHead}>
+                      <div>
+                        <h2 className={styles.podTitle}>{currentPod.title}</h2>
+                        <span className={styles.podCode}>
+                          {currentPod.code}
+                        </span>
+                      </div>
+                      <span
+                        className={`${styles.gateChip} ${
+                          currentPod.gateTone === "amber"
+                            ? styles.gateAmber
+                            : currentPod.gateTone === "emerald"
+                              ? styles.gateEmerald
+                              : styles.gateSky
+                        }`}
+                      >
+                        {currentPod.gate}
+                      </span>
+                    </div>
+                    <p className={styles.podDesc}>{currentPod.description}</p>
+                    <div className={styles.podStats}>
+                      {currentPod.stats.map((stat) => (
+                        <div key={stat.k} className={styles.podStatCell}>
+                          <span className={styles.podStatKey}>{stat.k}</span>
+                          <strong className={styles.podStatVal}>
+                            {stat.v}
+                          </strong>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className={styles.verdictRow}>
+                    <span>Client-blind passports available on request</span>
+                    {onRequestBench ? (
+                      <button
+                        type="button"
+                        className={styles.podRequestLink}
+                        onClick={() => onRequestBench(currentPod.selectDomain)}
+                      >
+                        Request this bench
+                        <ArrowRight size={13} aria-hidden="true" />
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </section>
 
       {/* Band 2: Full-Bleed Dual-Row Badge Marquee */}
       <section
-        aria-label="Badges you can earn"
+        aria-label={marqueeHeading}
         className={`${styles.badgesBand}${paused ? ` ${styles.paused}` : ""}`}
       >
         <div className={`shell ${styles.badgesHead}`}>
-          <h2>Badges you can earn</h2>
+          <h2>{marqueeHeading}</h2>
           <button
             type="button"
             className={styles.motionBtn}

@@ -272,7 +272,7 @@ export function WorkzoneStatusFilterBar({
             {checking
               ? "Verifying accounts with Workzone…"
               : formattedTime
-                ? `Last checked ${formattedTime}`
+                ? `Saved on server · Checked ${formattedTime}`
                 : "Automatic check ready"}
           </span>
         </div>
