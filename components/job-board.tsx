@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Building2,
   ChevronDown,
+  Layers,
   LayoutGrid,
   List,
   Search,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import type { CalibrationDomain } from "@/lib/calibration-catalog";
 import {
+  classifyOpportunity,
   extractEligibleCountry,
   extractLanguages,
   extractWorkType,
@@ -26,7 +28,7 @@ import { RoleRow, type ListedJob } from "./role-row";
 import styles from "./job-board.module.css";
 
 type SortMode = "featured" | "newest" | "rate";
-type AudienceMode = "roles" | "organizations";
+type AudienceMode = "roles" | "talent_pools" | "organizations";
 
 function maxRateScore(j: ListedJob): number {
   const usd = j.hourlyRateUsdMaxCents ?? j.hourlyRateUsdCents ?? 0;
@@ -73,14 +75,25 @@ export function JobBoard({
   const [hydrated, setHydrated] = useState(false);
   const scrollRestoredRef = useRef(false);
 
-  const { individualRoles, partnerOpportunities } = useMemo(() => {
+  const { individualRoles, talentPoolRoles, partnerOpportunities } = useMemo(() => {
     const individual: ListedJob[] = [];
+    const talentPools: ListedJob[] = [];
     const partners: ListedJob[] = [];
     for (const job of jobs) {
-      if (isSupplierOpportunity(job)) partners.push(job);
-      else individual.push(job);
+      if (isSupplierOpportunity(job)) {
+        partners.push(job);
+      } else {
+        individual.push(job);
+        if (classifyOpportunity(job).category === "talent_pool") {
+          talentPools.push(job);
+        }
+      }
     }
-    return { individualRoles: individual, partnerOpportunities: partners };
+    return {
+      individualRoles: individual,
+      talentPoolRoles: talentPools,
+      partnerOpportunities: partners,
+    };
   }, [jobs]);
 
   useEffect(() => {
@@ -99,6 +112,8 @@ export function JobBoard({
     const timer = window.setTimeout(() => {
       if (nextAudience === "organizations" && partnerOpportunities.length > 0) {
         setAudience("organizations");
+      } else if (nextAudience === "talent_pools" && talentPoolRoles.length > 0) {
+        setAudience("talent_pools");
       }
       if (nextQ) setQuery(nextQ);
       if (nextLang) setLanguage(nextLang);
@@ -120,13 +135,13 @@ export function JobBoard({
       setHydrated(true);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [partnerOpportunities.length]);
+  }, [partnerOpportunities.length, talentPoolRoles.length]);
 
   useEffect(() => {
     if (!hydrated) return;
     const params = new URLSearchParams(window.location.search);
     const entries: Array<[string, string]> = [
-      ["audience", audience === "organizations" ? "organizations" : ""],
+      ["audience", audience === "roles" ? "" : audience],
       ["q", query.trim()],
       ["language", language],
       ["country", country],
@@ -212,6 +227,8 @@ export function JobBoard({
       if (!detail) return;
       if (detail.audience === "organizations" && partnerOpportunities.length > 0) {
         setAudience("organizations");
+      } else if (detail.audience === "talent_pools" && talentPoolRoles.length > 0) {
+        setAudience("talent_pools");
       } else {
         setAudience("roles");
       }
@@ -224,10 +241,14 @@ export function JobBoard({
     }
     window.addEventListener("aces:filter-roles", onHeroFilter);
     return () => window.removeEventListener("aces:filter-roles", onHeroFilter);
-  }, [partnerOpportunities.length]);
+  }, [partnerOpportunities.length, talentPoolRoles.length]);
 
   const audienceJobs =
-    audience === "organizations" ? partnerOpportunities : individualRoles;
+    audience === "organizations"
+      ? partnerOpportunities
+      : audience === "talent_pools"
+        ? talentPoolRoles
+        : individualRoles;
 
   const hasHourlyRates = useMemo(
     () => audienceJobs.some((j) => formatCompensationSummary(j).hasHourlyRate),
@@ -377,7 +398,11 @@ export function JobBoard({
     <div className={styles.board} data-theme={theme}>
       <div className={styles.title}>
         <Heading id="open-roles">
-          {audience === "organizations" ? "For organizations" : "Open roles"}
+          {audience === "organizations"
+            ? "For organizations"
+            : audience === "talent_pools"
+              ? "Expert & project talent pools"
+              : "Open roles"}
         </Heading>
         <span className={styles.count} role="status" aria-atomic="true">
           {filtered.length}
@@ -415,7 +440,7 @@ export function JobBoard({
         )}
       </div>
 
-      {partnerOpportunities.length > 0 && (
+      {(talentPoolRoles.length > 0 || partnerOpportunities.length > 0) && (
         <div
           className={styles.audienceBar}
           role="tablist"
@@ -433,19 +458,36 @@ export function JobBoard({
           >
             Open roles ({individualRoles.length})
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={audience === "organizations"}
-            className={styles.audienceTab}
-            onClick={() => {
-              setAudience("organizations");
-              setExpanded(false);
-            }}
-          >
-            <Building2 size={15} aria-hidden="true" /> For organizations (
-            {partnerOpportunities.length})
-          </button>
+          {talentPoolRoles.length > 0 && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={audience === "talent_pools"}
+              className={styles.audienceTab}
+              onClick={() => {
+                setAudience("talent_pools");
+                setExpanded(false);
+              }}
+            >
+              <Layers size={15} aria-hidden="true" /> Talent pools (
+              {talentPoolRoles.length})
+            </button>
+          )}
+          {partnerOpportunities.length > 0 && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={audience === "organizations"}
+              className={styles.audienceTab}
+              onClick={() => {
+                setAudience("organizations");
+                setExpanded(false);
+              }}
+            >
+              <Building2 size={15} aria-hidden="true" /> For organizations (
+              {partnerOpportunities.length})
+            </button>
+          )}
         </div>
       )}
 
@@ -671,7 +713,9 @@ export function JobBoard({
               ? "No roles match your current search and filters. Try removing a filter or using a broader keyword."
               : audience === "organizations"
                 ? "There are no supplier or licensing inquiries open right now."
-                : "There are no open roles right now."}
+                : audience === "talent_pools"
+                  ? "There are no project talent pools open right now."
+                  : "There are no open roles right now."}
           </p>
           <div className="flex flex-wrap justify-center gap-3 mt-2">
             {hasFilters ? (
@@ -679,7 +723,8 @@ export function JobBoard({
                 Clear all filters
               </button>
             ) : null}
-            {audience === "organizations" && individualRoles.length > 0 ? (
+            {(audience === "organizations" || audience === "talent_pools") &&
+            individualRoles.length > 0 ? (
               <button
                 type="button"
                 className="text-link"

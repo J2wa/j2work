@@ -7720,3 +7720,157 @@ header.site-header .signout.signout-compact:hover:not(:disabled) {
     position: static;
   }
 }
+
+/* ---------- Expert Project Talent Pools (/talent-pool) ---------- */
+
+.expert-pool-section {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.expert-pool-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 18px;
+}
+
+.expert-pool-head h2 {
+  font-size: clamp(22px, 2.2vw, 26px);
+  line-height: 1.18;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  margin: 0;
+}
+
+.expert-pool-head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14.5px;
+  max-width: 60ch;
+}
+
+.expert-pool-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.expert-pool-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color var(--t-fast),
+    background-color var(--t-fast),
+    box-shadow var(--t-fast);
+}
+
+.expert-pool-card:hover,
+.expert-pool-card:focus-within {
+  border-color: var(--primary);
+  background: var(--surface-hover, var(--paper));
+  box-shadow: var(--shadow-sm);
+}
+
+.expert-pool-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.expert-pool-gate {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--primary-border);
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.expert-pool-gate[data-gate="proof"] {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+  color: var(--warning);
+}
+
+.expert-pool-gate[data-gate="skill"] {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success);
+}
+
+.expert-pool-card h3 {
+  margin: 4px 0 0;
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.expert-pool-card h3 a {
+  color: inherit;
+}
+
+.expert-pool-card h3 a:hover {
+  color: var(--primary-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.expert-pool-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.expert-pool-summary {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.expert-pool-foot {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+@media (max-width: 960px) {
+  .expert-pool-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .expert-pool-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+

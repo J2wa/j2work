@@ -7,8 +7,11 @@ import {
   Database,
   Languages,
   MapPin,
+  Scale,
+  ScanEye,
   ScanLine,
   ShieldCheck,
+  Stethoscope,
   Video,
   Zap,
 } from "lucide-react";
@@ -34,6 +37,9 @@ export type ListedJob = Omit<Job, "description" | "requirements" | "isActive">;
 
 function DepartmentIcon({ department }: { department: string }) {
   const props = { size: 20, "aria-hidden": true };
+  if (/medical|clinical|health/i.test(department)) return <Stethoscope {...props} />;
+  if (/legal|compliance|\blaw\b/i.test(department)) return <Scale {...props} />;
+  if (/vlm|multimodal|vision/i.test(department)) return <ScanEye {...props} />;
   if (/quality|\bqa\b/i.test(department)) return <ShieldCheck {...props} />;
   if (/speech|audio|voice/i.test(department)) return <AudioLines {...props} />;
   if (/language|linguist/i.test(department)) return <Languages {...props} />;

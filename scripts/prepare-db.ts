@@ -28,6 +28,9 @@ if (process.env.TURSO_DATABASE_URL) {
   await db().$client.execute("SELECT c.revision, e.required, a.double_review, r.result, v.expires FROM linguist_cards c, linguist_exams e, linguist_attempts a, linguist_reviews r, linguist_audio v LIMIT 0");
   await db().$client.execute("SELECT p.status, f.mime_type FROM domain_expert_proofs p, domain_expert_proof_files f LIMIT 0");
   console.log("Database migrations applied. Careers migrations 0014, 0016, 0017, 0018, 0019 and 0020 verified.");
+  const { ensureExpertTalentPoolProjects } = await import("../lib/expert-talent-pool-projects");
+  const seeded = await ensureExpertTalentPoolProjects(db());
+  console.log(`Expert talent pool projects verified (${seeded.inserted} created, ${seeded.total} configured).`);
   if (process.env.VERCEL_ENV === "production" && process.env.P5_WORKFORCE_ENABLED === "1") {
     // Verify the directory migration without logging individual applicant information.
     const result = await db().$client.execute(
