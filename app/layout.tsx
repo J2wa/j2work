@@ -31,7 +31,7 @@ const monoFont = JetBrains_Mono({
   adjustFontFallback: false,
 });
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("aces-theme");var m=t==="light"?"light":"dark";document.documentElement.dataset.theme=m;document.documentElement.style.colorScheme=m;}catch(e){document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark";}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("aces-theme");var m=t==="dark"?"dark":"light";document.documentElement.dataset.theme=m;document.documentElement.style.colorScheme=m;}catch(e){document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light";}})();`;
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://careers.acesintelligence.xyz"),
@@ -73,7 +73,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-theme="dark"
+      data-theme="light"
       suppressHydrationWarning
       className={`${interFont.variable} ${jakartaFont.variable} ${monoFont.variable}`}
     >

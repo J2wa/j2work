@@ -98,7 +98,7 @@ export function PublicHeader({
 
 export function Footer() {
   return (
-    <footer className="site-footer">
+    <footer id="careers-apps" className="site-footer">
       <div className="shell">
         <div className="footer-top">
           <div className="footer-brand-col">

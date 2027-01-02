@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { HomeSectionLink } from "./home-section-link";
 import { SignOutButton } from "./sign-out-button";
 import Link from "next/link";
@@ -11,6 +12,7 @@ export function PublicNavigation({
 }: {
   accountRole?: string | null;
 }) {
+  const home = usePathname() === "/";
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const nav = useRef<HTMLElement>(null);
@@ -71,6 +73,12 @@ export function PublicNavigation({
             <Link className="company-link" href="/careers/applications">
               My applications
             </Link>
+            <a className="company-link" href="/careers/languages">
+              Languages
+            </a>
+            <a className="company-link" href="/careers/verification">
+              Verification
+            </a>
             <Link className="company-link" href="/calibration">
               Assessments
             </Link>
@@ -81,12 +89,12 @@ export function PublicNavigation({
           </>
         ) : (
           <>
-            <Link className="company-link" href="/talent-pool">
-              Talent pool
-            </Link>
             <HomeSectionLink className="company-link" section="how-to-apply">
               How to apply
             </HomeSectionLink>
+            <Link className="company-link" href="/talent-pool">
+              Talent pool
+            </Link>
             <Link className="text-link" href="/login">
               Sign in
             </Link>
@@ -94,6 +102,11 @@ export function PublicNavigation({
               Create profile
             </Link>
           </>
+        )}
+        {home && (
+          <a className="company-link apps-shortcut" href="#careers-apps">
+            ACES apps
+          </a>
         )}
       </nav>
     </>

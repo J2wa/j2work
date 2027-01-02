@@ -39,8 +39,8 @@ export function JobHeaderImage({
   const isLoaded = currentState === "loaded";
 
   // Hosted images render directly; do not reserve an empty gray frame while loading or after failure.
-  // eslint-disable-next-line @next/next/no-img-element
   const imgEl = (
+    // eslint-disable-next-line @next/next/no-img-element
     <img
       ref={imgRef}
       src={url}

@@ -2,6 +2,7 @@ import { verificationBlock } from "@/lib/verification/application";
 import { requiredVariety, verificationPath } from "@/lib/verification/projects";
 import { withReturnPath } from "@/lib/return-path";
 import { requirement } from "@/lib/linguists/store";
+import { applicationMinutes, locations } from "@/lib/role-discovery";
 import { expired } from "@/lib/intake";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -49,11 +50,6 @@ function mapEmploymentType(workSetting: string): string {
   return "CONTRACTOR";
 }
 
-function isNonCountryLocation(loc: string | null | undefined): boolean {
-  if (!loc || !loc.trim()) return true;
-  return /^(global|worldwide|remote|anywhere)$/i.test(loc.trim());
-}
-
 function isPhilippineLocation(loc: string | null | undefined): boolean {
   if (!loc || !loc.trim()) return true;
   return /(philippines|manila|quezon|cebu|davao|makati|taguig|pasig|\bqc\b|\bph\b)/i.test(
@@ -70,7 +66,8 @@ export async function generateMetadata({
   const job = await db().query.jobs.findFirst({
     where: and(eq(jobs.id, id), eq(jobs.isActive, true)),
   });
-  if (!job) return { title: "Role not found — ACES Careers" };
+  if (!job || (job.intakeForm && expired(job.intakeForm)))
+    return { robots: { index: false }, title: "Role not found — ACES Careers" };
   const desc = (job.summary || job.description).slice(0, 158);
   return {
     title: job.title,
@@ -122,10 +119,21 @@ export default async function Page({
       : Promise.resolve({ rows: [] }),
   ]);
   if (!job) notFound();
-  const verification = application ? null : await verificationBlock(db(), job.id, applicant?.id);
-  const gate = applicant && !application ? (await db().all<{title:string;language:string}>(requirement(id,applicant.id)))[0] : null;
+  const closed = Boolean(job.intakeForm && expired(job.intakeForm));
+  const verification =
+    application || closed
+      ? null
+      : await verificationBlock(db(), job.id, applicant?.id);
+  const gate =
+    applicant && !application
+      ? (
+          await db().all<{ title: string; language: string }>(
+            requirement(id, applicant.id),
+          )
+        )[0]
+      : null;
 
-  const relatedRoles = await db().query.jobs.findMany({
+  const related = await db().query.jobs.findMany({
     columns: {
       id: true,
       title: true,
@@ -133,6 +141,7 @@ export default async function Page({
       location: true,
       remote: true,
       roleType: true,
+      intakeForm: true,
     },
     where: and(
       eq(jobs.isActive, true),
@@ -140,9 +149,11 @@ export default async function Page({
       ne(jobs.id, id),
     ),
     orderBy: [desc(jobs.isUrgent), desc(jobs.createdAt)],
-    limit: 3,
   });
 
+  const relatedRoles = related
+    .filter((j) => !j.intakeForm || !expired(j.intakeForm))
+    .slice(0, 3);
   const opportunity = classifyOpportunity(job);
   const roleType = extractWorkType(job);
   const workSetting = formatRoleLabel(job.workSetting);
@@ -224,8 +235,46 @@ export default async function Page({
       ? "PHP"
       : null;
   const minCents = job.hourlyRateUsdCents ?? job.hourlyRatePhpCents ?? null;
-  const maxCents = job.hourlyRateUsdMaxCents ?? job.hourlyRatePhpMaxCents ?? null;
+  const maxCents =
+    job.hourlyRateUsdMaxCents ?? job.hourlyRatePhpMaxCents ?? null;
 
+  const countries = new Set<string>();
+  const listedLocations = locations(job);
+  const regions = new Intl.DisplayNames(["en"], {
+    type: "region",
+    fallback: "none",
+  });
+  for (const code of [
+    "PH",
+    "US",
+    "CA",
+    "GB",
+    "AU",
+    "SG",
+    "ZA",
+    "MY",
+    "FR",
+    "ES",
+    "DE",
+    "IT",
+    "CN",
+    "TW",
+    "JP",
+    "KR",
+    "IN",
+    "ID",
+    "TH",
+    "VN",
+    "BR",
+    "MX",
+    "NZ",
+    "AE",
+    "PT",
+    "NL",
+  ]) {
+    const name = regions.of(code);
+    if (name && listedLocations.includes(name)) countries.add(name);
+  }
   const jobPostingJsonLd: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "JobPosting",
@@ -237,13 +286,11 @@ export default async function Page({
     title: job.title,
     description: `${job.description}\n\nRequirements:\n${job.requirements}`,
     datePosted: job.createdAt.toISOString().slice(0, 10),
-    validThrough:
-      job.intakeForm?.deadline ||
-      new Date(job.createdAt.getTime() + 90 * 86400 * 1000)
-        .toISOString()
-        .slice(0, 10),
+    ...(job.intakeForm?.deadline
+      ? { validThrough: job.intakeForm.deadline + "T23:59:59+08:00" }
+      : {}),
     employmentType: mapEmploymentType(job.workSetting),
-    directApply: !requiredVariety(job.id),
+    directApply: !requiredVariety(job.id) && !assessmentTrack && !gate,
     hiringOrganization: {
       "@type": "Organization",
       name: "ACES Intelligence",
@@ -253,12 +300,12 @@ export default async function Page({
     ...(job.remote
       ? {
           jobLocationType: "TELECOMMUTE",
-          ...(!isNonCountryLocation(job.location)
+          ...(countries.size
             ? {
-                applicantLocationRequirements: {
-                  "@type": "Country",
-                  name: job.location,
-                },
+                applicantLocationRequirements: Array.from(
+                  countries,
+                  (name) => ({ "@type": "Country", name }),
+                ),
               }
             : {}),
         }
@@ -293,12 +340,16 @@ export default async function Page({
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jobPostingJsonLd).replace(/</g, "\\u003c"),
-        }}
-      />
+      {!closed &&
+        !opportunity.isSupplier &&
+        opportunity.category !== "talent_pool" && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(jobPostingJsonLd).replace(/</g, "\\u003c"),
+            }}
+          />
+        )}
       <RoleViewTracker
         jobId={job.id}
         flowType={job.intakeForm ? "project" : "standard"}
@@ -306,11 +357,19 @@ export default async function Page({
       <div className="role-breadcrumb-row">
         <nav className="role-breadcrumb" aria-label="Breadcrumb">
           <BackToRolesLink />
-          <ChevronRight size={14} className="role-breadcrumb-sep" aria-hidden="true" />
+          <ChevronRight
+            size={14}
+            className="role-breadcrumb-sep"
+            aria-hidden="true"
+          />
           <span className="role-breadcrumb-dept">
             {formatRoleLabel(job.department)}
           </span>
-          <ChevronRight size={14} className="role-breadcrumb-sep" aria-hidden="true" />
+          <ChevronRight
+            size={14}
+            className="role-breadcrumb-sep"
+            aria-hidden="true"
+          />
           <span className="role-breadcrumb-current" aria-current="page">
             {job.title}
           </span>
@@ -345,9 +404,7 @@ export default async function Page({
             {languageSummary && (
               <span
                 className="role-meta-pill"
-                title={
-                  languages.length > 6 ? languages.join(", ") : undefined
-                }
+                title={languages.length > 6 ? languages.join(", ") : undefined}
               >
                 <Languages size={14} aria-hidden="true" />
                 {languageSummary}
@@ -409,7 +466,10 @@ export default async function Page({
           <div className="role-copy">
             {descriptionSections.map((section, idx) => (
               <div key={`${section.heading ?? "intro"}-${idx}`}>
-                <h2>{section.heading ?? (idx === 0 ? "About the role" : "Details")}</h2>
+                <h2>
+                  {section.heading ??
+                    (idx === 0 ? "About the role" : "Details")}
+                </h2>
                 {section.paragraphs.map((p, pIdx) => (
                   <p key={pIdx} className="whitespace-pre-line mb-3">
                     {p}
@@ -481,10 +541,20 @@ export default async function Page({
                 <dd>{job.intakeForm?.deadline || "Open until filled"}</dd>
               </div>
             </dl>
+            {!closed && !existingReceipt && (
+              <p className="text-sm text-muted">
+                Allow about {applicationMinutes(job)} minutes for the form,
+                excluding document preparation and assessments.
+                {verification &&
+                  " Allow another 10–15 minutes for your CV and voice samples."}
+              </p>
+            )}
             <div className="role-spec-gate">
               <span className="text-muted font-medium">Readiness</span>
               {existingReceipt ? (
                 <span className="status-badge shortlisted">Applied</span>
+              ) : closed ? (
+                <span>Closed</span>
               ) : verification ? (
                 <span className="status-badge attempt-needs_review">
                   Voice verification required
@@ -515,106 +585,141 @@ export default async function Page({
             </div>
           </section>
 
-        {existingReceipt ? (
-          <aside id="apply-panel" className="apply-panel">
-            <ApplicationReceipt
+          {existingReceipt ? (
+            <aside id="apply-panel" className="apply-panel">
+              <ApplicationReceipt
+                title={job.title}
+                isSupplier={opportunity.isSupplier}
+                alreadySubmitted
+                receipt={existingReceipt}
+              />
+            </aside>
+          ) : closed ? (
+            <aside id="apply-panel" className="apply-panel">
+              <h2>Applications closed</h2>
+              <Link className="text-link" href="/careers">
+                Explore other roles →
+              </Link>
+            </aside>
+          ) : verification ? (
+            <aside id="apply-panel" className="apply-panel scroll-mt-24">
+              <h2>Verification required</h2>
+              <p>{verification.message}</p>
+              <p className="text-sm text-muted">
+                Include your education history, spoken introduction and four
+                readings. Identity and residence documents are optional. Some
+                trial tasks may take place on site.{" "}
+                <Link className="text-link" href="/privacy">
+                  How your files are used
+                </Link>
+              </p>
+              <a
+                className="button"
+                data-final-submit="true"
+                href={
+                  applicant
+                    ? verificationPath(job.id)
+                    : withReturnPath("/login", verificationPath(job.id))
+                }
+              >
+                {verification.action}
+              </a>
+            </aside>
+          ) : gate ? (
+            <aside id="apply-panel" className="apply-panel">
+              <h2>Language assessment required</h2>
+              <p>
+                {gate.title} · {gate.language}
+              </p>
+              <a className="button" href="/careers/languages?tab=assess">
+                Open assessments
+              </a>
+            </aside>
+          ) : job.intakeForm ? (
+            <aside
+              id="apply-panel"
+              className={
+                requiredVariety(job.id)
+                  ? "apply-panel ac-intake scroll-mt-24"
+                  : "apply-panel ac-intake"
+              }
+            >
+              <h2>
+                {opportunity.isSupplier
+                  ? "Before you inquire"
+                  : "Before you apply"}
+              </h2>
+              {requiredVariety(job.id) && (
+                <p>Verification approved for {requiredVariety(job.id)}.</p>
+              )}
+              <PreparationChecklist items={checklist} />
+              {expired(job.intakeForm) ? (
+                <p>Applications closed</p>
+              ) : (
+                <div className="apply-action" data-final-submit="true">
+                  <ApplyButton
+                    adaptive
+                    isSupplier={opportunity.isSupplier}
+                    jobId={id}
+                    title={job.title}
+                    signedIn={Boolean(applicant)}
+                    applied={false}
+                    resumeRequired={job.intakeForm.resume === "required"}
+                    resumeReady={Boolean(applicant?.resumeUrl)}
+                    resumeName={applicant?.resumeName || "Your saved résumé"}
+                    userId={applicant?.id ?? null}
+                    intakeVersion={intakeVersion}
+                    cardRevision={cardRevision}
+                    assessmentTrack={assessmentTrack}
+                    assessmentPassed={assessmentPassed}
+                    surface="detail"
+                  />
+                </div>
+              )}
+            </aside>
+          ) : applicant?.resumeUrl ? (
+            <ApplyForm
+              jobId={id}
               title={job.title}
               isSupplier={opportunity.isSupplier}
-              alreadySubmitted
-              receipt={existingReceipt}
+              applied={false}
+              resumeName={applicant.resumeName || "Your saved résumé"}
+              materialConditions={materialConditions}
             />
-          </aside>
-        ) : verification ? (
-          <aside id="apply-panel" className="apply-panel scroll-mt-24">
-            <h2>Verification required</h2>
-            <p>{verification.message}</p>
-            <p className="text-sm text-muted">
-              Include your education history, spoken introduction and four readings.
-              Identity and residence documents are optional.
-            </p>
-            <a className="button" data-final-submit="true"
-              href={applicant ? verificationPath(job.id) : withReturnPath("/login", verificationPath(job.id))}>
-              {verification.action}
-            </a>
-          </aside>
-        ) : gate ? (
-          <aside id="apply-panel" className="apply-panel">
-            <h2>Language assessment required</h2>
-            <p>{gate.title} · {gate.language}</p>
-            <a className="button" href="/careers/languages?tab=assess">Open assessments</a>
-          </aside>
-        ) : job.intakeForm ? (
-          <aside id="apply-panel" className={requiredVariety(job.id) ? "apply-panel ac-intake scroll-mt-24" : "apply-panel ac-intake"}>
-            <h2>
-              {opportunity.isSupplier ? "Before you inquire" : "Before you apply"}
-            </h2>
-            {requiredVariety(job.id) && <p>Verification approved for {requiredVariety(job.id)}.</p>}
-            <PreparationChecklist items={checklist} />
-            {expired(job.intakeForm) ? (
-              <p>Applications closed</p>
-            ) : (
+          ) : (
+            <aside id="apply-panel" className="apply-panel apply-panel-guest">
+              <h2>
+                {opportunity.isSupplier
+                  ? "Send an inquiry"
+                  : "Apply for this role"}
+              </h2>
+              <p>
+                {applicant
+                  ? "Add your résumé to review and submit your application."
+                  : opportunity.isSupplier
+                    ? "Sign in or create an account to send a partner inquiry."
+                    : "Sign in or create a profile to apply."}
+              </p>
+              <PreparationChecklist items={checklist} />
               <div className="apply-action" data-final-submit="true">
                 <ApplyButton
-                  adaptive
                   isSupplier={opportunity.isSupplier}
                   jobId={id}
                   title={job.title}
-                  signedIn={Boolean(applicant)}
                   applied={false}
-                  resumeRequired={job.intakeForm.resume === "required"}
-                  resumeReady={Boolean(applicant?.resumeUrl)}
-                  resumeName={applicant?.resumeName || "Your saved résumé"}
+                  signedIn={Boolean(applicant)}
+                  resumeRequired
+                  resumeReady={false}
                   userId={applicant?.id ?? null}
-                  intakeVersion={intakeVersion}
-                  cardRevision={cardRevision}
-                  assessmentTrack={assessmentTrack}
-                  assessmentPassed={assessmentPassed}
                   surface="detail"
                 />
               </div>
-            )}
-          </aside>
-        ) : applicant?.resumeUrl ? (
-          <ApplyForm
-            jobId={id}
-            title={job.title}
-            isSupplier={opportunity.isSupplier}
-            applied={false}
-            resumeName={applicant.resumeName || "Your saved résumé"}
-            materialConditions={materialConditions}
-          />
-        ) : (
-          <aside id="apply-panel" className="apply-panel apply-panel-guest">
-            <h2>
-              {opportunity.isSupplier ? "Send an inquiry" : "Apply for this role"}
-            </h2>
-            <p>
-              {applicant
-                ? "Add your résumé to review and submit your application."
-                : opportunity.isSupplier
-                  ? "Sign in or create an account to send a partner inquiry."
-                  : "Sign in or create a profile to apply."}
-            </p>
-            <PreparationChecklist items={checklist} />
-            <div className="apply-action" data-final-submit="true">
-              <ApplyButton
-                isSupplier={opportunity.isSupplier}
-                jobId={id}
-                title={job.title}
-                applied={false}
-                signedIn={Boolean(applicant)}
-                resumeRequired
-                resumeReady={false}
-                userId={applicant?.id ?? null}
-                surface="detail"
-              />
-            </div>
-          </aside>
-        )}
+            </aside>
+          )}
         </div>
       </div>
 
-      {!existingReceipt && (
+      {!existingReceipt && !closed && (
         <MobileStickyAction label={stickyLabel} targetId="apply-panel" />
       )}
 

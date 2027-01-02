@@ -34,3 +34,10 @@ export function trackCareersEvent(
     // Non-blocking best-effort telemetry.
   }
 }
+
+export function trackDiscovery(metric:"search"|"empty_search"|"shortcut"|"first_open",elapsed?:number){
+  try{
+    void fetch("/api/analytics",{method:"POST",headers:{"Content-Type":"application/json"},referrerPolicy:"no-referrer",keepalive:true,
+      body:JSON.stringify({metric,device:detectDeviceClass(),elapsed})}).catch(()=>{});
+  }catch{ /* Analytics should never delay a role link. */ }
+}

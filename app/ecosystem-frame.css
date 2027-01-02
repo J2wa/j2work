@@ -229,3 +229,21 @@
 @media (max-width: 365px) {
   .aces-eco-bar__inner { padding-inline: 12px; }
 }
+
+/* The careers homepage keeps the ecosystem links in the footer. */
+body:has(main[data-careers-home]) > .aces-eco-bar {display:none}
+body:has(main[data-careers-home]) .site-header .button.small {background:#124bda;border-radius:10px;color:#fff}
+body:has(main[data-careers-home]) .site-header .company-link:first-child {color:var(--primary-ink);font-weight:700;text-decoration:underline;text-underline-offset:9px}
+body:has(main[data-careers-home]) .site-header .theme-toggle {min-height:44px;min-width:44px}
+body:has(main[data-careers-home]) .site-header .theme-toggle-label {display:none}
+@media(min-width:961px){.site-header .public-nav .apps-shortcut {display:none}}
+@media(max-width:1180px){
+ .site-header:has(.signout) .nav-toggle{display:inline-flex;align-items:center}
+ .site-header:has(.signout) .site-nav{display:none;position:absolute;inset:100% 12px auto;flex-direction:column;align-items:stretch;background:var(--paper);padding:12px;box-shadow:0 12px 20px #09173620;border:1px solid var(--line);border-radius:14px;max-height:calc(100dvh - 130px);overflow-y:auto}
+ .site-header:has(.signout) .site-nav.is-open{display:flex}
+}
+@media(max-width:480px){
+ body:has(main[data-careers-home]) .site-header .header-row {padding-inline:14px;gap:4px}
+ body:has(main[data-careers-home]) .site-header .nav-toggle {padding-inline:10px}
+ body:has(main[data-careers-home]) .header-actions-group {gap:5px}
+}

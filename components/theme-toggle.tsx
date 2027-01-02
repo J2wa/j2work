@@ -10,12 +10,12 @@ const STORAGE_KEY = "aces-theme";
 const THEME_EVENT = "aces:theme-change";
 
 function readDocumentTheme(): AcesTheme {
-  if (typeof document === "undefined") return "dark";
+  if (typeof document === "undefined") return "light";
   return document.documentElement.dataset.theme === "light" ? "light" : "dark";
 }
 
 function getServerTheme(): AcesTheme {
-  return "dark";
+  return "light";
 }
 
 function subscribeTheme(onChange: () => void) {
@@ -25,7 +25,7 @@ function subscribeTheme(onChange: () => void) {
 
   function onStorage(event: StorageEvent) {
     if (event.key === STORAGE_KEY) {
-      const next: AcesTheme = event.newValue === "light" ? "light" : "dark";
+      const next: AcesTheme = event.newValue === "dark" ? "dark" : "light";
       document.documentElement.dataset.theme = next;
       document.documentElement.style.colorScheme = next;
       onChange();

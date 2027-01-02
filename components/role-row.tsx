@@ -1,6 +1,11 @@
 import Link from "next/link";
 import {
-  ArrowUpRight,
+  ArrowRight,
+  Bookmark,
+  Headphones,
+  Laptop,
+  Film,
+  Clock,
   AudioLines,
   BriefcaseBusiness,
   CodeXml,
@@ -18,24 +23,26 @@ import {
   classifyOpportunity,
   extractMaterialConditions,
   extractWorkType,
-  formatCleanLocation,
   formatCompensationSummary,
   formatLanguagesSummary,
-  oneSentenceSummary,
 } from "@/lib/role-metadata";
 import { isDomainProofRequired } from "@/lib/assessment-gates";
 import { requiredVariety } from "@/lib/verification/projects";
 import { ApplyButton } from "./apply-button";
-import { RoleHourlyRates } from "./hourly-rates";
+import { locations, roleTime } from "@/lib/role-discovery";
 import { JobHeaderImage } from "./job-header-image";
 import styles from "./job-board.module.css";
 
 export type ListedJob = Omit<Job, "description" | "requirements" | "isActive">;
 
 function DepartmentIcon({ department }: { department: string }) {
-  const props = { size: 20, "aria-hidden": true };
-  if (/quality|\bqa\b/i.test(department)) return <ShieldCheck {...props} />;
+  const props = { size: 32, "aria-hidden": true };
+  if (/english audio evaluator|music/i.test(department))
+    return <Headphones {...props} />;
+  if (/video|image|visual/i.test(department)) return <Film {...props} />;
   if (/speech|audio|voice/i.test(department)) return <AudioLines {...props} />;
+  if (/quality|\bqa\b/i.test(department)) return <ShieldCheck {...props} />;
+
   if (/language|linguist/i.test(department)) return <Languages {...props} />;
   if (/video|media/i.test(department)) return <Video {...props} />;
   if (/engineer|software/i.test(department)) return <CodeXml {...props} />;
@@ -57,6 +64,9 @@ export function RoleRow({
   cardRevision = "",
   showThumbnail = false,
   onOpenRole,
+  saved,
+  onSave,
+  related,
 }: {
   job: ListedJob;
   heading: "h2" | "h3";
@@ -70,16 +80,21 @@ export function RoleRow({
   cardRevision?: string;
   showThumbnail?: boolean;
   onOpenRole?: () => void;
+  saved: boolean;
+  onSave: () => void;
+  related?: React.ReactNode;
 }) {
   const href = `/careers/jobs/${job.id}`;
   const opportunity = classifyOpportunity(job);
   const languageSummary = formatLanguagesSummary(job, 4);
-  const cleanLocation = formatCleanLocation(
-    job.eligibleCountry?.trim() || job.location,
-    job.remote,
-  );
+  const cleanLocation = locations(job).join(", ");
+  const hours = roleTime(job);
+  const tone = /english audio evaluator|music/i.test(job.title)
+    ? "purple"
+    : /video|image|visual/i.test(job.title)
+      ? "green"
+      : "blue";
   const workType = extractWorkType(job);
-  const summarySentence = oneSentenceSummary(job.summary);
   const compensation = formatCompensationSummary(job);
   const materialConditions = extractMaterialConditions(job);
   const adaptive = Boolean(job.intakeForm);
@@ -106,24 +121,50 @@ export function RoleRow({
           frameClassName={styles.thumb}
         />
       ) : null}
+      <span className={styles.icon} data-tone={tone}>
+        <DepartmentIcon department={job.title + " " + job.department} />
+      </span>
       <div className={styles.details}>
-        <div className={styles.department}>
-          <span className={styles.icon}>
-            <DepartmentIcon department={job.department} />
+        <Heading>
+          <Link id={"role-" + job.id} href={href} onClick={onOpenRole}>
+            {job.title}
+          </Link>
+        </Heading>
+        <div className={styles.meta}>
+          {cleanLocation && (
+            <span>
+              <MapPin size={16} aria-hidden="true" />
+              {cleanLocation}
+            </span>
+          )}
+          <span>
+            <Laptop size={16} aria-hidden="true" />
+            {job.remote ? "Remote" : "On site"}
           </span>
-          <span
-            className={styles.opportunityBadge}
-            data-category={opportunity.category}
-          >
-            {opportunity.label}
-          </span>
+          {hours && (
+            <span>
+              <Clock size={15} aria-hidden="true" />
+              {hours}
+            </span>
+          )}
+          {languageSummary && !requiredVariety(job.id) && (
+            <span>
+              <Languages size={16} aria-hidden="true" />
+              {languageSummary}
+            </span>
+          )}
+          {showThumbnail && <span>{workType}</span>}
+          {opportunity.category !== "open_role" &&
+            opportunity.category !== "hiring_now" && (
+              <span className={styles.gateBadge}>{opportunity.label}</span>
+            )}
           {assessmentTrack && isDomainProofRequired(assessmentTrack) ? (
             <span className={styles.gateBadge} data-gate="proof">
               Domain proof · 24–48h
             </span>
           ) : assessmentTrack ? (
             <span className={styles.gateBadge} data-gate="skill">
-              Instant skill track
+              Skills assessment
             </span>
           ) : requiredVariety(job.id) && !applied ? (
             <span className={styles.gateBadge} data-gate="voice">
@@ -136,34 +177,46 @@ export function RoleRow({
             </span>
           )}
         </div>
-        <Heading>
-          <Link href={href} onClick={onOpenRole}>
-            {job.title}
-          </Link>
-        </Heading>
-        <div className="job-meta">
-          <span>
-            <MapPin size={15} aria-hidden="true" />
-            {cleanLocation}
-          </span>
-          {languageSummary && (
-            <span>
-              <Languages size={15} aria-hidden="true" />
-              {languageSummary}
-            </span>
-          )}
-          {workType && workType.toLowerCase() !== opportunity.label.toLowerCase() && (
-            <span>
-              <BriefcaseBusiness size={15} aria-hidden="true" />
-              {workType}
-            </span>
+        <div className={styles.pay}>
+          {compensation.primary ? (
+            <strong>{paySummary}</strong>
+          ) : compensation.basis === "pending" &&
+            !opportunity.isSupplier &&
+            /^(?:Project terms|Payment terms|Contributor rates and acceptance terms) (?:are|will be) shared before you accept an assignment\.$/.test(
+              paySummary ?? "",
+            ) ? (
+            "Rate shared before you accept"
+          ) : (
+            paySummary
           )}
         </div>
-        {summarySentence && <p className="role-summary">{summarySentence}</p>}
+        {showThumbnail && <p>{job.summary}</p>}
+        {related}
       </div>
-      <div className={styles.actions}>
-        <RoleHourlyRates job={job} />
-        <div className={styles.actionButtons}>
+      <button
+        type="button"
+        className={styles.bookmark}
+        aria-pressed={saved}
+        onClick={onSave}
+        aria-label={`Save ${job.title}`}
+        title={saved ? "Remove saved role" : "Save role in this browser"}
+      >
+        <Bookmark
+          size={21}
+          fill={saved ? "currentColor" : "none"}
+          aria-hidden="true"
+        />
+      </button>
+      <div className={styles.actionButtons}>
+        <Link
+          className={styles.viewRole}
+          href={href}
+          onClick={onOpenRole}
+          aria-label={`View role for ${job.title}`}
+        >
+          View role <ArrowRight size={18} aria-hidden="true" />
+        </Link>
+        {(signedIn || applied || showThumbnail || opportunity.isSupplier) && (
           <ApplyButton
             adaptive={adaptive}
             isSupplier={opportunity.isSupplier}
@@ -185,15 +238,7 @@ export function RoleRow({
             materialConditions={materialConditions}
             surface="card"
           />
-          <Link
-            className="text-link"
-            href={href}
-            onClick={onOpenRole}
-            aria-label={`View details for ${job.title}`}
-          >
-            View details <ArrowUpRight size={16} aria-hidden="true" />
-          </Link>
-        </div>
+        )}
       </div>
     </li>
   );

@@ -1,8 +1,9 @@
 import { expired } from "@/lib/intake";
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { applications, calibrationAttempts, jobs } from "@/lib/db/schema";
+import { applications, jobs } from "@/lib/db/schema";
+import { talentCard, recommendations } from "@/lib/talent-card";
 import { JobBoard } from "./job-board";
 
 export async function OpenRoles({
@@ -15,7 +16,7 @@ export async function OpenRoles({
   const session = await getSession();
   const uid = session?.user.id;
   // Both views filter the full set of openings. Keep long descriptions on the detail page.
-  const [roles, submitted, passedRows, cardResult] = await Promise.all([
+  const [roles, submitted, card] = await Promise.all([
     db().query.jobs.findMany({
       columns: {
         id: true,
@@ -49,40 +50,27 @@ export async function OpenRoles({
           .from(applications)
           .where(eq(applications.applicantId, uid))
       : [],
-    uid
-      ? db()
-          .selectDistinct({ domain: calibrationAttempts.domain })
-          .from(calibrationAttempts)
-          .where(
-            and(
-              eq(calibrationAttempts.applicantId, uid),
-              eq(calibrationAttempts.status, "passed"),
-            ),
-          )
-      : [],
-    uid
-      ? db()
-          .$client.execute({
-            sql: "SELECT revision FROM talent_cards WHERE applicant = ?",
-            args: [uid],
-          })
-          .catch(() => ({ rows: [] }))
-      : Promise.resolve({ rows: [] }),
+    uid ? talentCard(uid).catch(() => null) : null,
   ]);
 
   const appliedByJobId = Object.fromEntries(
     submitted.map((a) => [a.jobId, a.id]),
   );
-  const cardRevision = String(cardResult.rows[0]?.revision ?? "");
+  const cardRevision = card?.revision ?? "";
+  const open = roles.filter((j) => !j.intakeForm || !expired(j.intakeForm));
+  const recommendedIds = card
+    ? recommendations(card, open, Object.keys(appliedByJobId)).map((r) => r.id)
+    : [];
 
   return (
     <JobBoard
       home={home}
       theme={theme}
-      jobs={roles.filter((j) => !j.intakeForm || !expired(j.intakeForm))}
+      jobs={open}
+      recommendedIds={recommendedIds}
       appliedIds={submitted.map((a) => a.jobId)}
       appliedByJobId={appliedByJobId}
-      passedDomains={passedRows.map((row) => row.domain)}
+      passedDomains={card?.passed ?? []}
       cardRevision={cardRevision}
       userId={uid ?? null}
       signedIn={Boolean(session)}

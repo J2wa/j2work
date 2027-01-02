@@ -330,6 +330,7 @@ function Editor({ c, close }: { c: Case; close: () => void }) {
         {part === "Recording" && (
           <section className={s.box}>
             <h2>Voice sample</h2>
+            <p>Only submit recordings you are comfortable sharing with reviewers. Client access requires separate permission. <a href="/privacy" target="_blank" rel="noopener">File retention and withdrawal</a></p>
             <p>
               Use a quiet space. Your microphone test stays on this device.
               Select “Use this recording” for each sample you want to save.
@@ -725,6 +726,7 @@ export function Applicant({
           {t && !approved && !pending && !draft && (
             <section className={s.box}>
               <h2 id="start-assessment">Start an assessment</h2>
+              <p>Allow about {t.spec.count>6?"15–20":"10–15"} minutes with your materials ready. Need an accommodation? <a href="mailto:careers@acesintelligence.xyz">Contact recruitment</a>.</p>
               <label>
                 Assessment
                 <select

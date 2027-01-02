@@ -79,6 +79,8 @@ export default async function Page() {
             . Information is retained for recruitment and account
             administration; contact us to discuss removal.
           </p>
+          <h2>Saved roles and job discovery</h2>
+          <p>Bookmarks and optional new-match alerts are saved in this browser. Remove bookmarks, turn alerts off or clear browser storage to remove them. Email matching uses your separate talent-pool preference. We measure aggregate searches, empty results, skill shortcut use and time to first role by device category. These counters do not store search terms or applicant IDs.</p>
           <h2>Essential cookies</h2>
           <p>
             We use essential authentication cookies to keep you signed in. This

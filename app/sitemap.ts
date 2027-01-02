@@ -1,3 +1,4 @@
+import { expired } from "@/lib/intake";
 import type { MetadataRoute } from "next";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -9,7 +10,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = "https://careers.acesintelligence.xyz";
   const openings = process.env.TURSO_DATABASE_URL
     ? await db()
-        .select({ id: jobs.id })
+        .select({ id: jobs.id, intake: jobs.intakeForm })
         .from(jobs)
         .where(eq(jobs.isActive, true))
         .orderBy(jobs.id)
@@ -31,8 +32,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly",
       priority: 0.4,
     },
-    ...openings.map(({ id }) => ({
-      url: `${base}/careers/jobs/${encodeURIComponent(id)}`,
-    })),
+    ...openings
+      .filter((j) => !j.intake || !expired(j.intake))
+      .map(({ id }) => ({
+        url: `${base}/careers/jobs/${encodeURIComponent(id)}`,
+      })),
   ];
 }

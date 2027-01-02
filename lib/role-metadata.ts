@@ -457,6 +457,7 @@ export function formatLanguagesSummary(
 
 function cleanCountryCandidate(raw: string): string {
   let cleaned = raw
+    .replace(/\bhome\s+with\s+equipment\s+coordination\b/gi,"")
     .replace(/\(\s*remote\s*\)/gi, "")
     .replace(/\bremote\b/gi, "")
     .replace(LANGUAGE_WORDS_PATTERN, "")
@@ -483,14 +484,16 @@ function cleanCountryCandidate(raw: string): string {
       .trim();
   }
 
-  return cleaned;
+  // A language variety is not a country of residence.
+  if (/^(?:american|south african|australian|canadian|british)$/i.test(cleaned) && /english/i.test(raw)) return "";
+  return /^(ph|philippines)$/i.test(cleaned) ? "Philippines" : cleaned;
 }
 
 export function extractEligibleCountry(job: JobTextFields): string {
   if (job.eligibleCountry?.trim()) {
     const cleanedExplicit = cleanCountryCandidate(job.eligibleCountry.trim());
     if (GLOBAL_SYNONYM_PATTERN.test(cleanedExplicit)) return "Global";
-    return cleanedExplicit || job.eligibleCountry.trim();
+    return cleanedExplicit || (job.remote ? "Remote" : "");
   }
   const locCleaned = cleanCountryCandidate(job.location ?? "");
   if (locCleaned) {
@@ -530,7 +533,7 @@ export function formatCleanLocation(
   remote: boolean,
 ): string {
   const cleaned = cleanCountryCandidate(location);
-  const base = cleaned || location.replace(/\(\s*remote\s*\)/gi, "").trim();
+  const base = cleaned || (/english/i.test(location) ? "" : location.replace(/\(\s*remote\s*\)/gi, "").trim());
 
   if (!base) {
     return remote ? "Remote" : "Location to be confirmed";

@@ -579,3 +579,9 @@
 :global(html[data-theme="light"]) .faqItem p {
   color: #53647e;
 }
+
+.page :is(h2,article,section)[id]{scroll-margin-top:100px}
+.page a {overflow-wrap:anywhere}
+.page .sampleBox a {display:flex;min-height:44px;align-items:center}
+.page .poolBar{margin:0;padding:16px}
+.page .faqHeading,.page .trackPanel,.page .stepCard{min-width:0;overflow-wrap:anywhere}
