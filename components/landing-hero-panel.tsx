@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Pause, Play } from "lucide-react";
 import type { CalibrationDomain } from "@/lib/calibration-catalog";
@@ -36,6 +36,13 @@ const ROW_ONE_BADGES: MarqueeBadge[] = [
   },
   {
     kind: "domain",
+    id: "legal",
+    tier: "verified_specialist",
+    status: "VERIFIED SPECIALIST",
+    name: "Legal & Compliance",
+  },
+  {
+    kind: "domain",
     id: "swe",
     tier: "senior_adjudicator",
     status: "SENIOR",
@@ -49,18 +56,46 @@ const ROW_ONE_BADGES: MarqueeBadge[] = [
     name: "Finance & CPA",
   },
   {
-    kind: "skill",
-    id: "sea",
-    tier: "calibrated",
-    status: "CALIBRATED",
-    name: "SEA & Taglish",
+    kind: "domain",
+    id: "vlm",
+    tier: "verified_specialist",
+    status: "HIRING",
+    name: "Multimodal VLM & Reasoning",
   },
   {
-    kind: "skill",
-    id: "code",
+    kind: "domain",
+    id: "sciences",
+    tier: "verified_specialist",
+    status: "VERIFIED",
+    name: "Life Sciences",
+  },
+  {
+    kind: "domain",
+    id: "math",
     tier: "senior_adjudicator",
     status: "SENIOR",
-    name: "Code Evaluation",
+    name: "Mathematics & Logic",
+  },
+  {
+    kind: "domain",
+    id: "cyber",
+    tier: "verified_specialist",
+    status: "VERIFIED",
+    name: "Cybersecurity",
+  },
+  {
+    kind: "domain",
+    id: "robotics",
+    tier: "calibrated",
+    status: "OPEN",
+    name: "Robotics & Embodied AI",
+  },
+  {
+    kind: "domain",
+    id: "speech_vla",
+    tier: "calibrated",
+    status: "OPEN",
+    name: "Speech & VLA",
   },
 ];
 
@@ -71,6 +106,20 @@ const ROW_TWO_BADGES: MarqueeBadge[] = [
     tier: "verified_specialist",
     status: "VERIFIED",
     name: "RLHF Adjudication",
+  },
+  {
+    kind: "skill",
+    id: "code",
+    tier: "senior_adjudicator",
+    status: "SENIOR",
+    name: "Code Evaluation",
+  },
+  {
+    kind: "skill",
+    id: "sea",
+    tier: "calibrated",
+    status: "CALIBRATED",
+    name: "SEA & Taglish",
   },
   {
     kind: "skill",
@@ -88,17 +137,38 @@ const ROW_TWO_BADGES: MarqueeBadge[] = [
   },
   {
     kind: "skill",
+    id: "redteam",
+    tier: "senior_adjudicator",
+    status: "SENIOR",
+    name: "Red-Team Safety",
+  },
+  {
+    kind: "skill",
     id: "annotation",
     tier: "calibrated",
     status: "CALIBRATED",
     name: "Rubric Annotation",
   },
   {
-    kind: "domain",
-    id: "vlm",
+    kind: "skill",
+    id: "vision",
+    tier: "calibrated",
+    status: "CALIBRATED",
+    name: "Vision Grounding",
+  },
+  {
+    kind: "skill",
+    id: "mos",
+    tier: "calibrated",
+    status: "CALIBRATED",
+    name: "MOS Audio Scoring",
+  },
+  {
+    kind: "skill",
+    id: "transcription",
     tier: "verified_specialist",
-    status: "HIRING",
-    name: "Multimodal VLM & Reasoning",
+    status: "VERIFIED",
+    name: "Precision Transcription",
   },
 ];
 
@@ -219,6 +289,109 @@ const PARTNER_BENCH_PREVIEWS: Record<BenchKey, PartnerBenchPreview> = {
 
 const BENCH_KEYS: BenchKey[] = ["medical", "legal", "vlm", "speech"];
 
+const BadgeMarquee = memo(function BadgeMarquee({
+  heading,
+}: {
+  heading: string;
+}) {
+  const [paused, setPaused] = useState(false);
+
+  return (
+    <section
+      aria-label={heading}
+      className={`${styles.badgesBand}${paused ? ` ${styles.paused}` : ""}`}
+    >
+      <div className={`shell ${styles.badgesHead}`}>
+        <h2>{heading}</h2>
+        <button
+          type="button"
+          className={styles.motionBtn}
+          aria-pressed={paused}
+          onClick={() => setPaused((prev) => !prev)}
+        >
+          {paused ? (
+            <>
+              <Play size={14} aria-hidden="true" />
+              Play motion
+            </>
+          ) : (
+            <>
+              <Pause size={14} aria-hidden="true" />
+              Pause motion
+            </>
+          )}
+        </button>
+      </div>
+
+      <div className={styles.mq}>
+        <div className={styles.marqueeTrack}>
+          {[0, 1].map((dup) => (
+            <div
+              key={`r1-${dup}`}
+              className={styles.marqueeSet}
+              aria-hidden={dup === 1 ? true : undefined}
+            >
+              {ROW_ONE_BADGES.map((badge, idx) => (
+                <div
+                  key={`${badge.id}-${dup}`}
+                  className={styles.badgeCard}
+                >
+                  <VerificationBadge
+                    variant="token"
+                    animated={false}
+                    kind={badge.kind}
+                    id={badge.id}
+                    tier={badge.tier}
+                    size={44}
+                    delayIndex={idx}
+                  />
+                  <div className={styles.badgeCardText}>
+                    <span className={styles.badgeStatus}>{badge.status}</span>
+                    <strong className={styles.badgeName}>{badge.name}</strong>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className={styles.mq}>
+        <div className={`${styles.marqueeTrack} ${styles.marqueeTrackRev}`}>
+          {[0, 1].map((dup) => (
+            <div
+              key={`r2-${dup}`}
+              className={styles.marqueeSet}
+              aria-hidden={dup === 1 ? true : undefined}
+            >
+              {ROW_TWO_BADGES.map((badge, idx) => (
+                <div
+                  key={`${badge.id}-${dup}`}
+                  className={styles.badgeCard}
+                >
+                  <VerificationBadge
+                    variant="token"
+                    animated={false}
+                    kind={badge.kind}
+                    id={badge.id}
+                    tier={badge.tier}
+                    size={44}
+                    delayIndex={idx + 2}
+                  />
+                  <div className={styles.badgeCardText}>
+                    <span className={styles.badgeStatus}>{badge.status}</span>
+                    <strong className={styles.badgeName}>{badge.name}</strong>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+});
+
 export function LandingHeroPanel({
   signedIn,
   mode = "experts",
@@ -232,7 +405,6 @@ export function LandingHeroPanel({
   onRequestBench?: (benchLabel: string) => void;
 }) {
   const [score, setScore] = useState<number | null>(null);
-  const [paused, setPaused] = useState(false);
   const [activeBench, setActiveBench] = useState<BenchKey>("medical");
 
   const isPartners = mode === "partners";
@@ -534,96 +706,7 @@ export function LandingHeroPanel({
       </section>
 
       {/* Band 2: Full-Bleed Dual-Row Badge Marquee */}
-      <section
-        aria-label={marqueeHeading}
-        className={`${styles.badgesBand}${paused ? ` ${styles.paused}` : ""}`}
-      >
-        <div className={`shell ${styles.badgesHead}`}>
-          <h2>{marqueeHeading}</h2>
-          <button
-            type="button"
-            className={styles.motionBtn}
-            aria-pressed={paused}
-            onClick={() => setPaused((prev) => !prev)}
-          >
-            {paused ? (
-              <>
-                <Play size={14} aria-hidden="true" />
-                Play motion
-              </>
-            ) : (
-              <>
-                <Pause size={14} aria-hidden="true" />
-                Pause motion
-              </>
-            )}
-          </button>
-        </div>
-
-        <div className={styles.mq}>
-          <div className={styles.marqueeTrack}>
-            {[0, 1].map((dup) => (
-              <div
-                key={`r1-${dup}`}
-                className={styles.marqueeSet}
-                aria-hidden={dup === 1 ? true : undefined}
-              >
-                {ROW_ONE_BADGES.map((badge, idx) => (
-                  <div
-                    key={`${badge.id}-${dup}`}
-                    className={styles.badgeCard}
-                  >
-                    <VerificationBadge
-                      variant="token"
-                      kind={badge.kind}
-                      id={badge.id}
-                      tier={badge.tier}
-                      size={44}
-                      delayIndex={idx}
-                    />
-                    <div className={styles.badgeCardText}>
-                      <span className={styles.badgeStatus}>{badge.status}</span>
-                      <strong className={styles.badgeName}>{badge.name}</strong>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className={styles.mq}>
-          <div className={`${styles.marqueeTrack} ${styles.marqueeTrackRev}`}>
-            {[0, 1].map((dup) => (
-              <div
-                key={`r2-${dup}`}
-                className={styles.marqueeSet}
-                aria-hidden={dup === 1 ? true : undefined}
-              >
-                {ROW_TWO_BADGES.map((badge, idx) => (
-                  <div
-                    key={`${badge.id}-${dup}`}
-                    className={styles.badgeCard}
-                  >
-                    <VerificationBadge
-                      variant="token"
-                      kind={badge.kind}
-                      id={badge.id}
-                      tier={badge.tier}
-                      size={44}
-                      delayIndex={idx + 2}
-                    />
-                    <div className={styles.badgeCardText}>
-                      <span className={styles.badgeStatus}>{badge.status}</span>
-                      <strong className={styles.badgeName}>{badge.name}</strong>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      <BadgeMarquee heading={marqueeHeading} />
     </>
   );
 }

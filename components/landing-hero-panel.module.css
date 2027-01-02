@@ -3,12 +3,21 @@
    Upright Plus Jakarta Sans + Inter. Zero serif/italic. Zero purple/violet.
    ========================================================================== */
 
-@keyframes slideMarquee {
+@keyframes marqueeLeft {
   from {
     transform: translate3d(0, 0, 0);
   }
   to {
     transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes marqueeRight {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -40,16 +49,6 @@
   }
   50% {
     transform: scaleY(0.35);
-  }
-}
-
-@keyframes badgeShine {
-  0%,
-  70% {
-    left: -60%;
-  }
-  100% {
-    left: 140%;
   }
 }
 
@@ -774,34 +773,56 @@
 .mq {
   overflow: hidden;
   width: 100%;
+  contain: layout paint style;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 6%,
+    #000 94%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 6%,
+    #000 94%,
+    transparent 100%
+  );
 }
 
 .marqueeTrack {
   display: flex;
   width: max-content;
-  animation: slideMarquee 40s linear infinite;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
   will-change: transform;
+  animation: marqueeLeft 52s linear infinite;
 }
 
 .marqueeTrackRev {
-  animation-direction: reverse;
-  animation-duration: 48s;
+  animation-name: marqueeRight;
+  animation-duration: 60s;
 }
 
-.mq:hover .marqueeTrack,
+@media (hover: hover) and (pointer: fine) {
+  .mq:hover .marqueeTrack {
+    animation-play-state: paused;
+  }
+}
+
 .paused .marqueeTrack {
   animation-play-state: paused;
 }
 
 .marqueeSet {
   display: flex;
+  flex-shrink: 0;
   gap: 16px;
   padding-right: 16px;
 }
 
 .badgeCard {
   position: relative;
-  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -813,6 +834,9 @@
   box-shadow: 0 10px 24px rgba(2, 12, 40, 0.36);
   white-space: nowrap;
   flex-shrink: 0;
+  transition:
+    transform 0.22s var(--ease-out),
+    border-color 0.22s var(--ease-out);
 }
 
 :global(html[data-theme="light"]) .badgeCard {
@@ -822,21 +846,15 @@
   box-shadow: 0 10px 24px rgba(2, 12, 40, 0.28);
 }
 
-.badgeCard::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -60%;
-  width: 40%;
-  background: linear-gradient(
-    100deg,
-    transparent,
-    rgba(96, 165, 250, 0.16),
-    transparent
-  );
-  animation: badgeShine 5s ease-in-out infinite;
-  pointer-events: none;
+@media (hover: hover) and (pointer: fine) {
+  .badgeCard:hover {
+    transform: translate3d(0, -2px, 0);
+    border-color: rgba(96, 165, 250, 0.72);
+  }
+
+  :global(html[data-theme="light"]) .badgeCard:hover {
+    border-color: #1552d6;
+  }
 }
 
 .badgeCardText {
@@ -873,7 +891,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .marqueeTrack,
-  .badgeCard::after,
   .heroLeft,
   .sampleCard,
   .wave path {
@@ -881,5 +898,7 @@
   }
   .mq {
     overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 }

@@ -155,6 +155,7 @@ export interface VerificationBadgeProps {
   finish?: BadgeFinish;
   showCrest?: boolean;
   interactive?: boolean;
+  animated?: boolean;
   unlocking?: boolean;
   delayIndex?: number;
   className?: string;
@@ -169,6 +170,7 @@ export function VerificationBadge({
   finish = "enamel",
   showCrest = true,
   interactive,
+  animated = true,
   unlocking = false,
   delayIndex = 0,
   className = "",
@@ -275,7 +277,7 @@ export function VerificationBadge({
     };
     return (
       <span
-        className={`${styles.tokenWrap} ${className}`.trim()}
+        className={`${styles.tokenWrap}${animated ? "" : ` ${styles.tokenStatic}`} ${className}`.trim()}
         title={`${def.name} · ${meta.label}`}
       >
         <svg
@@ -297,16 +299,20 @@ export function VerificationBadge({
             <linearGradient id={gEmb} x1="0%" y1="0%" x2="100%" y2="100%">
               <GradStops colors={meta.emblemGrad} />
             </linearGradient>
-            <linearGradient id={gShine} x1="0%" y1="0%" x2="100%" y2="0%">
-              <GradStops colors={meta.shineStops} />
-            </linearGradient>
-            <clipPath id={cTok}>
-              {kind === "skill" ? (
-                <polygon points={hexPoints(27, 32, 32)} />
-              ) : (
-                <circle cx={32} cy={32} r={27} />
-              )}
-            </clipPath>
+            {animated ? (
+              <>
+                <linearGradient id={gShine} x1="0%" y1="0%" x2="100%" y2="0%">
+                  <GradStops colors={meta.shineStops} />
+                </linearGradient>
+                <clipPath id={cTok}>
+                  {kind === "skill" ? (
+                    <polygon points={hexPoints(27, 32, 32)} />
+                  ) : (
+                    <circle cx={32} cy={32} r={27} />
+                  )}
+                </clipPath>
+              </>
+            ) : null}
           </defs>
           {kind === "skill" ? (
             <>
@@ -357,17 +363,19 @@ export function VerificationBadge({
             spacing={7.2}
             r={2.2}
           />
-          <g clipPath={`url(#${cTok})`}>
-            <rect
-              className={styles.tokenShine}
-              style={{ "--shine-delay": `${tokDelay}s` } as CssVars}
-              x={18}
-              y={-12}
-              width={16}
-              height={90}
-              fill={`url(#${gShine})`}
-            />
-          </g>
+          {animated ? (
+            <g clipPath={`url(#${cTok})`}>
+              <rect
+                className={styles.tokenShine}
+                style={{ "--shine-delay": `${tokDelay}s` } as CssVars}
+                x={18}
+                y={-12}
+                width={16}
+                height={90}
+                fill={`url(#${gShine})`}
+              />
+            </g>
+          ) : null}
           {isLocked ? (
             <g transform="translate(50,14)">
               <circle r={7.5} fill="#1e293b" stroke="#64748b" strokeWidth={1.2} />
